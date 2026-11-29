@@ -3,6 +3,13 @@ Ask clarifying questions whenever my requests are ambiguous.
 Prefer committing and pushing directly to `main`.
 Avoid creating unnecessary long docs/README.
 
+<!-- BEGIN SHARED -->
+<!-- Managed by Agent-Guidelines. Edit project rules outside this block. -->
+
+## README language
+
+Every README must have an English version. Additional translations are welcome.
+
 # SwiftUI Native-First Design
 
 When building or modifying the UI of this app, follow a **native-first SwiftUI approach**.
@@ -135,6 +142,8 @@ When several implementations are possible, choose them in this order:
 The desired result is not merely an interface that visually resembles iOS. It should **behave like iOS because it is built from the same system primitives Apple expects apps to use.**
 
 For this project, follow this hierarchy by default: **native SwiftUI → native composition → custom only when necessary.** You can ask the user when you think custom components would be better.
+
+<!-- END SHARED -->
 
 # Android
 
