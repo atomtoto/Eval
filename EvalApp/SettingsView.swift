@@ -302,6 +302,14 @@ struct SettingsView: View {
                 } footer: {
                     Text("Un bug, une idée, un mot gentil — depuis le formulaire, une issue GitHub ou un e-mail.")
                 }
+
+                Section("À propos") {
+                    NavigationLink {
+                        AboutMeView()
+                    } label: {
+                        Label("À propos de moi", systemImage: "person.crop.circle")
+                    }
+                }
             }
             .warmPage()
             .onChange(of: accent) { updateIcon() }
