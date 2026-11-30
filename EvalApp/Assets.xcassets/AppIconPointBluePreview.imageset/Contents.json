@@ -1,6 +1,11 @@
 {
   "images" : [
-    { "filename" : "AppIconPointBluePreview.png", "idiom" : "universal" }
+    { "filename" : "AppIconPointBluePreview.png", "idiom" : "universal" },
+    {
+      "appearances" : [{ "appearance" : "luminosity", "value" : "dark" }],
+      "filename" : "AppIconPointBluePreview-Dark.png",
+      "idiom" : "universal"
+    }
   ],
   "info" : { "author" : "xcode", "version" : 1 }
 }

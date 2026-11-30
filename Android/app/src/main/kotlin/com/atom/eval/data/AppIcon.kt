@@ -3,6 +3,7 @@ package com.atom.eval.data
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import com.atom.eval.R
 
 /** The launcher icon style of « Icône de l’app », as iOS AppIconChoice. */
 enum class AppIconChoice(val key: String) { Lens("lens"), Point("point") }
@@ -26,17 +27,12 @@ object AppIcon {
         else -> null
     }
 
-    /**
-     * The drawable that previews a style in an accent, for « Réglages ».
-     * Must be a plain vector: painterResource() cannot load the adaptive-icon
-     * mipmap XMLs used for the real launcher icons.
-     */
+    /** The adaptive launcher icon for the preview in « Réglages ». */
     fun preview(choice: AppIconChoice, accent: Accent): Int = when (choice to accent) {
-        AppIconChoice.Lens to Accent.Orange -> com.atom.eval.R.drawable.ic_preview_lens_orange
-        AppIconChoice.Point to Accent.Orange -> com.atom.eval.R.drawable.ic_preview_point_orange
-        AppIconChoice.Lens to Accent.Blue -> com.atom.eval.R.drawable.ic_preview_lens_blue
-        AppIconChoice.Point to Accent.Blue -> com.atom.eval.R.drawable.ic_preview_point_blue
-        else -> com.atom.eval.R.drawable.ic_preview_lens_orange
+        AppIconChoice.Point to Accent.Orange -> R.mipmap.ic_launcher_point
+        AppIconChoice.Lens to Accent.Blue -> R.mipmap.ic_launcher_blue
+        AppIconChoice.Point to Accent.Blue -> R.mipmap.ic_launcher_point_blue
+        else -> R.mipmap.ic_launcher
     }
 
     /** Gives the app the icon of the chosen style in the accent color, unless it already has it. */

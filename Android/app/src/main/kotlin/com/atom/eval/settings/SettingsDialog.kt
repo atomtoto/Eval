@@ -26,16 +26,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.atom.eval.R
 import com.atom.eval.appSettings
@@ -132,14 +134,20 @@ fun SettingsDialog(onDismiss: () -> Unit) {
 /** A « Icône de l’app » choice, with the launcher icon it gives the app as its preview. */
 @Composable
 private fun IconChoice(text: Int, selected: Boolean, preview: Int, onSelect: () -> Unit) {
+    val context = LocalContext.current
+    val iconSize = 36.dp
+    val pixels = with(LocalDensity.current) { iconSize.roundToPx() }
+    val icon = remember(context, preview, pixels) {
+        checkNotNull(context.getDrawable(preview)).toBitmap(pixels, pixels).asImageBitmap()
+    }
     ListItem(
         headlineContent = { Text(stringResource(text)) },
         leadingContent = { RadioButton(selected = selected, onClick = null) },
         trailingContent = {
             Image(
-                painter = painterResource(preview),
+                bitmap = icon,
                 contentDescription = null,
-                modifier = Modifier.size(36.dp).clip(CircleShape),
+                modifier = Modifier.size(iconSize),
             )
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),

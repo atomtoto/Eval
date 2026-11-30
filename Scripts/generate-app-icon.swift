@@ -1,6 +1,7 @@
 // Regenerate the Icon Composer documents EvalApp/AppIcon.icon (the default: lens, orange),
 // AppIconPoint.icon (point, orange), AppIconBlue.icon (lens, blue) and AppIconPointBlue.icon
 // (point, blue), and their previews for Réglages: swift Scripts/generate-app-icon.swift
+// Pass --previews-only to render the existing documents after editing them in Icon Composer.
 // The icon follows the accent color of the app, orange or blue.
 // The artwork is drawn from plain paths: a parabola (E = ½mv²) above the graduated
 // ruler of the variable sliders, joined by a guide at the fixed indicator. It uses no
@@ -193,31 +194,61 @@ let documents = [
 ]
 
 let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("EvalApp")
-for document in documents {
-    try document.write(to: folder)
+if !CommandLine.arguments.contains("--previews-only") {
+    for document in documents {
+        try document.write(to: folder)
+    }
 }
 
-// Previews for the icon picker in Réglages, rendered by Icon Composer's tool.
+// Render the iOS 27 previews for the icon picker in Réglages.
 let ictool = "/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool"
+let staging = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: false)
+defer { try? FileManager.default.removeItem(at: staging) }
+
 for document in documents {
-    let set = folder.appendingPathComponent("Assets.xcassets/\(document.name)Preview.imageset")
+    let name = document.name + "Preview"
+    let variants = [("Default", name + ".png"), ("Dark", name + "-Dark.png")]
+    for (rendition, filename) in variants {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: ictool)
+        process.arguments = [folder.appendingPathComponent(document.name + ".icon").path, "--export-image",
+                             "--output-file", staging.appendingPathComponent(filename).path,
+                             "--platform", "iOS", "--rendition", rendition,
+                             "--width", "360", "--height", "360", "--scale", "1",
+                             "--design-generation", "27"]
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            throw IconExportError(icon: document.name, rendition: rendition, status: process.terminationStatus)
+        }
+    }
+
+    let set = folder.appendingPathComponent("Assets.xcassets/\(name).imageset")
     try FileManager.default.createDirectory(at: set, withIntermediateDirectories: true)
-    let process = Process()
-    process.executableURL = URL(fileURLWithPath: ictool)
-    process.arguments = [folder.appendingPathComponent(document.name + ".icon").path, "--export-image",
-                         "--output-file", set.appendingPathComponent("\(document.name)Preview.png").path,
-                         "--platform", "iOS", "--rendition", "Default",
-                         "--width", "120", "--height", "120", "--scale", "3"]
-    try process.run()
-    process.waitUntilExit()
+    for (_, filename) in variants {
+        try Data(contentsOf: staging.appendingPathComponent(filename))
+            .write(to: set.appendingPathComponent(filename), options: .atomic)
+    }
     let contents = """
     {
       "images" : [
-        { "filename" : "\(document.name)Preview.png", "idiom" : "universal" }
+        { "filename" : "\(name).png", "idiom" : "universal" },
+        {
+          "appearances" : [{ "appearance" : "luminosity", "value" : "dark" }],
+          "filename" : "\(name)-Dark.png",
+          "idiom" : "universal"
+        }
       ],
       "info" : { "author" : "xcode", "version" : 1 }
     }
 
     """
     try contents.write(to: set.appendingPathComponent("Contents.json"), atomically: true, encoding: .utf8)
+}
+
+struct IconExportError: Error {
+    let icon: String
+    let rendition: String
+    let status: Int32
 }
