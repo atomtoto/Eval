@@ -154,6 +154,12 @@ struct SettingsView: View {
     @State private var iconError: String?
     /// The size of the icon previews, scaled with the text like in the other apps.
     @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 40
+    /// From iOS 26, the grouped list rows have a 26 pt continuous corner, but the inline
+    /// picker rows inset their content by 12 pt only: the icon pads the remaining 14 pt,
+    /// so it starts where the straight edge begins, clear of the rounded corner.
+    private static var appIconLeadingPadding: CGFloat {
+        if #available(iOS 26, *) { 14 } else { 0 }
+    }
 
     /// The formatter changes before the views read the new setting, so they show it at once.
     private var digitsSelection: Binding<Int> {
@@ -280,10 +286,10 @@ struct SettingsView: View {
                                     .resizable()
                                     .frame(width: iconSize, height: iconSize)
                                     .clipShape(.rect(cornerRadius: iconSize * 0.225, style: .continuous))
+                                    .padding(.leading, Self.appIconLeadingPadding)
                                     .accessibilityHidden(true)
                             }
                             .tag(choice)
-                            .appIconRowLeadingInset()
                         }
                     }
                     .pickerStyle(.inline)
@@ -332,16 +338,3 @@ struct SettingsView: View {
     }
 }
 
-private extension View {
-    /// From iOS 26, the grouped lists have 26 pt round corners; the app icon rows take that
-    /// radius as their total leading padding, so the icons sit clear of the rounded corners.
-    /// Before iOS 26 the corners are 10 pt, and the default row padding already clears them.
-    @ViewBuilder
-    func appIconRowLeadingInset() -> some View {
-        if #available(iOS 26, *) {
-            listRowInsets(.leading, 26)
-        } else {
-            self
-        }
-    }
-}
