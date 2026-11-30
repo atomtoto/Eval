@@ -18,19 +18,41 @@
           "name" : "Dot"
         },
         {
-          "fill" : {
-            "solid" : "extended-srgb:1.00000,1.00000,1.00000,0.10000"
-          },
+          "fill-specializations" : [
+            {
+              "value" : {
+                "solid" : "extended-srgb:1.00000,1.00000,1.00000,0.10000"
+              }
+            },
+            {
+              "appearance" : "dark",
+              "value" : {
+                "solid" : "extended-srgb:1.00000,1.00000,1.00000,0.08000"
+              }
+            }
+          ],
           "glass" : true,
           "image-name" : "Lens.svg",
           "name" : "Lens"
         }
       ],
-      "refractivity" : {
-        "depth" : 0.05,
-        "enabled" : true,
-        "strength" : 0.16
-      },
+      "refractivity-specializations" : [
+        {
+          "value" : {
+            "depth" : 0.05,
+            "enabled" : true,
+            "strength" : 0.16
+          }
+        },
+        {
+          "appearance" : "dark",
+          "value" : {
+            "depth" : 0.06,
+            "enabled" : true,
+            "strength" : 0.2
+          }
+        }
+      ],
       "shadow" : {
         "kind" : "neutral",
         "opacity" : 0.5
