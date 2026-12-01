@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/atomtoto/Atom-Shared.git",
       "state" : {
-        "revision" : "8e997fbc5c733907531ef7a896db2d1ecc846175",
-        "version" : "1.0.7"
+        "revision" : "a8870dbf7d084b6b05374e4a79542c41e2d5c29d",
+        "version" : "1.0.8"
       }
     }
   ],
