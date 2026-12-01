@@ -1,39 +1,7 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<!-- Eval: the app icon's curve, lens and dot, as a single-color symbol. -->
-<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3300" height="2200">
- <g id="Notes">
-  <text id="template-version" style="stroke:none;fill:black;font-family:sans-serif;font-size:13;" transform="matrix(1 0 0 1 263 322)">Template v.3.0</text>
- </g>
- <g id="Guides">
-  <line id="Baseline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263.333" x2="3036.67" y1="696" y2="696"/>
-  <line id="Capline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263.333" x2="3036.67" y1="625.541" y2="625.541"/>
-  <line id="Baseline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263.333" x2="3036.67" y1="1126" y2="1126"/>
-  <line id="Capline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263.333" x2="3036.67" y1="1055.541" y2="1055.541"/>
-  <line id="Baseline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263.333" x2="3036.67" y1="1556" y2="1556"/>
-  <line id="Capline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263.333" x2="3036.67" y1="1485.541" y2="1485.541"/>
-  <line id="left-margin-Regular-M" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1396.000" x2="1396.000" y1="1030.79" y2="1150.12"/>
-  <line id="right-margin-Regular-M" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1464.621" x2="1464.621" y1="1030.79" y2="1150.12"/>
-  <line id="left-margin-Regular-S" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1403.4453785" x2="1403.4453785" y1="600.79" y2="720.12"/>
-  <line id="right-margin-Regular-S" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1457.1756215" x2="1457.1756215" y1="600.79" y2="720.12"/>
-  <line id="left-margin-Regular-L" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1386.0499550" x2="1386.0499550" y1="1460.79" y2="1580.12"/>
-  <line id="right-margin-Regular-L" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1474.5710450" x2="1474.5710450" y1="1460.79" y2="1580.12"/>
- </g>
- <g id="Symbols">
-  <g id="Regular-L" transform="matrix(0.1763671875 0 0 0.1763671875 1338.57 1450.37)">
-   <path d="M190.0 624.0 Q590.0 624.0 850.0 174.0" fill="none" stroke="#000000" stroke-width="46" stroke-linecap="round"/>
-   <path fill="#000000" fill-rule="evenodd" d="M616 538.5647 A104 104 0 1 1 408 538.5647 A104 104 0 1 1 616 538.5647 Z M578 538.5647 A66 66 0 1 0 446 538.5647 A66 66 0 1 0 578 538.5647 Z"/>
-   <circle cx="512" cy="538.5647" r="40" fill="#000000"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <g transform="translate(0 112)" fill="#000000">
+    <path d="M190 624 Q590 624 850 174" fill="none" stroke="#000000" stroke-width="46" stroke-linecap="round"/>
+    <circle cx="512" cy="538.5647" r="85" fill="none" stroke="#000000" stroke-width="38"/>
+    <circle cx="512" cy="538.5647" r="40"/>
   </g>
-  <g id="Regular-S" transform="matrix(0.10703320312 0 0 0.10703320312 1374.62 618.04)">
-   <path d="M190.0 624.0 Q590.0 624.0 850.0 174.0" fill="none" stroke="#000000" stroke-width="46" stroke-linecap="round"/>
-   <path fill="#000000" fill-rule="evenodd" d="M616 538.5647 A104 104 0 1 1 408 538.5647 A104 104 0 1 1 616 538.5647 Z M578 538.5647 A66 66 0 1 0 446 538.5647 A66 66 0 1 0 578 538.5647 Z"/>
-   <circle cx="512" cy="538.5647" r="40" fill="#000000"/>
-  </g>
-  <g id="Regular-M" transform="matrix(0.13671875 0 0 0.13671875 1359.19 1036.19)">
-   <path d="M190.0 624.0 Q590.0 624.0 850.0 174.0" fill="none" stroke="#000000" stroke-width="46" stroke-linecap="round"/>
-   <path fill="#000000" fill-rule="evenodd" d="M616 538.5647 A104 104 0 1 1 408 538.5647 A104 104 0 1 1 616 538.5647 Z M578 538.5647 A66 66 0 1 0 446 538.5647 A66 66 0 1 0 578 538.5647 Z"/>
-   <circle cx="512" cy="538.5647" r="40" fill="#000000"/>
-  </g>
- </g>
 </svg>
