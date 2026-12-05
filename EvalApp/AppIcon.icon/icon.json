@@ -36,23 +36,11 @@
           "name" : "Lens"
         }
       ],
-      "refractivity-specializations" : [
-        {
-          "value" : {
-            "depth" : 0.05,
-            "enabled" : true,
-            "strength" : 0.16
-          }
-        },
-        {
-          "appearance" : "dark",
-          "value" : {
-            "depth" : 0.06,
-            "enabled" : true,
-            "strength" : 0.2
-          }
-        }
-      ],
+      "refractivity" : {
+        "depth" : 0.3440625,
+        "enabled" : true,
+        "strength" : 0.1278125
+      },
       "shadow" : {
         "kind" : "neutral",
         "opacity" : 0.5
