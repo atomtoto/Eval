@@ -151,6 +151,7 @@ For this project, follow this hierarchy by default: **native SwiftUI → native 
 - `Android/EvalBridge` is a Skip Fuse package that compiles `EvalCore` natively for Android and bridges it to Kotlin. Keep Skip out of the root `Package.swift`, so that Xcode never resolves it.
 - `EvalCore` must keep building for Android (guard Apple-only modules with `#if canImport(...)`). It assumes a 64-bit `Int`, so the app ships arm64-v8a and x86_64 only.
 - Build with `./gradlew :app:assembleDebug` in `Android/`. Run the engine tests on a running emulator with `skip android test --package-path .` at the root.
+- About Me's wording is generated from Atom-Shared: `python3 Scripts/sync-about-me.py` rewrites `about/AboutMeContent.kt` from the revision pinned in `Package.resolved`. Run it after bumping the package; CI fails while the file is out of date. The screen itself stays hand-written.
 
 # Simulators and emulators
 

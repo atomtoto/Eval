@@ -41,28 +41,18 @@ import com.atom.eval.R
 import com.atom.eval.ui.SectionHeader
 import com.atom.eval.ui.icons.MaterialSymbols as Icons
 import com.atom.eval.ui.openLink
-import java.util.Locale
-
-private const val GITHUB = "https://github.com/atomtoto"
-private const val INSTAGRAM = "https://www.instagram.com/atom_2jong/"
-private const val TWITTER = "https://x.com/atom_2jong"
-private const val BETTER_YOUTUBE = "https://github.com/atomtoto/Better-YouTube"
-private const val BMS_PILOT = "https://github.com/atomtoto/BMS-Pilot"
-private const val REFINE = "https://github.com/atomtoto/Refine"
-private const val PORTFOLIO_FRENCH = "https://atom.craft.me/portfolio-cv"
-private const val PORTFOLIO_ENGLISH = "https://atom.craft.me/portfolio-cv/en"
 
 /**
- * « À propos de moi », as the shared About Me page of iOS: who Atom is, the
- * landscape, the links, the other apps and the way to the feedback form.
+ * « À propos de moi », as the shared About Me page of iOS. The wording comes from
+ * [AboutMeContent], which Scripts/sync-about-me.py generates from Atom-Shared; the
+ * layout is Android's own: the landscape, one row per link and per app.
  */
 @Composable
 fun AboutMeScreen(contentPadding: PaddingValues, onFeedback: () -> Unit) {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
-    val portfolio = remember { if (Locale.getDefault().language == "fr") PORTFOLIO_FRENCH else PORTFOLIO_ENGLISH }
     var linkFailed by remember { mutableStateOf(false) }
-    fun open(url: String) {
+    fun openUrl(url: String) {
         if (!context.openLink(Uri.parse(url))) linkFailed = true
     }
 
@@ -70,59 +60,29 @@ fun AboutMeScreen(contentPadding: PaddingValues, onFeedback: () -> Unit) {
         item { Bio() }
         item { Landscape(dark) }
 
-        item { SectionHeader(stringResource(R.string.find_me_online)) }
-        item {
-            LinkRow(
-                text = stringResource(R.string.portfolio),
-                supporting = portfolio.removePrefix("https://"),
-                onClick = { open(portfolio) },
-            )
+        item { SectionHeader(AboutMeContent.linksHeader) }
+        for (link in AboutMeContent.links) {
+            item(key = link.url) {
+                LinkRow(link.label) { openUrl(link.url) }
+            }
         }
-        item {
-            LinkRow(
-                text = "GitHub · atomtoto",
-                leading = { Icon(painterResource(R.drawable.ic_github), contentDescription = null) },
-                onClick = { open(GITHUB) },
-            )
-        }
-        item { LinkRow("Instagram · @atom_2jong", onClick = { open(INSTAGRAM) }) }
-        item { LinkRow("Twitter · @atom_2jong", onClick = { open(TWITTER) }) }
 
-        item { SectionHeader(stringResource(R.string.my_other_apps)) }
-        item {
-            OtherApp(
-                name = "Better YouTube",
-                description = R.string.better_youtube_description,
-                icon = R.drawable.app_icon_better_youtube,
-                onClick = { open(BETTER_YOUTUBE) },
-            )
-        }
-        item {
-            OtherApp(
-                name = "BMS Pilot",
-                description = R.string.bms_pilot_description,
-                icon = R.drawable.app_icon_bms_pilot,
-                onClick = { open(BMS_PILOT) },
-            )
-        }
-        item {
-            OtherApp(
-                name = "Refine",
-                description = R.string.refine_description,
-                icon = R.drawable.app_icon_refine,
-                onClick = { open(REFINE) },
-            )
+        item { SectionHeader(AboutMeContent.appsHeader) }
+        for (app in AboutMeContent.apps) {
+            item(key = app.url) {
+                OtherApp(app, iconFor(app.name)) { openUrl(app.url) }
+            }
         }
 
         item {
             Text(
-                stringResource(R.string.about_thanks, stringResource(R.string.app_name)),
+                AboutMeContent.thanks,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
             )
         }
         item {
             ListItem(
-                headlineContent = { Text(stringResource(R.string.say_hello)) },
+                headlineContent = { Text(AboutMeContent.feedback) },
                 trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier.clickable(onClick = onFeedback),
@@ -149,15 +109,17 @@ private fun Bio() {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("🤝", style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.width(8.dp))
+            AboutMeContent.greetingEmoji?.let { emoji ->
+                Text(emoji, style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.width(8.dp))
+            }
             Text(
-                stringResource(R.string.about_greeting),
+                AboutMeContent.greeting,
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.primary,
             )
         }
-        Text(stringResource(R.string.about_bio, stringResource(R.string.app_name)))
+        Text(AboutMeContent.introduction)
     }
 }
 
@@ -176,20 +138,9 @@ private fun Landscape(dark: Boolean) {
 }
 
 @Composable
-private fun LinkRow(
-    text: String,
-    onClick: () -> Unit,
-    supporting: String? = null,
-    leading: (@Composable () -> Unit)? = null,
-) {
+private fun LinkRow(text: String, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(text) },
-        supportingContent = if (supporting != null) {
-            { Text(supporting) }
-        } else {
-            null
-        },
-        leadingContent = leading,
         trailingContent = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onClick),
@@ -197,19 +148,31 @@ private fun LinkRow(
 }
 
 @Composable
-private fun OtherApp(name: String, description: Int, icon: Int, onClick: () -> Unit) {
+private fun OtherApp(app: AboutMeAppLink, icon: Int?, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(name) },
-        supportingContent = { Text(stringResource(description)) },
-        leadingContent = {
-            Image(
-                painterResource(icon),
-                contentDescription = null,
-                modifier = Modifier.size(40.dp),
-            )
+        headlineContent = { Text(app.name) },
+        supportingContent = { Text(app.description) },
+        leadingContent = if (icon != null) {
+            {
+                Image(
+                    painterResource(icon),
+                    contentDescription = null,
+                    modifier = Modifier.size(40.dp),
+                )
+            }
+        } else {
+            null
         },
         trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onClick),
     )
+}
+
+/** The icon that ships with the app for each of Atom's other apps; null for a new one. */
+private fun iconFor(name: String): Int? = when (name) {
+    "Better YouTube" -> R.drawable.app_icon_better_youtube
+    "BMS Pilot" -> R.drawable.app_icon_bms_pilot
+    "Refine" -> R.drawable.app_icon_refine
+    else -> null
 }

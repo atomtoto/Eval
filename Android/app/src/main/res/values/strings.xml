@@ -221,15 +221,4 @@
 
     <!-- About Me -->
     <string name="about">À propos</string>
-    <string name="about_me">À propos de moi</string>
-    <string name="about_greeting">Salut, moi c’est Atom !</string>
-    <string name="about_bio">Je suis étudiant à l’INSA Lyon et la personne derrière %1$s.</string>
-    <string name="find_me_online">Retrouvez-moi en ligne</string>
-    <string name="portfolio">Portfolio</string>
-    <string name="my_other_apps">Mes autres apps</string>
-    <string name="better_youtube_description">Un client YouTube indépendant avec des commandes de lecture natives, des playlists et des téléchargements hors ligne.</string>
-    <string name="bms_pilot_description">Surveillez les tensions des cellules, les températures et l’état de la batterie via Bluetooth.</string>
-    <string name="refine_description">Analysez et améliorez vos fichiers musicaux sur iPhone, avec une écoute avant et après traitement.</string>
-    <string name="about_thanks">Merci d’essayer %1$s. Un rapport de bug, une idée ou quelques mots gentils sont toujours les bienvenus !</string>
-    <string name="say_hello">Dites bonjour ou partagez une idée</string>
 </resources>
