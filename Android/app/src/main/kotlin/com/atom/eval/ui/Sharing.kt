@@ -1,8 +1,10 @@
 package com.atom.eval.ui
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.runtime.Composable
@@ -28,6 +30,25 @@ fun Context.shareText(text: String, title: String? = null, subject: String? = nu
         subject?.let { putExtra(Intent.EXTRA_SUBJECT, it) }
     }
     startActivity(Intent.createChooser(send, null))
+}
+
+/** Opens [uri] in the app that handles it; false when the device has none. */
+fun Context.openLink(uri: Uri): Boolean = try {
+    startActivity(Intent(Intent.ACTION_VIEW, uri))
+    true
+} catch (_: ActivityNotFoundException) {
+    false
+}
+
+/** Opens a message in the mail app of the device; false when it has none. */
+fun Context.sendEmail(address: String, subject: String, body: String): Boolean {
+    val uri = Uri.parse("mailto:$address?subject=${Uri.encode(subject)}&body=${Uri.encode(body)}")
+    return try {
+        startActivity(Intent(Intent.ACTION_SENDTO, uri))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    }
 }
 
 /**

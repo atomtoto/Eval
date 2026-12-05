@@ -2,7 +2,9 @@ package com.atom.eval.settings
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,7 +28,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -40,18 +45,87 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.atom.eval.R
+import com.atom.eval.about.AboutMeScreen
 import com.atom.eval.appSettings
 import com.atom.eval.data.Accent
 import com.atom.eval.data.AppIcon
 import com.atom.eval.data.AppIconChoice
 import com.atom.eval.data.AppSettings
 import com.atom.eval.data.FormulaInputMode
+import com.atom.eval.feedback.FeedbackScreen
+import com.atom.eval.ui.BackButton
 import kotlin.math.roundToInt
 
-/** « Réglages », as a full-screen dialog (iOS SettingsView). */
+private enum class SettingsScreen { Root, About, Feedback }
+
+/** « Réglages », as a full-screen dialog (iOS SettingsView), with About Me and feedback pushed inside. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsDialog(onDismiss: () -> Unit) {
+    var screen by rememberSaveable { mutableStateOf(SettingsScreen.Root) }
+    var feedbackBack by rememberSaveable { mutableStateOf(SettingsScreen.Root) }
+    val back = {
+        screen = if (screen == SettingsScreen.Feedback) feedbackBack else SettingsScreen.Root
+    }
+
+    Dialog(
+        onDismissRequest = { if (screen == SettingsScreen.Root) onDismiss() else back() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            stringResource(
+                                when (screen) {
+                                    SettingsScreen.Root -> R.string.settings
+                                    SettingsScreen.About -> R.string.about_me
+                                    SettingsScreen.Feedback -> R.string.feedback
+                                },
+                            ),
+                        )
+                    },
+                    navigationIcon = {
+                        if (screen == SettingsScreen.Root) {
+                            IconButton(onClick = onDismiss) {
+                                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close))
+                            }
+                        } else {
+                            BackButton(onClick = back)
+                        }
+                    },
+                )
+            },
+        ) { padding ->
+            when (screen) {
+                SettingsScreen.Root -> SettingsContent(
+                    contentPadding = padding,
+                    onFeedback = {
+                        feedbackBack = SettingsScreen.Root
+                        screen = SettingsScreen.Feedback
+                    },
+                    onAbout = { screen = SettingsScreen.About },
+                )
+                SettingsScreen.About -> AboutMeScreen(
+                    contentPadding = padding,
+                    onFeedback = {
+                        feedbackBack = SettingsScreen.About
+                        screen = SettingsScreen.Feedback
+                    },
+                )
+                SettingsScreen.Feedback -> FeedbackScreen(contentPadding = padding)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsContent(
+    contentPadding: PaddingValues,
+    onFeedback: () -> Unit,
+    onAbout: () -> Unit,
+) {
     val settings = LocalContext.current.appSettings
     val inputMode by settings.inputMode.collectAsStateWithLifecycle()
     val digits by settings.significantDigits.collectAsStateWithLifecycle()
@@ -60,78 +134,81 @@ fun SettingsDialog(onDismiss: () -> Unit) {
     val warmBackground by settings.warmBackground.collectAsStateWithLifecycle()
     val iconChoice by settings.iconChoice.collectAsStateWithLifecycle()
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.settings)) },
-                    navigationIcon = {
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close))
-                        }
-                    },
-                )
-            },
-        ) { padding ->
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-                item { Header(R.string.formula_input) }
-                item { Choice(R.string.input_text, inputMode == FormulaInputMode.Text) { settings.setInputMode(FormulaInputMode.Text) } }
-                item { Choice(R.string.input_math, inputMode == FormulaInputMode.Math) { settings.setInputMode(FormulaInputMode.Math) } }
-                item { Footer(R.string.formula_input_footer) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
+        item { Header(R.string.formula_input) }
+        item { Choice(R.string.input_text, inputMode == FormulaInputMode.Text) { settings.setInputMode(FormulaInputMode.Text) } }
+        item { Choice(R.string.input_math, inputMode == FormulaInputMode.Math) { settings.setInputMode(FormulaInputMode.Math) } }
+        item { Footer(R.string.formula_input_footer) }
 
-                item {
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.significant_digits)) },
-                        trailingContent = { Text(digits.toString(), style = MaterialTheme.typography.titleMedium) },
-                        supportingContent = {
-                            // 3 to 12 digits, one step at a time.
-                            Slider(
-                                value = digits.toFloat(),
-                                onValueChange = { settings.setSignificantDigits(it.roundToInt()) },
-                                valueRange = AppSettings.MINIMUM_DIGITS.toFloat()..AppSettings.MAXIMUM_DIGITS.toFloat(),
-                                steps = AppSettings.MAXIMUM_DIGITS - AppSettings.MINIMUM_DIGITS - 1,
-                            )
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        item {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.significant_digits)) },
+                trailingContent = { Text(digits.toString(), style = MaterialTheme.typography.titleMedium) },
+                supportingContent = {
+                    // 3 to 12 digits, one step at a time.
+                    Slider(
+                        value = digits.toFloat(),
+                        onValueChange = { settings.setSignificantDigits(it.roundToInt()) },
+                        valueRange = AppSettings.MINIMUM_DIGITS.toFloat()..AppSettings.MAXIMUM_DIGITS.toFloat(),
+                        steps = AppSettings.MAXIMUM_DIGITS - AppSettings.MINIMUM_DIGITS - 1,
                     )
-                }
-                item { Footer(R.string.significant_digits_footer) }
-
-                item { Toggle(R.string.line_numbers, lineNumbers, settings::setLineNumbers) }
-                item { Footer(R.string.line_numbers_footer) }
-
-                item { Header(R.string.accent_color) }
-                item { Choice(R.string.accent_orange, accent == Accent.Orange, swatch = Color(0xFFDD5500)) { settings.setAccent(Accent.Orange) } }
-                item { Choice(R.string.accent_blue, accent == Accent.Blue, swatch = Color(0xFF0B57D0)) { settings.setAccent(Accent.Blue) } }
-
-                item { Toggle(R.string.warm_background, warmBackground, settings::setWarmBackground) }
-                item { Footer(R.string.warm_background_footer) }
-
-                // The launcher icon follows the accent, as on iOS.
-                item { Header(R.string.app_icon) }
-                item {
-                    IconChoice(
-                        text = R.string.icon_lens,
-                        selected = iconChoice == AppIconChoice.Lens,
-                        preview = AppIcon.preview(AppIconChoice.Lens, accent),
-                        onSelect = { settings.setIconChoice(AppIconChoice.Lens) },
-                    )
-                }
-                item {
-                    IconChoice(
-                        text = R.string.icon_point,
-                        selected = iconChoice == AppIconChoice.Point,
-                        preview = AppIcon.preview(AppIconChoice.Point, accent),
-                        onSelect = { settings.setIconChoice(AppIconChoice.Point) },
-                    )
-                }
-                item { Footer(R.string.icon_footer) }
-            }
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
         }
+        item { Footer(R.string.significant_digits_footer) }
+
+        item { Toggle(R.string.line_numbers, lineNumbers, settings::setLineNumbers) }
+        item { Footer(R.string.line_numbers_footer) }
+
+        item { Header(R.string.accent_color) }
+        item { Choice(R.string.accent_orange, accent == Accent.Orange, swatch = Color(0xFFDD5500)) { settings.setAccent(Accent.Orange) } }
+        item { Choice(R.string.accent_blue, accent == Accent.Blue, swatch = Color(0xFF0B57D0)) { settings.setAccent(Accent.Blue) } }
+
+        item { Toggle(R.string.warm_background, warmBackground, settings::setWarmBackground) }
+        item { Footer(R.string.warm_background_footer) }
+
+        // The launcher icon follows the accent, as on iOS.
+        item { Header(R.string.app_icon) }
+        item {
+            IconChoice(
+                text = R.string.icon_lens,
+                selected = iconChoice == AppIconChoice.Lens,
+                preview = AppIcon.preview(AppIconChoice.Lens, accent),
+                onSelect = { settings.setIconChoice(AppIconChoice.Lens) },
+            )
+        }
+        item {
+            IconChoice(
+                text = R.string.icon_point,
+                selected = iconChoice == AppIconChoice.Point,
+                preview = AppIcon.preview(AppIconChoice.Point, accent),
+                onSelect = { settings.setIconChoice(AppIconChoice.Point) },
+            )
+        }
+        item { Footer(R.string.icon_footer) }
+
+        item { Header(R.string.feedback) }
+        item { NavigationRow(R.string.send_feedback, onFeedback) }
+        item { Footer(R.string.send_feedback_footer) }
+
+        item { Header(R.string.about) }
+        item { NavigationRow(R.string.about_me, onAbout) }
     }
 }
 
-/** A « Icône de l’app » choice, with the launcher icon it gives the app as its preview. */
+/** A row that pushes another screen inside « Réglages », as a NavigationLink on iOS. */
+@Composable
+private fun NavigationRow(text: Int, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(text)) },
+        trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable(onClick = onClick),
+    )
+}
+
+/** A « Icône de l'app » choice, with the launcher icon it gives the app as its preview. */
 @Composable
 private fun IconChoice(text: Int, selected: Boolean, preview: Int, onSelect: () -> Unit) {
     val context = LocalContext.current
