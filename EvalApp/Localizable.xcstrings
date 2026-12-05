@@ -5,10 +5,24 @@
 
     },
     " égale %@" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " es igual a %@"
+          }
+        }
+      }
     },
     "« %@ » supprimée" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » eliminada"
+          }
+        }
+      }
     },
     "%@" : {
 
@@ -18,6 +32,12 @@
         "fr" : {
           "stringUnit" : {
             "state" : "new",
+            "value" : "%1$@ = %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
             "value" : "%1$@ = %2$@"
           }
         }
@@ -30,6 +50,12 @@
             "state" : "new",
             "value" : "%1$@ égale %2$@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ es igual a %2$@"
+          }
         }
       }
     },
@@ -39,6 +65,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ égale %2$@, %3$@ égale %4$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ es igual a %2$@, %3$@ es igual a %4$@"
           }
         }
       }
@@ -50,17 +82,44 @@
             "state" : "new",
             "value" : "%1$@ en fonction de %2$@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ en función de %2$@"
+          }
         }
       }
     },
     "%@ n’est pas déclaré dans la feuille : le tracé le fait varier sur l’intervalle ci-dessous, sans rien ajouter à la feuille. Touchez le graphique pour lire une valeur." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no está declarado en la hoja: la gráfica lo hace variar en el intervalo de abajo, sin añadir nada a la hoja. Toca la gráfica para leer un valor."
+          }
+        }
+      }
     },
     "%@, à la fin" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, al final"
+          }
+        }
+      }
     },
     "%@, vide" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, vacío"
+          }
+        }
+      }
     },
     "%@×" : {
 
@@ -87,6 +146,24 @@
               }
             }
           }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld constante"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld constantes"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -94,49 +171,154 @@
 
     },
     "À" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta"
+          }
+        }
+      }
     },
     "À partir d’iOS 26, avec Apple Intelligence, une feuille sans titre ni note # reçoit un nom d’après son contenu la première fois que vous la quittez, par exemple « Chute libre ». Tout se passe sur l’appareil. Le réglage Nommer les feuilles automatiquement le désactive." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A partir de iOS 26, con Apple Intelligence, una hoja sin título ni nota # recibe un nombre según su contenido la primera vez que la dejas, por ejemplo « Caída libre ». Todo ocurre en el dispositivo. El ajuste Nombrar las hojas automáticamente lo desactiva."
+          }
+        }
+      }
     },
     "À propos" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acerca de"
+          }
+        }
+      }
     },
     "À propos de moi" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acerca de mí"
+          }
+        }
+      }
     },
     "Accès à la caméra refusé" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acceso a la cámara denegado"
+          }
+        }
+      }
     },
     "Action impossible : la feuille a été modifiée dans une autre fenêtre." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acción imposible: la hoja se ha modificado en otra ventana."
+          }
+        }
+      }
     },
     "Actions de la feuille" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acciones de la hoja"
+          }
+        }
+      }
     },
     "Affiche le numéro de chaque ligne à gauche de la feuille." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra el número de cada línea a la izquierda de la hoja."
+          }
+        }
+      }
     },
     "Afficher en" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar en"
+          }
+        }
+      }
     },
     "Afficher en %@" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar en %@"
+          }
+        }
+      }
     },
     "Afficher en unités SI" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar en unidades SI"
+          }
+        }
+      }
     },
     "Afficher la réglette" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar la regla"
+          }
+        }
+      }
     },
     "Afficher un résultat" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar un resultado"
+          }
+        }
+      }
     },
     "Aide" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayuda"
+          }
+        }
+      }
     },
     "Aide d’Eval" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayuda de Eval"
+          }
+        }
+      }
     },
     "Ajouté à la feuille, ligne %lld : %@" : {
       "localizations" : {
@@ -145,467 +327,1544 @@
             "state" : "new",
             "value" : "Ajouté à la feuille, ligne %1$lld : %2$@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadido a la hoja, línea %1$lld: %2$@"
+          }
         }
       }
     },
     "Ajoute une ligne à la fin de la feuille." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade una línea al final de la hoja."
+          }
+        }
+      }
     },
     "Ajouter %@ à la feuille" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir %@ a la hoja"
+          }
+        }
+      }
     },
     "Ajouter à la feuille" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir a la hoja"
+          }
+        }
+      }
     },
     "Ajouter une formule" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir una fórmula"
+          }
+        }
+      }
     },
     "Ajuster %@" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustar %@"
+          }
+        }
+      }
     },
     "Ajuster une variable en glissant" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustar una variable deslizando"
+          }
+        }
+      }
     },
     "Ajustez le cadre sur la formule" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajusta el marco a la fórmula"
+          }
+        }
+      }
     },
     "Alias" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alias"
+          }
+        }
+      }
     },
     "Allumer la lampe" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encender la linterna"
+          }
+        }
+      }
     },
     "Annuler" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar"
+          }
+        }
+      }
     },
     "Annuler et Rétablir, dans le menu Actions de la feuille, défont une suppression, un ajout, une modification, un déplacement ou un réglage de réglette (un geste entier est une seule étape). Si la même feuille a été modifiée dans une autre fenêtre, l’annulation est refusée plutôt que d’effacer cette modification. Toute la saisie d’une ligne, du toucher à la sortie de la ligne, est une seule étape. Pendant la saisie, ⌘Z et le geste d’annulation ne concernent que le texte de la ligne." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar y Rehacer, en el menú Acciones de la hoja, deshacen una eliminación, una adición, una modificación, un desplazamiento o un ajuste de la regla (un gesto entero es un solo paso). Si la misma hoja se ha modificado en otra ventana, se rechaza el deshacer en lugar de borrar esa modificación. Toda la escritura de una línea, desde el toque hasta la salida de la línea, es un solo paso. Durante la escritura, ⌘Z y el gesto de deshacer solo afectan al texto de la línea."
+          }
+        }
+      }
     },
     "Annuler, réorganiser, copier" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar, reorganizar, copiar"
+          }
+        }
+      }
     },
     "Apple Intelligence est désactivée. Activez-la dans Réglages › Apple Intelligence et Siri pour une lecture fiable." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence está desactivada. Actívala en Ajustes › Apple Intelligence y Siri para una lectura fiable."
+          }
+        }
+      }
     },
     "Apple Intelligence n’est pas disponible sur cet appareil." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence no está disponible en este dispositivo."
+          }
+        }
+      }
     },
     "Après « %@ »" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después de « %@ »"
+          }
+        }
+      }
     },
     "Arithmétique" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aritmética"
+          }
+        }
+      }
     },
     "Au carré ²" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al cuadrado ²"
+          }
+        }
+      }
     },
     "Au cube ³" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al cubo ³"
+          }
+        }
+      }
     },
     "Au dénominateur" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al denominador"
+          }
+        }
+      }
     },
     "Au numérateur" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al numerador"
+          }
+        }
+      }
     },
     "Au-dessus du clavier, la barre de symboles insère + − × et des parenthèses à l’endroit du curseur. Son menu Insérer propose les modèles Fraction, Puissance et Racine, qui entourent la sélection, ainsi que =, ÷, ^, ², ³, ⁻¹, π, deg, les variables de la feuille, ou ouvre Constantes et unités… (le curseur est suivi à partir d’iOS 18 ; avant, l’insertion se fait en fin de ligne). Terminé ferme le clavier." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encima del teclado, la barra de símbolos inserta + − × y paréntesis en la posición del cursor. Su menú Insertar propone las plantillas Fracción, Potencia y Raíz, que rodean la selección, así como =, ÷, ^, ², ³, ⁻¹, π, deg, las variables de la hoja, o abre Constantes y unidades… (el cursor se sigue a partir de iOS 18; antes, la inserción se hace al final de la línea). Listo cierra el teclado."
+          }
+        }
+      }
     },
     "Aucune feuille" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna hoja"
+          }
+        }
+      }
     },
     "Aucune formule n’a été reconnue. Rapprochez-vous, éclairez la page et ajustez le cadre autour de la formule." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha reconocido ninguna fórmula. Acércate, ilumina la página y ajusta el marco alrededor de la fórmula."
+          }
+        }
+      }
     },
     "Aucune valeur calculable" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún valor calculable"
+          }
+        }
+      }
     },
     "Autorisez la caméra dans Réglages pour photographier une formule, ou choisissez une photo." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriza la cámara en Ajustes para fotografiar una fórmula, o elige una foto."
+          }
+        }
+      }
     },
     "Autres" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otros"
+          }
+        }
+      }
     },
     "Avec le réglage Écriture mathématique, la ligne se modifie telle qu’elle s’affiche. / fait du terme qui précède le numérateur d’une fraction, ^ ouvre un exposant. La barre propose xⁿ (exposant), √ (racine carrée), ◀ et ▶ pour déplacer le curseur, et son menu Insérer ajoute Fraction, Racine n-ième, ², ⁻¹, Monter, Descendre, =, ×, π, deg, les variables de la feuille et Constantes et unités…. Touchez la formule pour placer le curseur, ou maintenez la barre d’espace pour le déplacer comme avec un trackpad ; un cadre pointillé marque une case vide. L’effacement entre dans une fraction ou une racine, puis la défait quand elle est vide. Retour valide la ligne et en crée une nouvelle, comme en texte." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con el ajuste Escritura matemática, la línea se edita tal como se muestra. / convierte el término anterior en el numerador de una fracción, ^ abre un exponente. La barra propone xⁿ (exponente), √ (raíz cuadrada), ◀ y ▶ para mover el cursor, y su menú Insertar añade Fracción, Raíz n-ésima, ², ⁻¹, Subir, Bajar, =, ×, π, deg, las variables de la hoja y Constantes y unidades…. Toca la fórmula para colocar el cursor, o mantén la barra espaciadora para moverlo como con un trackpad; un marco discontinuo marca una casilla vacía. El borrado entra en una fracción o una raíz y la deshace cuando está vacía. Intro valida la línea y crea una nueva, como en texto."
+          }
+        }
+      }
     },
     "Bleu" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Azul"
+          }
+        }
+      }
     },
     "Cadre de lecture" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marco de lectura"
+          }
+        }
+      }
     },
     "Cadrez la formule, puis prenez la photo" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encuadra la fórmula y haz la foto"
+          }
+        }
+      }
     },
     "Calcul" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cálculo"
+          }
+        }
+      }
     },
     "Calcul du tracé…" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculando la gráfica…"
+          }
+        }
+      }
     },
     "Calcul en cours" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculando"
+          }
+        }
+      }
     },
     "Caméra indisponible" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cámara no disponible"
+          }
+        }
+      }
     },
     "Ces symboles ne sont pas déclarés dans la feuille et ont été interprétés comme des unités. S’il s’agit de variables, déclarez-les, par exemple T = 300 K." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estos símbolos no están declarados en la hoja y se han interpretado como unidades. Si son variables, decláralas, por ejemplo T = 300 K."
+          }
+        }
+      }
     },
     "Ces valeurs sont proposées pour les symboles non déclarés. Une déclaration explicite, comme c = 12 m/s, les remplace dans cette feuille." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estos valores se proponen para los símbolos no declarados. Una declaración explícita, como c = 12 m/s, los reemplaza en esta hoja."
+          }
+        }
+      }
     },
     "Cet appareil ne prend pas en charge Apple Intelligence." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo no admite Apple Intelligence."
+          }
+        }
+      }
     },
     "Cette photo ne peut pas être ouverte." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede abrir esta foto."
+          }
+        }
+      }
     },
     "Chaque cran modifie la valeur de %@." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada muesca cambia el valor de %@."
+          }
+        }
+      }
     },
     "Chaque cran modifie la valeur de %@. Pas automatique." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada muesca cambia el valor de %@. Paso automático."
+          }
+        }
+      }
     },
     "Chaque feuille est sauvegardée sur cet appareil. La liste Feuilles présente la plus récente en premier ; cherchez-y un titre ou une formule. Sans titre choisi, une feuille porte le nom de sa première note." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada hoja se guarda en este dispositivo. La lista Hojas muestra la más reciente primero; busca en ella un título o una fórmula. Sin título elegido, la hoja lleva el nombre de su primera nota."
+          }
+        }
+      }
     },
     "Chiffres significatifs" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cifras significativas"
+          }
+        }
+      }
     },
     "Choisir une photo" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir una foto"
+          }
+        }
+      }
     },
     "Choisissez Réorganiser dans le menu Actions de la feuille pour déplacer des lignes avec leur poignée ou les supprimer ; les réglettes sont alors indisponibles. Touchez Terminé pour finir. Glissez une ligne vers la gauche pour la supprimer. L’ordre des lignes n’influe pas sur le calcul." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige Reorganizar en el menú Acciones de la hoja para mover líneas con su tirador o eliminarlas; las reglas no están disponibles entonces. Toca Listo para terminar. Desliza una línea hacia la izquierda para eliminarla. El orden de las líneas no influye en el cálculo."
+          }
+        }
+      }
     },
     "Choisissez une photo de la formule dans votre photothèque." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una foto de la fórmula en tu fototeca."
+          }
+        }
+      }
     },
     "Commentaires" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comentarios"
+          }
+        }
+      }
     },
     "Constantes" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Constantes"
+          }
+        }
+      }
     },
     "Constantes et unités…" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Constantes y unidades…"
+          }
+        }
+      }
     },
     "Constantes reconnues" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Constantes reconocidas"
+          }
+        }
+      }
     },
     "Continuer" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar"
+          }
+        }
+      }
     },
     "Convertir l’affichage" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir la visualización"
+          }
+        }
+      }
     },
     "Copier l’identifiant" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar el identificador"
+          }
+        }
+      }
     },
     "Copier la formule" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar la fórmula"
+          }
+        }
+      }
     },
     "Copier la ligne" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar la línea"
+          }
+        }
+      }
     },
     "Copier la valeur" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar el valor"
+          }
+        }
+      }
     },
     "Copier le symbole" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar el símbolo"
+          }
+        }
+      }
     },
     "Couleur d’accent" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color de acento"
+          }
+        }
+      }
     },
     "Créez une feuille ou choisissez-en une." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea una hoja o elige una."
+          }
+        }
+      }
     },
     "Créez une feuille pour commencer un calcul." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea una hoja para empezar un cálculo."
+          }
+        }
+      }
     },
     "Curseur de %@" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regulador de %@"
+          }
+        }
+      }
     },
     "Dans l’indice de la racine" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el índice de la raíz"
+          }
+        }
+      }
     },
     "Dans la ligne" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la línea"
+          }
+        }
+      }
     },
     "Dans la ligne (texte)" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la línea (texto)"
+          }
+        }
+      }
     },
     "De" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde"
+          }
+        }
+      }
     },
     "Début de ligne" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicio de línea"
+          }
+        }
+      }
     },
     "Degrés (deg)" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grados (deg)"
+          }
+        }
+      }
     },
     "Descendre" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bajar"
+          }
+        }
+      }
     },
     "Diviser ÷" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dividir ÷"
+          }
+        }
+      }
     },
     "Domaine" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dominio"
+          }
+        }
+      }
     },
     "Droite" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Derecha"
+          }
+        }
+      }
     },
     "Dupliquer" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicar"
+          }
+        }
+      }
     },
     "Écrire une formule" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribir una fórmula"
+          }
+        }
+      }
     },
     "Écriture" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notación"
+          }
+        }
+      }
     },
     "Écriture mathématique" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escritura matemática"
+          }
+        }
+      }
     },
     "Écrivez une formule ou partez d’un exemple." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe una fórmula o empieza con un ejemplo."
+          }
+        }
+      }
     },
     "Écrivez une formule ou une déclaration par ligne. Les résultats se mettent à jour pendant la saisie." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe una fórmula o una declaración por línea. Los resultados se actualizan durante la escritura."
+          }
+        }
+      }
     },
     "Effacer" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar"
+          }
+        }
+      }
     },
     "Effacer la feuille" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar la hoja"
+          }
+        }
+      }
     },
     "Effacer la feuille ?" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Borrar la hoja?"
+          }
+        }
+      }
     },
     "Effacer la feuille…" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar la hoja…"
+          }
+        }
+      }
     },
     "Égal =" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Igual ="
+          }
+        }
+      }
     },
     "En exposant" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En exponente"
+          }
+        }
+      }
     },
     "En mode clair, les feuilles prennent un fond crème chaud. Le mode sombre ne change pas." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En modo claro, las hojas toman un fondo crema cálido. El modo oscuro no cambia."
+          }
+        }
+      }
     },
     "Enregistrement impossible" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede guardar"
+          }
+        }
+      }
     },
     "Enregistrer" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar"
+          }
+        }
+      }
     },
     "Envoyer un commentaire" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar un comentario"
+          }
+        }
+      }
     },
     "Erreur : %@" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error: %@"
+          }
+        }
+      }
     },
     "Erreur à la ligne %lld" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error en la línea %lld"
+          }
+        }
+      }
     },
     "Éteindre la lampe" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar la linterna"
+          }
+        }
+      }
     },
     "Eval calcule les nombres exactement, regroupe les termes semblables (2x + 3x → 5x), simplifie les facteurs communs, fusionne les puissances, réduit les racines (√12 → 2√3) et les fractions (x² − 1)/(x − 1) → x + 1, et développe quand le résultat est plus court. Une formule déjà simple n’affiche pas de proposition." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eval calcula los números exactamente, agrupa los términos semejantes (2x + 3x → 5x), simplifica los factores comunes, fusiona las potencias, reduce las raíces (√12 → 2√3) y las fracciones (x² − 1)/(x − 1) → x + 1, y desarrolla cuando el resultado es más corto. Una fórmula ya simple no muestra propuesta."
+          }
+        }
+      }
     },
     "Eval connaît aussi atm, Torr, mmHg, mbar, hPa, cal, kcal, Wh, kWh, Ah, Å, ly, pc, ft, mi, Da, lb, jour, an, tr, rpm, %, ppm, ml, cl, kohm… La liste complète se trouve dans Références › Unités." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eval también conoce atm, Torr, mmHg, mbar, hPa, cal, kcal, Wh, kWh, Ah, Å, ly, pc, ft, mi, Da, lb, jour, an, tr, rpm, %, ppm, ml, cl, kohm… La lista completa está en Referencias › Unidades."
+          }
+        }
+      }
     },
     "Eval ne peut pas enregistrer vos feuilles sur cet appareil. Elles seront perdues à la fermeture de l’app. Libérez de l’espace de stockage, puis relancez Eval." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eval no puede guardar tus hojas en este dispositivo. Se perderán al cerrar la app. Libera espacio de almacenamiento y vuelve a abrir Eval."
+          }
+        }
+      }
     },
     "Eval suit la taille de texte choisie dans les réglages de l’appareil. VoiceOver lit les formules comme des expressions mathématiques en français (« E égale 0,5 fois m fois v au carré ») et annonce les résultats avec leurs unités (« 1000 joules »). Sur une déclaration numérique, le geste d’ajustement de VoiceOver change la valeur au pas de la réglette, et l’action Afficher la réglette ouvre la bulle de la réglette." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eval sigue el tamaño de texto elegido en los ajustes del dispositivo. VoiceOver lee las fórmulas como expresiones matemáticas en francés (« E égale 0,5 fois m fois v au carré ») y anuncia los resultados con sus unidades (« 1000 joules »). Sobre una declaración numérica, el gesto de ajuste de VoiceOver cambia el valor al paso de la regla, y la acción Mostrar la regla abre la burbuja de la regla."
+          }
+        }
+      }
     },
     "Exacte indique une valeur définie ou dérivée d’une définition ; Mesurée indique une valeur expérimentale ; Conventionnelle indique une valeur de référence adoptée, qui peut différer d’une valeur locale ou observée. Les valeurs sont disponibles hors ligne." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exacta indica un valor definido o derivado de una definición; Medida indica un valor experimental; Convencional indica un valor de referencia adoptado, que puede diferir de un valor local u observado. Los valores están disponibles sin conexión."
+          }
+        }
+      }
     },
     "Exposant ^" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exponente ^"
+          }
+        }
+      }
     },
     "Faites glisser les lignes pour les réorganiser, puis touchez Terminé. L’ordre n’influe pas sur le calcul." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desliza las líneas para reorganizarlas y toca Listo. El orden no influye en el cálculo."
+          }
+        }
+      }
     },
     "Fermer" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar"
+          }
+        }
+      }
     },
     "Feuille" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoja"
+          }
+        }
+      }
     },
     "Feuille de formules" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoja de fórmulas"
+          }
+        }
+      }
     },
     "Feuille Eval" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoja Eval"
+          }
+        }
+      }
     },
     "Feuille supprimée. Annuler est disponible." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoja eliminada. Cancelar está disponible."
+          }
+        }
+      }
     },
     "Feuille vide" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoja vacía"
+          }
+        }
+      }
     },
     "Feuilles" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hojas"
+          }
+        }
+      }
     },
     "Fin de ligne" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fin de línea"
+          }
+        }
+      }
     },
     "Fonctions et opérations" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funciones y operaciones"
+          }
+        }
+      }
     },
     "Fond chaud" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fondo cálido"
+          }
+        }
+      }
     },
     "Forme simplifiée" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forma simplificada"
+          }
+        }
+      }
     },
     "Fraction" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fracción"
+          }
+        }
+      }
     },
     "Gauche" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izquierda"
+          }
+        }
+      }
     },
     "Homogénéité physique" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Homogeneidad física"
+          }
+        }
+      }
     },
     "Icône de l’app" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icono de la app"
+          }
+        }
+      }
     },
     "Insère %@ dans la formule." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inserta %@ en la fórmula."
+          }
+        }
+      }
     },
     "Insérer" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insertar"
+          }
+        }
+      }
     },
     "Intervalle de %@" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intervalo de %@"
+          }
+        }
+      }
     },
     "Intervalle du graphique" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intervalo de la gráfica"
+          }
+        }
+      }
     },
     "Inverse ⁻¹" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inversa ⁻¹"
+          }
+        }
+      }
     },
     "iPad et accessibilité" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPad y accesibilidad"
+          }
+        }
+      }
     },
     "Jusqu’au degré 2, les solutions d’un polynôme s’affichent sous forme exacte, puis en décimales ; au-delà, et pour les autres équations (exp, sin, racines…), elles sont cherchées numériquement. Les unités sont respectées : avec m = 80 kg et 1000 J = 0,5 * m * v^2, v = affiche −5 m·s⁻¹ ; 5 m·s⁻¹. Le nom cherché ne doit être ni déclaré, ni une constante, ni une unité, et une seule équation doit le contenir. Les autres lignes utilisent la plus petite solution positive." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta el grado 2, las soluciones de un polinomio se muestran en forma exacta y luego en decimales; más allá, y para las demás ecuaciones (exp, sin, raíces…), se buscan numéricamente. Las unidades se respetan: con m = 80 kg y 1000 J = 0,5 * m * v^2, v = muestra −5 m·s⁻¹; 5 m·s⁻¹. El nombre buscado no debe estar declarado, ni ser una constante ni una unidad, y una sola ecuación debe contenerlo. Las demás líneas usan la solución positiva más pequeña."
+          }
+        }
+      }
     },
     "L’icône de l’app suit la couleur d’accent." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El icono de la app sigue el color de acento."
+          }
+        }
+      }
     },
     "L’icône n’a pas pu être changée." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar el icono."
+          }
+        }
+      }
     },
     "L’intervalle est vide : « De » doit être plus petit que « À »." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El intervalo está vacío: « Desde » debe ser menor que « Hasta »."
+          }
+        }
+      }
     },
     "L’intervalle tracé est l’intervalle du graphique de la variable : modifiez-le avec ses réglages pour tracer une autre plage. La ligne pointillée marque la valeur actuelle. Touchez le graphique pour lire une valeur." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El intervalo trazado es el intervalo de la gráfica de la variable: modifícalo con sus ajustes para trazar otro rango. La línea discontinua marca el valor actual. Toca la gráfica para leer un valor."
+          }
+        }
+      }
     },
     "L’onglet Références contient les constantes de physique, de chimie, d’astronomie et de mathématiques, ainsi que les unités. Basculez entre Constantes et Unités, filtrez par Domaine ou cherchez un nom, un symbole ou un identifiant de saisie." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pestaña Referencias contiene las constantes de física, química, astronomía y matemáticas, así como las unidades. Cambia entre Constantes y Unidades, filtra por Dominio o busca un nombre, un símbolo o un identificador de entrada."
+          }
+        }
+      }
     },
     "La lecture par Apple Intelligence nécessite iOS 27." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lectura con Apple Intelligence requiere iOS 27."
+          }
+        }
+      }
     },
     "La ligne du résultat ou celle de la variable n’existe plus, ou la variable n’est plus un nombre réglable." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La línea del resultado o la de la variable ya no existe, o la variable ya no es un número ajustable."
+          }
+        }
+      }
     },
     "La photo n’a pas pu être prise." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido hacer la foto."
+          }
+        }
+      }
     },
     "La touche Retour valide la ligne et en crée une nouvelle en dessous." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La tecla Intro valida la línea y crea una nueva debajo."
+          }
+        }
+      }
     },
     "La valeur d’une déclaration numérique, comme 7,2 m/s² dans a = 7,2 m/s², est teintée. Maintenez-la : sa réglette apparaît dans une bulle ancrée à la valeur, comme un menu d’appui long, avec la valeur en toutes lettres ; touchez en dehors de la bulle pour la fermer. Comme la molette de Photos, les graduations suivent le doigt : glissez vers la gauche pour augmenter la valeur, vers la droite pour la diminuer. La réglette n’a pas de bornes : elle passe par zéro, dans les valeurs négatives, et va aussi loin que vous glissez. Le bouton de réglage de la bulle règle le pas et l’intervalle du graphique." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El valor de una declaración numérica, como 7,2 m/s² en a = 7,2 m/s², está tintado. Mantenlo: su regla aparece en una burbuja anclada al valor, como un menú de pulsación larga, con el valor escrito con letras; toca fuera de la burbuja para cerrarla. Como la rueda de Fotos, las marcas siguen el dedo: desliza hacia la izquierda para aumentar el valor y hacia la derecha para disminuirlo. La regla no tiene límites: pasa por cero, entra en valores negativos y llega tan lejos como deslices. El botón de ajustes de la burbuja fija el paso y el intervalo de la gráfica."
+          }
+        }
+      }
     },
     "La variable n’a pas d’intervalle de graphique valide. Modifiez ses réglages." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La variable no tiene un intervalo de gráfica válido. Modifica sus ajustes."
+          }
+        }
+      }
     },
     "La virgule et le point sont acceptés pour les décimales. La notation scientifique s’écrit 1,5e-3. Les nombres s’affichent sans séparateur de milliers : 1000 J. Les noms et symboles respectent les majuscules." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La coma y el punto se aceptan para los decimales. La notación científica se escribe 1,5e-3. Los números se muestran sin separador de miles: 1000 J. Los nombres y símbolos distinguen mayúsculas."
+          }
+        }
+      }
     },
     "Laissez le titre vide pour nommer la feuille d’après sa première note." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deja el título vacío para nombrar la hoja según su primera nota."
+          }
+        }
+      }
     },
     "Le bouton de réglage permet de choisir un minimum, un maximum ou un pas manuel en désactivant Pas automatique. Les réglages sont sauvegardés avec la feuille. Les unités et les commentaires sont conservés ; une valeur en km/h reste saisie en km/h." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El botón de ajustes permite elegir un mínimo, un máximo o un paso manual desactivando Paso automático. Los ajustes se guardan con la hoja. Las unidades y los comentarios se conservan; un valor en km/h sigue escrito en km/h."
+          }
+        }
+      }
     },
     "Le maximum doit dépasser le minimum, le pas doit être positif et les valeurs doivent être finies." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El máximo debe superar el mínimo, el paso debe ser positivo y los valores deben ser finitos."
+          }
+        }
+      }
     },
     "Le modèle d’Apple Intelligence de cet appareil ne lit pas les images." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modelo de Apple Intelligence de este dispositivo no lee imágenes."
+          }
+        }
+      }
     },
     "Le modèle d’Apple Intelligence est en cours de préparation. Réessayez plus tard pour une lecture fiable." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modelo de Apple Intelligence se está preparando. Vuelve a intentarlo más tarde para una lectura fiable."
+          }
+        }
+      }
     },
     "Le pas automatique suit la précision saisie : 6 avance de 1, 8,2 de 0,1 et 8,25 de 0,01. Désactivez-le pour choisir un autre pas." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El paso automático sigue la precisión introducida: 6 avanza de 1, 8,2 de 0,1 y 8,25 de 0,01. Desactívalo para elegir otro paso."
+          }
+        }
+      }
     },
     "Le pas suit automatiquement la précision saisie : 6 avance de 1, 8,2 de 0,1 et 8,25 de 0,01. Cette précision est conservée en glissant, même lorsque la valeur atteint un entier." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El paso sigue automáticamente la precisión introducida: 6 avanza de 1, 8,2 de 0,1 y 8,25 de 0,01. Esta precisión se conserva al deslizar, incluso cuando el valor alcanza un entero."
+          }
+        }
+      }
     },
     "Le résultat n’est défini pour aucune valeur de l’intervalle du graphique." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El resultado no está definido para ningún valor del intervalo de la gráfica."
+          }
+        }
+      }
     },
     "Le signe = déclare une variable lorsque le membre de gauche est un nom. Utilisez == pour vérifier une égalité (≠ n’existe pas)." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El signo = declara una variable cuando el miembro izquierdo es un nombre. Usa == para comprobar una igualdad (≠ no existe)."
+          }
+        }
+      }
     },
     "Lecture des formules…" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leyendo las fórmulas…"
+          }
+        }
+      }
     },
     "Lecture impossible" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lectura imposible"
+          }
+        }
+      }
     },
     "Lecture moins fiable" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lectura menos fiable"
+          }
+        }
+      }
     },
     "Lentille" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lente"
+          }
+        }
+      }
     },
     "Les lettres t, d, a et u ne sont pas des unités : elles restent libres comme noms de variables. Pour une durée, écrivez s, min, h, jour ou an." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las letras t, d, a y u no son unidades: quedan libres como nombres de variables. Para una duración, escribe s, min, h, jour o an."
+          }
+        }
+      }
     },
     "Les lignes lues sont ajoutées à la fin de la feuille." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las líneas leídas se añaden al final de la hoja."
+          }
+        }
+      }
     },
     "Les lignes lues sont ajoutées sous cette ligne." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las líneas leídas se añaden debajo de esta línea."
+          }
+        }
+      }
     },
     "Les lignes lues sont ajoutées sous la ligne en cours." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las líneas leídas se añaden debajo de la línea en curso."
+          }
+        }
+      }
     },
     "Les noms t, d, a, u, j, in, kn, psi et G ne sont pas des unités : vous pouvez les utiliser comme variables. Si Eval lit un symbole non déclaré comme une unité (par exemple T comme tesla), il le signale dans Symboles lus comme des unités ; déclarez-le pour en faire une variable." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los nombres t, d, a, u, j, in, kn, psi y G no son unidades: puedes usarlos como variables. Si Eval lee un símbolo no declarado como una unidad (por ejemplo T como tesla), lo señala en Símbolos leídos como unidades; decláralo para convertirlo en variable."
+          }
+        }
+      }
     },
     "Les symboles respectent la casse : g et G représentent deux constantes différentes. Une variable déclarée a priorité sur une constante." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los símbolos distinguen mayúsculas: g y G representan dos constantes distintas. Una variable declarada tiene prioridad sobre una constante."
+          }
+        }
+      }
     },
     "Les valeurs de référence sont incluses dans l’application et disponibles hors ligne. Chaque constante précise sa nature et sa source." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los valores de referencia están incluidos en la app y disponibles sin conexión. Cada constante precisa su naturaleza y su fuente."
+          }
+        }
+      }
     },
     "Les variables calculées, comme E = 0,5 * m * v², se modifient en touchant leur ligne. Leurs valeurs suivent automatiquement celles des variables ajustées." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las variables calculadas, como E = 0,5 * m * v², se modifican tocando su línea. Sus valores siguen automáticamente los de las variables ajustadas."
+          }
+        }
+      }
     },
     "Les variables peuvent dépendre d’autres variables. Chaque nom doit être défini une seule fois ; les dépendances circulaires sont signalées. Une note commence par # (titre) ou // (texte secondaire)." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las variables pueden depender de otras variables. Cada nombre debe definirse una sola vez; las dependencias circulares se señalan. Una nota empieza por # (título) o // (texto secundario)."
+          }
+        }
+      }
     },
     "Ligne %lld" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Línea %lld"
+          }
+        }
+      }
     },
     "Ligne %lld, note : %@" : {
       "localizations" : {
@@ -614,401 +1873,1324 @@
             "state" : "new",
             "value" : "Ligne %1$lld, note : %2$@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Línea %1$lld, nota: %2$@"
+          }
         }
       }
     },
     "Ligne en cours de modification" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Línea en edición"
+          }
+        }
+      }
     },
     "Ligne vide" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Línea vacía"
+          }
+        }
+      }
     },
     "Lire la formule" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer la fórmula"
+          }
+        }
+      }
     },
     "Maintenez + (ou ouvrez le menu Actions de la feuille) et choisissez Scanner une formule ; pendant la saisie d’une ligne, le bouton scanner de la barre au-dessus du clavier l’ouvre aussi. La caméra s’ouvre en plein écran : faites glisser un coin ou un bord du cadre, qui reste toujours centré, pour l’ajuster à la formule, pincez pour zoomer, puis touchez le déclencheur (ou un bouton de volume). Le bouton Photos lit une photo de votre photothèque avec le même cadre, et la lampe éclaire la page." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén + (o abre el menú Acciones de la hoja) y elige Escanear una fórmula; durante la escritura de una línea, el botón de escáner de la barra encima del teclado también lo abre. La cámara se abre a pantalla completa: arrastra un ángulo o un borde del marco, que siempre queda centrado, para ajustarlo a la fórmula, pellizca para hacer zoom y toca el disparador (o un botón de volumen). El botón Fotos lee una foto de tu fototeca con el mismo marco, y la linterna ilumina la página."
+          }
+        }
+      }
     },
     "Maintenez une feuille dans la liste pour la renommer, la dupliquer, la partager ou la supprimer. La suppression demande toujours une confirmation." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén una hoja en la lista para renombrarla, duplicarla, compartirla o eliminarla. La eliminación siempre pide confirmación."
+          }
+        }
+      }
     },
     "Maintenez une ligne calculée et choisissez Tracer en fonction de, puis une des variables à réglette dont elle dépend. Le graphique couvre l’intervalle du graphique de la variable (autour de sa valeur, par défaut) ; modifiez-le avec les réglages de la variable pour tracer une autre plage. Touchez le graphique pour lire une valeur. Les points où le calcul est impossible laissent un trou. Une ligne comme y = 2·x, où x n’est pas déclaré, se trace aussi : choisissez Tracer en fonction de x, puis réglez l’intervalle de x, de −10 à 10 au départ. Rien n’est ajouté à la feuille." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén una línea calculada y elige Trazar en función de, y luego una de las variables con regla de las que depende. La gráfica cubre el intervalo de la gráfica de la variable (alrededor de su valor, por defecto); modifícalo con los ajustes de la variable para trazar otro rango. Toca la gráfica para leer un valor. Los puntos donde el cálculo es imposible dejan un hueco. Una línea como y = 2·x, donde x no está declarado, también se traza: elige Trazar en función de x y ajusta el intervalo de x, de −10 a 10 al principio. No se añade nada a la hoja."
+          }
+        }
+      }
     },
     "Maintenez une ligne pour Copier la valeur (1000 J), Copier la ligne (E = 1000 J), Copier la formule, Partager le résultat, Dupliquer, Modifier ou Supprimer. La valeur copiée suit l’unité affichée. La copie d’une ligne s’ouvre en modification : une déclaration copiée doit recevoir un autre nom." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén una línea para Copiar el valor (1000 J), Copiar la línea (E = 1000 J), Copiar la fórmula, Compartir el resultado, Duplicar, Editar o Eliminar. El valor copiado sigue la unidad mostrada. Al copiar una línea se abre en edición: una declaración copiada debe recibir otro nombre."
+          }
+        }
+      }
     },
     "Maintenez une ligne, ou touchez sa valeur, et choisissez Afficher en : Eval écrit la flèche pour vous. Unités SI la retire. Le résultat et la valeur copiée suivent l’unité choisie." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén una línea, o toca su valor, y elige Mostrar en: Eval escribe la flecha por ti. Unidades SI la quita. El resultado y el valor copiado siguen la unidad elegida."
+          }
+        }
+      }
     },
     "Maximum" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máximo"
+          }
+        }
+      }
     },
     "min seul reste la minute : 5 min vaut 300 s. Un nom de fonction peut être une variable (max = 10 m) : c’est un appel seulement suivi de ( comme dans max(a; b)." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "min solo sigue siendo el minuto: 5 min vale 300 s. Un nombre de función puede ser una variable (max = 10 m): solo es una llamada cuando va seguido de ( como en max(a; b)."
+          }
+        }
+      }
     },
     "Minimum" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mínimo"
+          }
+        }
+      }
     },
     "Modifie la ligne." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifica la línea."
+          }
+        }
+      }
     },
     "Modifier" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar"
+          }
+        }
+      }
     },
     "Modifier en texte" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar como texto"
+          }
+        }
+      }
     },
     "Modifier en texte, dans le menu Actions de la feuille, ouvre toute la feuille dans un seul champ. Les Réglages, dans le même menu ou avec le bouton engrenage de la liste des feuilles, choisissent la saisie des formules, le nombre de chiffres significatifs, le nom automatique des feuilles, la couleur d’accent (orange industriel par défaut, ou bleu), le fond chaud des feuilles en mode clair et le style de l’icône de l’app (Lentille ou Point), qui suit la couleur d’accent. Pendant la saisie, une barre flotte juste au-dessus du clavier avec le bouton scanner, le menu Insérer, les touches courantes et Terminé." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar como texto, en el menú Acciones de la hoja, abre toda la hoja en un solo campo. Los Ajustes, en el mismo menú o con el botón de engranaje de la lista de hojas, eligen la entrada de fórmulas, el número de cifras significativas, el nombre automático de las hojas, el color de acento (naranja industrial por defecto, o azul), el fondo cálido de las hojas en modo claro y el estilo del icono de la app (Lente o Punto), que sigue el color de acento. Durante la escritura, una barra flota justo encima del teclado con el botón de escáner, el menú Insertar, las teclas habituales y Listo."
+          }
+        }
+      }
     },
     "Modifier en texte…" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar como texto…"
+          }
+        }
+      }
     },
     "Moins" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menos"
+          }
+        }
+      }
     },
     "Monter" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subir"
+          }
+        }
+      }
     },
     "Multiplier" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Multiplicar"
+          }
+        }
+      }
     },
     "Multiplier ×" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Multiplicar ×"
+          }
+        }
+      }
     },
     "Nature" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naturaleza"
+          }
+        }
+      }
     },
     "Ne plus afficher" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No volver a mostrar"
+          }
+        }
+      }
     },
     "Nécessite Apple Intelligence, dont le modèle est en cours de préparation. Réessayez plus tard." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requiere Apple Intelligence, cuyo modelo se está preparando. Vuelve a intentarlo más tarde."
+          }
+        }
+      }
     },
     "Nécessite Apple Intelligence, que cet appareil ne prend pas en charge." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requiere Apple Intelligence, que este dispositivo no admite."
+          }
+        }
+      }
     },
     "Nécessite Apple Intelligence." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requiere Apple Intelligence."
+          }
+        }
+      }
     },
     "Nécessite Apple Intelligence. Activez-la dans Réglages › Apple Intelligence et Siri." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requiere Apple Intelligence. Actívala en Ajustes › Apple Intelligence y Siri."
+          }
+        }
+      }
     },
     "Nom, symbole ou domaine" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre, símbolo o dominio"
+          }
+        }
+      }
     },
     "Nombre de chiffres significatifs des résultats affichés. Les calculs gardent toujours toute leur précision." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Número de cifras significativas de los resultados mostrados. Los cálculos siempre conservan toda su precisión."
+          }
+        }
+      }
     },
     "Nommer les feuilles automatiquement" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombrar las hojas automáticamente"
+          }
+        }
+      }
     },
     "Nouvelle à partir d’un exemple" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nueva a partir de un ejemplo"
+          }
+        }
+      }
     },
     "Nouvelle feuille" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoja nueva"
+          }
+        }
+      }
     },
     "Nouvelle feuille (⌘N avec un clavier) crée une feuille vide. Nouvelle à partir d’un exemple propose des feuilles de mécanique, d’électricité, d’optique, de thermodynamique, de physique quantique, d’astronomie et de méthode : un exemple s’ouvre toujours dans une nouvelle feuille, sans remplacer votre travail." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoja nueva (⌘N con un teclado) crea una hoja vacía. Nueva a partir de un ejemplo propone hojas de mecánica, electricidad, óptica, termodinámica, física cuántica, astronomía y método: un ejemplo siempre se abre en una hoja nueva, sin reemplazar tu trabajo."
+          }
+        }
+      }
     },
     "Nouvelle ligne" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Línea nueva"
+          }
+        }
+      }
     },
     "Numéros de ligne" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Números de línea"
+          }
+        }
+      }
     },
     "OK" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
     },
     "Orange industriel" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naranja industrial"
+          }
+        }
+      }
     },
     "Ouvre Eval." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Eval."
+          }
+        }
+      }
     },
     "Ouvrir Eval" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Eval"
+          }
+        }
+      }
     },
     "Ouvrir Réglages" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Ajustes"
+          }
+        }
+      }
     },
     "Parenthèses" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paréntesis"
+          }
+        }
+      }
     },
     "Partager" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir"
+          }
+        }
+      }
     },
     "Partager la feuille" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir la hoja"
+          }
+        }
+      }
     },
     "Partager la feuille ajoute les valeurs affichées en notes # valeur ; Partager sans les résultats envoie la source seule." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir la hoja añade los valores mostrados en notas # valor; Compartir sin los resultados envía solo el texto original."
+          }
+        }
+      }
     },
     "Partager le résultat" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir el resultado"
+          }
+        }
+      }
     },
     "Partager sans les résultats" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir sin los resultados"
+          }
+        }
+      }
     },
     "Partir d’un exemple" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar con un ejemplo"
+          }
+        }
+      }
     },
     "Pas" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paso"
+          }
+        }
+      }
     },
     "Pas automatique" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paso automático"
+          }
+        }
+      }
     },
     "Pas de la réglette" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paso de la regla"
+          }
+        }
+      }
     },
     "Photo choisie" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto elegida"
+          }
+        }
+      }
     },
     "Plus" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más"
+          }
+        }
+      }
     },
     "Point" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punto"
+          }
+        }
+      }
     },
     "Pour afficher un résultat dans une autre unité, ajoutez → et l’unité en fin de ligne : E → kWh. Les préfixes SI (k, m, µ…) s’ajoutent aux unités qui les acceptent." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para mostrar un resultado en otra unidad, añade → y la unidad al final de la línea: E → kWh. Los prefijos SI (k, m, µ…) se añaden a las unidades que los aceptan."
+          }
+        }
+      }
     },
     "Pour renommer la feuille ouverte, touchez son titre en haut de l’écran, puis Renommer." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para renombrar la hoja abierta, toca su título en la parte superior de la pantalla y luego Renombrar."
+          }
+        }
+      }
     },
     "Pourcentage et factorielle" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Porcentaje y factorial"
+          }
+        }
+      }
     },
     "Prendre la photo" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hacer la foto"
+          }
+        }
+      }
     },
     "Puissance" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potencia"
+          }
+        }
+      }
     },
     "Quand vous quittez pour la première fois une feuille sans titre, Apple Intelligence lui donne un nom d’après son contenu. Tout se passe sur l’appareil : la feuille n’est pas envoyée." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando sales por primera vez de una hoja sin título, Apple Intelligence le da un nombre según su contenido. Todo ocurre en el dispositivo: la hoja no se envía."
+          }
+        }
+      }
     },
     "Racine" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raíz"
+          }
+        }
+      }
     },
     "Racine carrée" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raíz cuadrada"
+          }
+        }
+      }
     },
     "Racine n-ième" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raíz n-ésima"
+          }
+        }
+      }
     },
     "Racine n-ième ⁿ√" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raíz n-ésima ⁿ√"
+          }
+        }
+      }
     },
     "Racines, exponentielles" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raíces, exponenciales"
+          }
+        }
+      }
     },
     "Rechercher" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar"
+          }
+        }
+      }
     },
     "Rechercher dans les feuilles" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar en las hojas"
+          }
+        }
+      }
     },
     "Référence" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Referencia"
+          }
+        }
+      }
     },
     "Références" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Referencias"
+          }
+        }
+      }
     },
     "Réglages" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes"
+          }
+        }
+      }
     },
     "Réglages…" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes…"
+          }
+        }
+      }
     },
     "Régler le curseur de %@" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustar el regulador de %@"
+          }
+        }
+      }
     },
     "Renommer" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renombrar"
+          }
+        }
+      }
     },
     "Renommer la feuille" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renombrar la hoja"
+          }
+        }
+      }
     },
     "Réorganiser" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reorganizar"
+          }
+        }
+      }
     },
     "Résoudre une équation" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resolver una ecuación"
+          }
+        }
+      }
     },
     "Résultat : %@" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resultado: %@"
+          }
+        }
+      }
     },
     "Résultat Eval" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resultado Eval"
+          }
+        }
+      }
     },
     "Rétablir" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rehacer"
+          }
+        }
+      }
     },
     "Rétablir le réglage automatique" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restablecer el ajuste automático"
+          }
+        }
+      }
     },
     "Revenir à la caméra" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a la cámara"
+          }
+        }
+      }
     },
     "Saisie" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrada"
+          }
+        }
+      }
     },
     "Saisie des formules" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrada de fórmulas"
+          }
+        }
+      }
     },
     "Sans Apple Intelligence, Eval lit les caractères un par un : les chiffres et les lettres sont bien reconnus, mais les fractions, les exposants et les racines le sont souvent mal. Vérifiez les lignes ajoutées à la feuille." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin Apple Intelligence, Eval lee los caracteres uno a uno: los dígitos y las letras se reconocen bien, pero las fracciones, los exponentes y las raíces a menudo se reconocen mal. Comprueba las líneas añadidas a la hoja."
+          }
+        }
+      }
     },
     "Scanner une formule" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanear una fórmula"
+          }
+        }
+      }
     },
     "Segment" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segmento"
+          }
+        }
+      }
     },
     "Séparez la valeur de son unité par un espace : 7,2 m/s². Combinez les unités avec des opérateurs sans espaces : kg*m/s². Utilisez K pour une température absolue." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separa el valor de su unidad con un espacio: 7,2 m/s². Combina las unidades con operadores sin espacios: kg*m/s². Usa K para una temperatura absoluta."
+          }
+        }
+      }
     },
     "Séparez la valeur et son unité par un espace : 5 m désigne le mètre même si m est aussi une variable. Pour les unités composées, gardez les opérateurs sans espaces : 2 kg*m/s². Dans une formule, utilisez * entre les variables et espacez les opérateurs autour d’une quantité : 2 m/s² * m." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separa el valor y su unidad con un espacio: 5 m designa el metro aunque m también sea una variable. Para las unidades compuestas, mantén los operadores sin espacios: 2 kg*m/s². En una fórmula, usa * entre las variables y deja espacios alrededor de los operadores junto a una cantidad: 2 m/s² * m."
+          }
+        }
+      }
     },
     "Seul ce qui est dans le cadre est lu. Balayez vers le haut ou le bas pour l’agrandir ou le réduire." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se lee lo que está en el marco. Desliza hacia arriba o hacia abajo para agrandarlo o reducirlo."
+          }
+        }
+      }
     },
     "Seul le contenu du cadre est lu, sur l’appareil, et les lignes reconnues s’ajoutent à la fin de la feuille, ou sous la ligne en cours si le scanner a été ouvert depuis la barre du clavier ; Annuler les retire. Les exposants et les fractions sont reconnus d’après leur position ; avec Apple Intelligence (iOS 27), le modèle sur l’appareil lit aussi l’image, et sa lecture est gardée lorsqu’elle concorde avec la reconnaissance de texte. Sur iPad, l’Apple Pencil écrit directement dans une ligne grâce à Griffonner." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se lee el contenido del marco, en el dispositivo, y las líneas reconocidas se añaden al final de la hoja, o debajo de la línea en curso si el escáner se abrió desde la barra del teclado; Cancelar las quita. Los exponentes y las fracciones se reconocen según su posición; con Apple Intelligence (iOS 27), el modelo en el dispositivo también lee la imagen, y su lectura se conserva cuando coincide con el reconocimiento de texto. En iPad, el Apple Pencil escribe directamente en una línea gracias a Garabatos."
+          }
+        }
+      }
     },
     "Simplifier" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simplificar"
+          }
+        }
+      }
     },
     "Simplifier en %@" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simplificar en %@"
+          }
+        }
+      }
     },
     "Simplifier une formule" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simplificar una fórmula"
+          }
+        }
+      }
     },
     "Source" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuente"
+          }
+        }
+      }
     },
     "Source : %@" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuente: %@"
+          }
+        }
+      }
     },
     "Sous la racine" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bajo la raíz"
+          }
+        }
+      }
     },
     "Supprimer" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar"
+          }
+        }
+      }
     },
     "Supprimer la feuille" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar la hoja"
+          }
+        }
+      }
     },
     "Sur iPad, chaque fenêtre affiche sa propre feuille. Ajouter à la feuille, dans Références, complète la feuille de la fenêtre avec une ligne qui affiche la valeur, comme c =. Raccourcis : ⌘N nouvelle feuille, ⇧⌘N nouvelle ligne, ⌘F rechercher, ⌘1 et ⌘2 pour changer d’onglet, ⌘, pour les Réglages, ⌘Z pour annuler. Maintenez ⌘ pour afficher la liste." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En iPad, cada ventana muestra su propia hoja. Añadir a la hoja, en Referencias, completa la hoja de la ventana con una línea que muestra el valor, como c =. Atajos: ⌘N hoja nueva, ⇧⌘N línea nueva, ⌘F buscar, ⌘1 y ⌘2 para cambiar de pestaña, ⌘, para los Ajustes, ⌘Z para deshacer. Mantén ⌘ para mostrar la lista."
+          }
+        }
+      }
     },
     "Symboles lus comme des unités" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Símbolos leídos como unidades"
+          }
+        }
+      }
     },
     "Terminé" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo"
+          }
+        }
+      }
     },
     "Titre" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Título"
+          }
+        }
+      }
     },
     "Touchez une constante pour consulter sa valeur, sa nature et sa source. Glissez une ligne vers la droite, ou maintenez-la, pour Ajouter à la feuille ou copier sa valeur. Le champ Saisie indique le nom à utiliser dans une formule, par exemple N_A pour la constante d’Avogadro." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca una constante para consultar su valor, su naturaleza y su fuente. Desliza una línea hacia la derecha, o mantenla, para Añadir a la hoja o copiar su valor. El campo Entrada indica el nombre que hay que usar en una fórmula, por ejemplo N_A para la constante de Avogadro."
+          }
+        }
+      }
     },
     "Touchez une ligne pour la modifier là où elle se trouve, ou Nouvelle ligne (ou +) pour en ajouter une. Retour valide la ligne et en crée une nouvelle en dessous. La valeur se met à jour pendant la saisie." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca una línea para editarla donde está, o Línea nueva (o +) para añadir una. Intro valida la línea y crea una nueva debajo. El valor se actualiza durante la escritura."
+          }
+        }
+      }
     },
     "Touchez une ligne pour la modifier là où elle se trouve. Dans la ligne (texte), la formule s’écrit comme E = m * c^2 et s’affiche en notation mathématique dès que vous la quittez. En écriture mathématique, elle se modifie telle qu’elle s’affiche : / crée une fraction, ^ un exposant, et toucher la formule place le curseur." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca una línea para editarla donde está. En la línea (texto), la fórmula se escribe como E = m * c^2 y se muestra en notación matemática en cuanto la dejas. En escritura matemática, se edita tal como se muestra: / crea una fracción, ^ un exponente, y tocar la fórmula coloca el cursor."
+          }
+        }
+      }
     },
     "Touchez une ligne pour la modifier. Terminez-la par = pour afficher sa valeur, comme E =. Maintenez une valeur teintée pour la régler avec la réglette." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca una línea para editarla. Termínala con = para mostrar su valor, como E =. Mantén un valor tintado para ajustarlo con la regla."
+          }
+        }
+      }
     },
     "Touchez une valeur affichée pour la copier, la partager, changer son unité ou la tracer." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca un valor mostrado para copiarlo, compartirlo, cambiar su unidad o trazarlo."
+          }
+        }
+      }
     },
     "Tous les domaines" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los dominios"
+          }
+        }
+      }
     },
     "Tracé impossible" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede trazar"
+          }
+        }
+      }
     },
     "Tracer en fonction de" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trazar en función de"
+          }
+        }
+      }
     },
     "Tracer en fonction de %@" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trazar en función de %@"
+          }
+        }
+      }
     },
     "Tracer en fonction de cette variable couvre cet intervalle. La réglette, elle, n’a pas de bornes : elle passe par zéro et va aussi loin que vous la faites glisser." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trazar en función de esta variable cubre este intervalo. La regla, en cambio, no tiene límites: pasa por cero y llega tan lejos como la deslices."
+          }
+        }
+      }
     },
     "Tracer un résultat" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trazar un resultado"
+          }
+        }
+      }
     },
     "Trigonométrie" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trigonometría"
+          }
+        }
+      }
     },
     "Un bug, une idée, un mot gentil — depuis le formulaire, une issue GitHub ou un e-mail." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un error, una idea, unas palabras amables — desde el formulario, una incidencia en GitHub o un correo electrónico."
+          }
+        }
+      }
     },
     "Une feuille, toutes vos formules" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una hoja, todas tus fórmulas"
+          }
+        }
+      }
     },
     "Une formule par ligne" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una fórmula por línea"
+          }
+        }
+      }
     },
     "Une fréquence en s⁻¹ s’affiche s⁻¹ ; choisissez → Hz, → rad/s ou → tr/min selon l’usage. Les cibles sont des unités ou des constantes, jamais des variables de la feuille : m, h et g désignent donc le mètre, l’heure et le gramme." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una frecuencia en s⁻¹ se muestra s⁻¹; elige → Hz, → rad/s o → tr/min según el uso. Los destinos son unidades o constantes, nunca variables de la hoja: m, h y g designan, por tanto, el metro, la hora y el gramo."
+          }
+        }
+      }
     },
     "Une ligne avec une conversion (→ km/h) ou une inconnue (v = ? m/s) affiche toujours sa valeur. Une égalité (==) affiche son verdict. Les autres lignes sont calculées sans afficher de valeur ; leurs erreurs restent signalées sous la ligne." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una línea con una conversión (→ km/h) o una incógnita (v = ? m/s) siempre muestra su valor. Una igualdad (==) muestra su veredicto. Las demás líneas se calculan sin mostrar valor; sus errores siguen señalados bajo la línea."
+          }
+        }
+      }
     },
     "Une ligne par formule ou variable. Terminez une ligne par = pour afficher sa valeur. Les unités suivent les valeurs, séparées par un espace." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una línea por fórmula o variable. Termina una línea con = para mostrar su valor. Las unidades siguen a los valores, separadas por un espacio."
+          }
+        }
+      }
     },
     "Une valeur sans unité est sans dimension. Pour vérifier une formule physique, attribuez les unités aux grandeurs concernées. Utilisez le kelvin : °C et °F ne sont pas pris en charge." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un valor sin unidad es adimensional. Para comprobar una fórmula física, asigna las unidades a las magnitudes implicadas. Usa el kelvin: °C y °F no son compatibles."
+          }
+        }
+      }
     },
     "Unités" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unidades"
+          }
+        }
+      }
     },
     "Unités reconnues" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unidades reconocidas"
+          }
+        }
+      }
     },
     "Unités SI" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unidades SI"
+          }
+        }
+      }
     },
     "Utiliser Eval" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar Eval"
+          }
+        }
+      }
     },
     "Valeur" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valor"
+          }
+        }
+      }
     },
     "Valeur actuelle" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valor actual"
+          }
+        }
+      }
     },
     "Valeur de %@" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valor de %@"
+          }
+        }
+      }
     },
     "Valeurs et unités" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valores y unidades"
+          }
+        }
+      }
     },
     "Variable" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Variable"
+          }
+        }
+      }
     },
     "Variables de la feuille" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Variables de la hoja"
+          }
+        }
+      }
     },
     "Vos feuilles" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus hojas"
+          }
+        }
+      }
     },
     "Vous pouvez remplacer une constante en déclarant vous-même son identifiant dans la feuille. Les symboles respectent la casse : g est la pesanteur standard, G est la constante gravitationnelle. Si e n’est pas déclaré, il désigne la charge élémentaire : pour l’exponentielle, écrivez exp(x)." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puedes reemplazar una constante declarando tú mismo su identificador en la hoja. Los símbolos distinguen mayúsculas: g es la gravedad estándar, G es la constante gravitatoria. Si e no está declarado, designa la carga elemental: para la exponencial, escribe exp(x)."
+          }
+        }
+      }
     },
     "π" : {
 

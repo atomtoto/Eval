@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Eval is in French only, as on iOS: the wording follows EvalApp/Localizable.xcstrings. -->
+<!-- Eval is written in French, as on iOS: the wording follows EvalApp/Localizable.xcstrings, and values-es translates it to Spanish. -->
 <resources>
     <string name="app_name">Eval</string>
 
@@ -200,6 +200,86 @@
     <!-- Help -->
     <string name="help">Aide</string>
     <string name="help_title">Utiliser Eval</string>
+
+    <string name="help_formulas">Une feuille, toutes vos formules</string>
+    <string name="help_formulas_1">Écrivez une formule ou une déclaration par ligne. Les résultats se mettent à jour pendant la saisie.</string>
+    <string name="help_formulas_2_explanation">La formule peut précéder ses variables. Terminez une ligne par = pour afficher sa valeur : ici, d = affiche 32,4 m.</string>
+    <string name="help_formulas_3">Les variables peuvent dépendre d’autres variables. Chaque nom doit être défini une seule fois ; les dépendances circulaires sont signalées. Une note commence par # (titre) ou // (texte secondaire).</string>
+    <string name="help_sheets">Vos feuilles</string>
+    <string name="help_sheets_1">Chaque feuille est sauvegardée sur cet appareil. La liste Feuilles présente la plus récente en premier ; cherchez-y un titre ou une formule. Sans titre choisi, une feuille porte le nom de sa première note.</string>
+    <string name="help_sheets_2">Nouvelle feuille crée une feuille vide. Le bouton des exemples propose des feuilles de mécanique, d’électricité, d’optique, de thermodynamique, de physique quantique, d’astronomie et de méthode : un exemple s’ouvre toujours dans une nouvelle feuille, sans remplacer votre travail.</string>
+    <string name="help_sheets_3">Maintenez une feuille dans la liste pour la renommer, la dupliquer, la partager ou la supprimer. Glissez-la vers la gauche pour la supprimer ; Annuler, en bas de l’écran, la rétablit pendant quelques secondes.</string>
+    <string name="help_sheets_4">Pour renommer la feuille ouverte, touchez son titre en haut de l’écran.</string>
+    <string name="help_input">Écrire une formule</string>
+    <string name="help_input_1">Touchez une ligne pour la modifier là où elle se trouve, ou Nouvelle ligne (ou +) pour en ajouter une. Retour valide la ligne et en crée une nouvelle en dessous. La valeur se met à jour pendant la saisie. Touchez en dehors des lignes, ou Terminé, pour finir.</string>
+    <string name="help_input_2">Au-dessus du clavier, la barre insère + − × et des parenthèses à l’endroit du curseur. Son menu Insérer propose les modèles Fraction, Puissance et Racine, qui entourent la sélection, ainsi que =, ÷, ^, ², ³, ⁻¹, π, deg, les variables de la feuille, ou ouvre Constantes et unités…. Terminé ferme le clavier.</string>
+    <string name="help_input_3">Avec le réglage Écriture mathématique, la ligne se modifie telle qu’elle s’affiche. / fait du terme qui précède le numérateur d’une fraction, ^ ouvre un exposant. La barre propose xⁿ (exposant), √ (racine carrée), ◀ et ▶ pour déplacer le curseur, et son menu Insérer ajoute Fraction, Racine n-ième, ², ⁻¹, Monter, Descendre, =, ×, π, deg, les variables de la feuille et Constantes et unités…. Touchez la formule pour placer le curseur ; un cadre pointillé marque une case vide. L’effacement entre dans une fraction ou une racine, puis la défait quand elle est vide. Les flèches d’un clavier physique déplacent aussi le curseur.</string>
+    <string name="help_input_4">Modifier en texte, dans le menu de la feuille, ouvre toute la feuille dans un seul champ. Nouvelle à partir d’un exemple, dans le même menu, crée une feuille d’après un exemple.</string>
+    <string name="help_input_5">Les Réglages, dans le menu de la feuille ou avec le bouton engrenage de la liste des feuilles, choisissent la saisie des formules, le nombre de chiffres significatifs, les numéros de ligne, la couleur d’accent (orange industriel par défaut, ou bleu), le fond chaud des feuilles en mode clair et le style de l’icône de l’app (Lentille ou Point), qui suit la couleur d’accent.</string>
+    <string name="help_result">Afficher un résultat</string>
+    <string name="help_result_1_explanation">Une ligne terminée par = affiche sa valeur sur la même ligne : E = 1000 J, et m * v = 400 kg·m·s⁻¹. Écrire E = 0,5 * m * v² = définit E et affiche sa valeur d’un seul coup.</string>
+    <string name="help_result_2">Une ligne avec une conversion (→ km/h) ou une inconnue (v = ? m/s) affiche toujours sa valeur. Une égalité (==) affiche son verdict. Les autres lignes sont calculées sans afficher de valeur ; leurs erreurs restent signalées sous la ligne.</string>
+    <string name="help_result_3">Maintenez une ligne pour copier sa valeur, la partager, changer son unité ou la tracer.</string>
+    <string name="help_units">Valeurs et unités</string>
+    <string name="help_units_1_explanation">Les unités sont converties en SI : le résultat est 40 m.</string>
+    <string name="help_units_2">La virgule et le point sont acceptés pour les décimales. La notation scientifique s’écrit 1,5e-3. Les nombres s’affichent sans séparateur de milliers : 1000 J. Les noms et symboles respectent les majuscules.</string>
+    <string name="help_units_3">Séparez la valeur et son unité par un espace : 5 m désigne le mètre même si m est aussi une variable. Pour les unités composées, gardez les opérateurs sans espaces : 2 kg*m/s². Dans une formule, utilisez * entre les variables et espacez les opérateurs autour d’une quantité : 2 m/s² * m.</string>
+    <string name="help_units_4">Une valeur sans unité est sans dimension. Pour vérifier une formule physique, attribuez les unités aux grandeurs concernées. Utilisez le kelvin : °C et °F ne sont pas pris en charge.</string>
+    <string name="help_units_5" formatted="false">Eval connaît aussi atm, Torr, mmHg, mbar, hPa, cal, kcal, Wh, kWh, Ah, Å, ly, pc, ft, mi, Da, lb, jour, an, tr, rpm, %, ppm, ml, cl, kohm… La liste complète se trouve dans Références › Unités.</string>
+    <string name="help_units_6">Les noms t, d, a, u, j, in, kn, psi et G ne sont pas des unités : vous pouvez les utiliser comme variables. Si Eval lit un symbole non déclaré comme une unité (par exemple T comme tesla), il le signale dans Symboles lus comme des unités ; déclarez-le pour en faire une variable.</string>
+    <string name="help_display">Convertir l’affichage</string>
+    <string name="help_display_1_explanation">Écrit à la fin de la ligne, → (ou -&gt;) convertit le résultat : 72 km/h. Les variables restent en SI.</string>
+    <string name="help_display_2_explanation">Le résultat s’affiche en 0,510999 MeV.</string>
+    <string name="help_display_3">Maintenez une ligne et choisissez Afficher en : Eval écrit la flèche pour vous. Unités SI la retire. Le résultat et la valeur copiée suivent l’unité choisie.</string>
+    <string name="help_display_4">Une fréquence en s⁻¹ s’affiche s⁻¹ ; choisissez → Hz, → rad/s ou → tr/min selon l’usage. Les cibles sont des unités ou des constantes, jamais des variables de la feuille : m, h et g désignent donc le mètre, l’heure et le gramme.</string>
+    <string name="help_functions">Fonctions et opérations</string>
+    <string name="help_functions_1_label">Arithmétique</string>
+    <string name="help_functions_2_label">Écriture</string>
+    <string name="help_functions_3_label">Racines, exponentielles</string>
+    <string name="help_functions_4_label">Trigonométrie</string>
+    <string name="help_functions_5_label">Autres</string>
+    <string name="help_functions_6_explanation">Les résultats sont 3 m, 0,5 et 6,28319. Les angles sont en radians par défaut ; deg ou ° permet de saisir des degrés. Les fonctions trigonométriques et logarithmiques exigent un argument sans dimension.</string>
+    <string name="help_functions_7_explanation">Une fonction à plusieurs arguments les sépare par un point-virgule, car la virgule est décimale : le résultat est 3. min, max, root(x; n), log(x; base) et atan2(y; x) fonctionnent ainsi.</string>
+    <string name="help_functions_8_explanation">Les fonctions trigonométriques inverses renvoient des radians ; → ° affiche 30°.</string>
+    <string name="help_functions_9">min seul reste la minute : 5 min vaut 300 s. Un nom de fonction peut être une variable (max = 10 m) : c’est un appel seulement suivi de ( comme dans max(a; b).</string>
+    <string name="help_percent">Pourcentage et factorielle</string>
+    <string name="help_percent_1_explanation" formatted="false">35 % vaut 0,35 : le résultat est 30 W. 0,35 -&gt; % affiche 35 %.</string>
+    <string name="help_percent_2_explanation">La factorielle d’un entier de 0 à 170 : le résultat est 720.</string>
+    <string name="help_equation">Résoudre une équation</string>
+    <string name="help_equation_1_explanation">Écrivez l’équation, puis le nom cherché suivi de = : x = affiche (−1 ± √10)/3 ≈ 0,720759 ; −1,38743.</string>
+    <string name="help_equation_2">Jusqu’au degré 2, les solutions d’un polynôme s’affichent sous forme exacte, puis en décimales ; au-delà, et pour les autres équations (exp, sin, racines…), elles sont cherchées numériquement. Les unités sont respectées : avec m = 80 kg et 1000 J = 0,5 * m * v^2, v = affiche −5 m·s⁻¹ ; 5 m·s⁻¹. Le nom cherché ne doit être ni déclaré, ni une constante, ni une unité, et une seule équation doit le contenir. Les autres lignes utilisent la plus petite solution positive.</string>
+    <string name="help_equation_3_explanation">v = ? m/s déclare une inconnue avec son unité : Eval la cherche numériquement. Ici v vaut 5 m/s, avec la note « Autre solution : −5 m/s. », et la relation est vérifiée.</string>
+    <string name="help_simplify">Simplifier une formule</string>
+    <string name="help_simplify_1_explanation">Maintenez la ligne : Simplifier, en tête du menu, montre sa forme simplifiée, E = v², et réécrit la ligne ; Annuler la rétablit.</string>
+    <string name="help_simplify_2">Eval calcule les nombres exactement, regroupe les termes semblables (2x + 3x → 5x), simplifie les facteurs communs, fusionne les puissances, réduit les racines (√12 → 2√3) et les fractions (x² − 1)/(x − 1) → x + 1, et développe quand le résultat est plus court. Une formule déjà simple n’affiche pas de proposition.</string>
+    <string name="help_scan">Scanner une formule</string>
+    <string name="help_scan_1">Dans le menu de la feuille, choisissez Scanner une formule ; pendant la saisie d’une ligne, le bouton scanner de la barre au-dessus du clavier l’ouvre aussi. Cadrez la formule, pincez pour zoomer, puis touchez le déclencheur. Le bouton photothèque lit une photo avec le même cadre, et la lampe éclaire la page.</string>
+    <string name="help_scan_2">Seul le contenu du cadre est lu, sur l’appareil : l’image n’est ni conservée ni envoyée. Les lignes reconnues s’ajoutent à la fin de la feuille, ou sous la ligne en cours si le scanner a été ouvert depuis la barre du clavier ; Annuler les retire. Les exposants et les fractions sont reconnus d’après leur position, souvent mal : vérifiez les lignes ajoutées.</string>
+    <string name="help_ruler">Ajuster une variable en glissant</string>
+    <string name="help_ruler_1">La valeur d’une déclaration numérique, comme 7,2 m/s² dans a = 7,2 m/s², est teintée. Maintenez-la : sa réglette apparaît en bas de l’écran, avec la valeur en toutes lettres. Comme la molette de Photos, les graduations suivent le doigt : glissez vers la gauche pour augmenter la valeur, vers la droite pour la diminuer. La réglette n’a pas de bornes : elle passe par zéro, dans les valeurs négatives, et va aussi loin que vous glissez.</string>
+    <string name="help_ruler_2">Le pas suit automatiquement la précision saisie : 6 avance de 1, 8,2 de 0,1 et 8,25 de 0,01. Cette précision est conservée en glissant, même lorsque la valeur atteint un entier.</string>
+    <string name="help_ruler_3">Le bouton de réglage de la réglette permet de choisir un pas manuel en désactivant Pas automatique, et l’intervalle du graphique. Les réglages sont sauvegardés avec la feuille. Les unités et les commentaires sont conservés ; une valeur en km/h reste saisie en km/h.</string>
+    <string name="help_ruler_4">Les variables calculées, comme E = 0,5 * m * v², se modifient en touchant leur ligne. Leurs valeurs suivent automatiquement celles des variables ajustées.</string>
+    <string name="help_plot">Tracer un résultat</string>
+    <string name="help_plot_1">Maintenez une ligne calculée et choisissez Tracer en fonction de, puis une des variables à réglette dont elle dépend. Le graphique couvre l’intervalle du graphique de la variable ; modifiez-le avec les réglages de sa réglette. Touchez le graphique pour lire une valeur. Les points où le calcul est impossible laissent un trou. Une ligne comme y = 2·x, où x n’est pas déclaré, se trace aussi : choisissez Tracer en fonction de x, puis réglez l’intervalle de x, de −10 à 10 au départ. Rien n’est ajouté à la feuille.</string>
+    <string name="help_constants">Constantes reconnues</string>
+    <string name="help_constants_1_explanation">h et c sont reconnus et leurs valeurs apparaissent dans « Constantes reconnues ». Le résultat est 3,61172 × 10⁻¹⁹ J.</string>
+    <string name="help_constants_2">L’onglet Références contient les constantes de physique, de chimie, d’astronomie et de mathématiques, ainsi que les unités. Basculez entre Constantes et Unités, filtrez par domaine ou cherchez un nom, un symbole ou un identifiant de saisie.</string>
+    <string name="help_constants_3">Touchez une constante pour consulter sa valeur, sa nature et sa source ; maintenez-la pour l’ajouter à la feuille ou copier sa valeur ou son identifiant. Le champ Saisie indique le nom à utiliser dans une formule, par exemple N_A pour la constante d’Avogadro. Une unité se touche pour l’ajouter à la feuille ou copier son symbole.</string>
+    <string name="help_constants_4">Exacte indique une valeur définie ou dérivée d’une définition ; Mesurée indique une valeur expérimentale ; Conventionnelle indique une valeur de référence adoptée, qui peut différer d’une valeur locale ou observée. Les valeurs sont disponibles hors ligne.</string>
+    <string name="help_constants_5">Vous pouvez remplacer une constante en déclarant vous-même son identifiant dans la feuille. Les symboles respectent la casse : g est la pesanteur standard, G est la constante gravitationnelle. Si e n’est pas déclaré, il désigne la charge élémentaire : pour l’exponentielle, écrivez exp(x).</string>
+    <string name="help_dimension">Homogénéité physique</string>
+    <string name="help_dimension_1_explanation">Une longueur et une durée ne peuvent pas être additionnées : Eval signale des dimensions incompatibles.</string>
+    <string name="help_dimension_2_explanation">== compare les dimensions et les valeurs des deux membres. Cette relation est homogène et ses valeurs sont égales.</string>
+    <string name="help_dimension_3">Le signe = déclare une variable lorsque le membre de gauche est un nom. Utilisez == pour vérifier une égalité (≠ n’existe pas).</string>
+    <string name="help_edit">Annuler, réorganiser, copier</string>
+    <string name="help_edit_1">Annuler et Rétablir, en haut de la feuille, défont une suppression, un ajout, une modification, un déplacement ou un réglage de réglette (un geste entier est une seule étape). Toute la saisie d’une ligne, du toucher à la sortie de la ligne, est une seule étape.</string>
+    <string name="help_edit_2">Choisissez Réorganiser dans le menu de la feuille pour monter ou descendre des lignes ; touchez Terminé pour finir. Glissez une ligne vers la gauche pour la supprimer. L’ordre des lignes n’influe pas sur le calcul.</string>
+    <string name="help_edit_3">Maintenez une ligne pour Copier la valeur (1000 J), Copier la ligne (E = 1000 J), Copier la formule, Partager le résultat, Dupliquer, Modifier ou Supprimer. La valeur copiée suit l’unité affichée.</string>
+    <string name="help_edit_4">Partager la feuille ajoute les valeurs affichées en notes # valeur ; Partager sans les résultats envoie la source seule.</string>
+    <string name="help_accessibility">Tablette et accessibilité</string>
+    <string name="help_accessibility_1">Sur un grand écran, la liste des feuilles et la feuille s’affichent côte à côte, et les onglets passent sur le côté.</string>
+    <string name="help_accessibility_2">Eval suit la taille de texte choisie dans les réglages de l’appareil. TalkBack lit les formules comme des expressions mathématiques en français (« E égale 0,5 fois m fois v au carré ») et annonce les résultats avec leurs unités (« 1000 joules »). Sur une déclaration numérique, l’action Afficher la réglette ouvre la réglette, dont les actions Augmenter et Diminuer changent la valeur d’un pas.</string>
 
     <!-- Feedback -->
     <string name="feedback">Commentaires</string>

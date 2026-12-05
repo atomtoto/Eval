@@ -134,6 +134,15 @@ fun MathEditedLine(line: LineState, viewModel: SheetViewModel, field: EditedFiel
         }
     }
 
+    val customActionLabels = listOf(
+        "fraction" to stringResource(R.string.insert_fraction),
+        "power" to stringResource(R.string.insert_power),
+        "radical" to stringResource(R.string.square_root),
+        "left" to stringResource(R.string.key_left),
+        "right" to stringResource(R.string.key_right),
+        "up" to stringResource(R.string.move_up),
+        "down" to stringResource(R.string.move_down),
+    )
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Box(
@@ -144,8 +153,7 @@ fun MathEditedLine(line: LineState, viewModel: SheetViewModel, field: EditedFiel
                 .semantics {
                     contentDescription = line.accessibilityLabel
                     stateDescription = editor.cursorDescription
-                    customActions = listOf("fraction" to "Fraction", "power" to "Puissance", "radical" to "Racine carrée",
-                        "left" to "Gauche", "right" to "Droite", "up" to "Monter", "down" to "Descendre").map { (key, label) ->
+                    customActions = customActionLabels.map { (key, label) ->
                         CustomAccessibilityAction(label) { field.math?.key(key); true }
                     }
                 },
