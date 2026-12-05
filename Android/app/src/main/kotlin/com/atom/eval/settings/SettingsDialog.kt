@@ -45,6 +45,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.atom.eval.R
+import com.atom.eval.about.AboutMeContent
 import com.atom.eval.about.AboutMeScreen
 import com.atom.eval.appSettings
 import com.atom.eval.data.Accent
@@ -77,13 +78,11 @@ fun SettingsDialog(onDismiss: () -> Unit) {
                 TopAppBar(
                     title = {
                         Text(
-                            stringResource(
-                                when (screen) {
-                                    SettingsScreen.Root -> R.string.settings
-                                    SettingsScreen.About -> R.string.about_me
-                                    SettingsScreen.Feedback -> R.string.feedback
-                                },
-                            ),
+                            when (screen) {
+                                SettingsScreen.Root -> stringResource(R.string.settings)
+                                SettingsScreen.About -> AboutMeContent.title
+                                SettingsScreen.Feedback -> stringResource(R.string.feedback)
+                            },
                         )
                     },
                     navigationIcon = {
@@ -189,19 +188,19 @@ private fun SettingsContent(
         item { Footer(R.string.icon_footer) }
 
         item { Header(R.string.feedback) }
-        item { NavigationRow(R.string.send_feedback, onFeedback) }
+        item { NavigationRow(stringResource(R.string.send_feedback), onFeedback) }
         item { Footer(R.string.send_feedback_footer) }
 
         item { Header(R.string.about) }
-        item { NavigationRow(R.string.about_me, onAbout) }
+        item { NavigationRow(AboutMeContent.title, onAbout) }
     }
 }
 
 /** A row that pushes another screen inside « Réglages », as a NavigationLink on iOS. */
 @Composable
-private fun NavigationRow(text: Int, onClick: () -> Unit) {
+private fun NavigationRow(text: String, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(stringResource(text)) },
+        headlineContent = { Text(text) },
         trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onClick),

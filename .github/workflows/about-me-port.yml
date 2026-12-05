@@ -1,0 +1,31 @@
+name: Keep About Me in sync with Atom-Shared
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Scripts/sync-about-me.py'
+      - 'Eval.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved'
+      - 'Android/app/src/main/kotlin/com/atom/eval/about/AboutMeContent.kt'
+      - 'Android/app/src/main/kotlin/com/atom/eval/about/AboutMeScreen.kt'
+      - '.github/workflows/about-me-port.yml'
+  pull_request:
+    paths:
+      - 'Scripts/sync-about-me.py'
+      - 'Eval.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved'
+      - 'Android/app/src/main/kotlin/com/atom/eval/about/AboutMeContent.kt'
+      - 'Android/app/src/main/kotlin/com/atom/eval/about/AboutMeScreen.kt'
+      - '.github/workflows/about-me-port.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Check Android matches Atom-Shared's About Me
+        run: python3 Scripts/sync-about-me.py --check
