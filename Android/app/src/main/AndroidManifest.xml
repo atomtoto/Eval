@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- Eval works offline: drop what Skip's libraries request for networking and tests. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Only the feedback form leaves the device, to Formspree. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Eval works offline otherwise: drop what Skip's libraries request for tests. -->
     <queries tools:node="remove" />
     <!-- « Scanner une formule » reads formulas on the device; the picture is neither kept nor sent. -->
     <uses-permission android:name="android.permission.CAMERA" />

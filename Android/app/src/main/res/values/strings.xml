@@ -200,4 +200,36 @@
     <!-- Help -->
     <string name="help">Aide</string>
     <string name="help_title">Utiliser Eval</string>
+
+    <!-- Feedback -->
+    <string name="feedback">Commentaires</string>
+    <string name="send_feedback">Envoyer un commentaire</string>
+    <string name="send_feedback_footer">Un bug, une idée, un mot gentil — depuis le formulaire, une issue GitHub ou un e-mail.</string>
+    <string name="feedback_your_message">Votre commentaire</string>
+    <string name="feedback_email">Adresse e-mail (facultative)</string>
+    <string name="feedback_fields_footer">Votre message et votre adresse e-mail facultative sont envoyés à Formspree. Indiquez une adresse e-mail si vous souhaitez recevoir une réponse.</string>
+    <string name="feedback_send">Envoyer</string>
+    <string name="feedback_sending">Envoi…</string>
+    <string name="feedback_sent">Votre commentaire a bien été accepté. Merci !</string>
+    <string name="feedback_failed">Le commentaire n’a pas pu être envoyé. Veuillez réessayer.</string>
+    <string name="feedback_other_ways">Autres moyens d’envoyer un commentaire</string>
+    <string name="feedback_github_issue">Ouvrir une issue GitHub</string>
+    <string name="feedback_email_action">Envoyer un e-mail</string>
+    <string name="feedback_github_footer">Vous pouvez aussi ouvrir une issue dans le dépôt GitHub public de l’app.</string>
+    <string name="feedback_link_error_title">Impossible d’ouvrir le lien</string>
+    <string name="feedback_link_error_message">Vérifiez qu’une app peut ouvrir ce lien, puis réessayez.</string>
+
+    <!-- About Me -->
+    <string name="about">À propos</string>
+    <string name="about_me">À propos de moi</string>
+    <string name="about_greeting">Salut, moi c’est Atom !</string>
+    <string name="about_bio">Je suis étudiant à l’INSA Lyon et la personne derrière %1$s.</string>
+    <string name="find_me_online">Retrouvez-moi en ligne</string>
+    <string name="portfolio">Portfolio</string>
+    <string name="my_other_apps">Mes autres apps</string>
+    <string name="better_youtube_description">Un client YouTube indépendant avec des commandes de lecture natives, des playlists et des téléchargements hors ligne.</string>
+    <string name="bms_pilot_description">Surveillez les tensions des cellules, les températures et l’état de la batterie via Bluetooth.</string>
+    <string name="refine_description">Analysez et améliorez vos fichiers musicaux sur iPhone, avec une écoute avant et après traitement.</string>
+    <string name="about_thanks">Merci d’essayer %1$s. Un rapport de bug, une idée ou quelques mots gentils sont toujours les bienvenus !</string>
+    <string name="say_hello">Dites bonjour ou partagez une idée</string>
 </resources>
