@@ -319,6 +319,9 @@ struct SettingsView: View {
                     } label: {
                         Label("À propos de moi", systemImage: "person.crop.circle")
                     }
+                    Link(destination: URL(string: "https://atomtoto.github.io/Eval/privacy.html")!) {
+                        Label("Politique de confidentialité", systemImage: "hand.raised")
+                    }
                 }
             }
             .warmPage()
