@@ -20,6 +20,7 @@ REPO = Path(__file__).resolve().parent.parent
 PIN = REPO / "Eval.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
 CACHE = REPO / ".build/atom-shared"
 VIEW = "Sources/AtomShared/AboutMeView.swift"
+PORTFOLIO = "Sources/AtomShared/PortfolioLink.swift"
 STRINGS = "Sources/AtomShared/Resources/Localizable.xcstrings"
 KOTLIN = REPO / "Android/app/src/main/kotlin/com/atom/eval/about/AboutMeContent.kt"
 APP_CASE = "eval"
@@ -206,7 +207,7 @@ def sections_of(view: str) -> list[Section]:
     return sections
 
 
-def parse(view: str, strings: dict, version: str) -> Content:
+def parse(view: str, portfolio: str, strings: dict, version: str) -> Content:
     view = strip_comments(view)
     names = {match.group(1): match.group(2) for match in re.finditer(r"case \.(\w+): " + '"' + SCALAR + '"', view)}
     if APP_CASE not in names:
@@ -263,26 +264,34 @@ def parse(view: str, strings: dict, version: str) -> Content:
         chosen = plain.group(1)
     introduction = localized(strings, chosen, app_name, "the introduction")
 
+    portfolio_url = re.search(r'static let french = URL\(string: "([^"]+)"\)', strip_comments(portfolio))
+    if not portfolio_url:
+        raise Failure("PortfolioLink.swift has no french URL.")
+    portfolio_title = re.search(
+        r"(?<!\w)LinkPreview\(destination: PortfolioLink\.destination\(locale: locale\), title: localized\(\s*"
+        + STR
+        + r"\s*\)\)",
+        links.body,
+    )
+    if not portfolio_title:
+        raise Failure("The links section no longer opens the portfolio with LinkPreview(_:title:).")
+    covered.append((links.start + portfolio_title.start(), links.start + portfolio_title.end()))
+    external = [Link(localized(strings, portfolio_title.group(1), app_name, "the portfolio title"), portfolio_url.group(1))]
+
     addresses = list(re.finditer(r'Link\(destination: URL\(string: "([^"]+)"\)!\)', links.body))
     if not addresses:
         raise Failure("The links section has no Link(destination: URL(string: …)).")
-    external: list[Link] = []
     for index, address in enumerate(addresses):
         window_start = address.end()
         window_end = addresses[index + 1].start() if index + 1 < len(addresses) else len(links.body)
         window = links.body[window_start:window_end]
-        found = re.search(r'Label\(\s*localized\(\s*' + STR + r'\s*\), systemImage: "[^"]*"\)', window)
-        if found:
-            label = localized(strings, found.group(1), app_name, "a link label")
-            label_end = found.end()
-        else:
-            plain_label = re.search(r'Label\(\s*"' + LITERAL + r'", systemImage: "[^"]*"\)', window)
-            if not plain_label:
-                raise Failure(f"The link to {address.group(1)} has no Label(…, systemImage:).")
-            label = unescape(plain_label.group(1), "a link label")
-            label_end = plain_label.end()
-        covered.append((links.start + address.start(), links.start + window_start + label_end))
-        external.append(Link(label, address.group(1)))
+        label = re.search(r'Text\("' + LITERAL + r'"\)', window) or re.search(
+            r'Label\("' + LITERAL + r'", systemImage: "', window
+        )
+        if not label:
+            raise Failure(f"The link to {address.group(1)} has no label.")
+        covered.append((links.start + address.start(), links.start + window_start + label.end()))
+        external.append(Link(unescape(label.group(1), "a link label"), address.group(1)))
 
     if not includes(guard_of(view, one_bms.start), APP_CASE):
         one_bms_paragraphs: list[str] = []
@@ -445,12 +454,13 @@ def main() -> int:
         location, revision, version = package_pin()
         source = arguments.source.resolve() if arguments.source else checkout(location, revision, version)
         view = source / VIEW
+        portfolio = source / PORTFOLIO
         strings = source / STRINGS
-        for needed in (view, strings):
+        for needed in (view, portfolio, strings):
             if not needed.is_file():
                 raise Failure(f"{needed} is missing.")
         catalog = json.loads(strings.read_text(encoding="utf-8")).get("strings", {})
-        content = parse(view.read_text(encoding="utf-8"), catalog, version)
+        content = parse(view.read_text(encoding="utf-8"), portfolio.read_text(encoding="utf-8"), catalog, version)
         generated = {KOTLIN: kotlin_file(content)}
     except Failure as failure:
         print(f"sync-about-me: {failure}", file=sys.stderr)
