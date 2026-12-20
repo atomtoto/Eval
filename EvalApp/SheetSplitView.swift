@@ -29,6 +29,7 @@ struct SheetSplitView: View {
                 }
             }
         }
+        .background { PageBackdrop() }
         .onChange(of: selection) { previous, _ in
             // Another sheet takes over the window: the steps of the sheet left behind
             // are not undoable here. Showing another tab keeps them.

@@ -26,6 +26,18 @@ private struct WarmPage: ViewModifier {
     }
 }
 
+/// The color of the page alone, for what lies behind a list: the columns of an iPad
+/// start below the status bar, and the window would show white above them.
+struct PageBackdrop: View {
+    @AppStorage(WarmBackgroundSetting.storageKey) private var isEnabled = true
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        (isEnabled && colorScheme == .light ? Color.warmBackground : Color(.systemGroupedBackground))
+            .ignoresSafeArea(.all)
+    }
+}
+
 extension View {
     /// Gives a list or form the warm page, when the setting asks for it.
     func warmPage() -> some View {
