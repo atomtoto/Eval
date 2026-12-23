@@ -8,13 +8,13 @@ public enum ExampleDomain: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .mechanics: "Mécanique"
-        case .electricity: "Électricité"
-        case .optics: "Optique et ondes"
-        case .thermodynamics: "Thermodynamique"
-        case .quantum: "Quantique"
-        case .astronomy: "Astronomie"
-        case .method: "Méthode"
+        case .mechanics: localized("Mécanique", en: "Mechanics", es: "Mecánica")
+        case .electricity: localized("Électricité", en: "Electricity", es: "Electricidad")
+        case .optics: localized("Optique et ondes", en: "Optics and Waves", es: "Óptica y ondas")
+        case .thermodynamics: localized("Thermodynamique", en: "Thermodynamics", es: "Termodinámica")
+        case .quantum: localized("Quantique", en: "Quantum Physics", es: "Cuántica")
+        case .astronomy: localized("Astronomie", en: "Astronomy", es: "Astronomía")
+        case .method: localized("Méthode", en: "Method", es: "Método")
         }
     }
 }
@@ -32,9 +32,23 @@ public struct ExampleSheet: Identifiable, Hashable, Sendable {
 }
 
 /// Examples checked by the test suite: each one evaluates without an unexpected
-/// error and its key values are pinned.
+/// error and its key values are pinned. The same sheets exist in every language,
+/// line for line, with names and notes of that language.
 public enum ExampleLibrary: Sendable {
-    public static let all: [ExampleSheet] = [
+    public static var all: [ExampleSheet] {
+        switch EvalLanguage.current {
+        case .french: frenchSheets
+        case .english: englishSheets
+        case .spanish:
+            spanishSheets.map {
+                ExampleSheet(id: $0.id, title: $0.title, domain: $0.domain,
+                             summary: EvalLanguage.withRegionalDecimals($0.summary),
+                             source: EvalLanguage.withRegionalDecimals($0.source))
+            }
+        }
+    }
+
+    static let frenchSheets: [ExampleSheet] = [
         ExampleSheet(id: "free-fall", title: "Chute libre", domain: .mechanics,
                      summary: "Distance et vitesse après 3 s de chute, avec g.", source: """
             # Chute libre depuis le repos, sans frottement

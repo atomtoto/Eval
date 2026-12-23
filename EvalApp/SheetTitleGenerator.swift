@@ -63,16 +63,16 @@ enum SheetTitleGenerator {
         availability == .available
     }
 
-    /// A short French title for the sheet `content`. Call it away from the main actor.
+    /// A short title for the sheet `content`, in the language of the app. Call it away from the main actor.
     static func title(for content: String) async -> Outcome {
         #if canImport(FoundationModels)
         guard #available(iOS 26, *), SystemLanguageModel.default.availability == .available else {
             return .retryLater
         }
         do {
-            let session = LanguageModelSession(instructions: instructions)
+            let session = LanguageModelSession(instructions: SheetTitlePrompt.instructions)
             let response = try await session.respond(
-                to: "Voici la feuille, une formule, une déclaration ou une note par ligne :\n\n\(content)",
+                to: "\(SheetTitlePrompt.introduction)\n\n\(content)",
                 generating: SheetTitleProposal.self,
                 options: GenerationOptions(samplingMode: .greedy))
             return AutomaticSheetTitle.sanitized(response.content.title).map(Outcome.title) ?? .noTitle
@@ -88,23 +88,74 @@ enum SheetTitleGenerator {
         return .retryLater
         #endif
     }
+}
 
-    private static let instructions = """
-        Tu donnes un titre aux feuilles d’une calculatrice de physique. Une feuille contient des \
-        formules, des déclarations de grandeurs avec leurs unités (m = 80 kg) et des constantes (c, g, h).
-        Réponds par un titre en français de 2 à 5 mots qui nomme le phénomène, la situation ou la \
-        grandeur calculée, comme « Chute libre », « Énergie d’un photon », « Loi d’Ohm » ou \
-        « Période d’un pendule ». Écris-le comme un titre : majuscule initiale, sans guillemets, \
-        sans point final, sans emoji. Ne recopie pas de formule et n’ajoute rien qui ne soit pas \
-        dans la feuille.
-        """
+/// What the model is asked, in the language of the app: a model answers best in the
+/// language it is spoken to.
+private enum SheetTitlePrompt {
+    static var introduction: String {
+        switch EvalLanguage.current {
+        case .french: "Voici la feuille, une formule, une déclaration ou une note par ligne :"
+        case .english: "Here is the sheet, with one formula, declaration or note per line:"
+        case .spanish: "Esta es la hoja, con una fórmula, una declaración o una nota por línea:"
+        }
+    }
+
+    static var schema: String {
+        switch EvalLanguage.current {
+        case .french: "Le titre d’une feuille de calcul de physique"
+        case .english: "The title of a physics calculation sheet"
+        case .spanish: "El título de una hoja de cálculo de física"
+        }
+    }
+
+    static var title: String {
+        switch EvalLanguage.current {
+        case .french:
+            "Titre court en français, de 2 à 5 mots, sans guillemets ni point final, par exemple « Chute libre » ou « Énergie d’un photon »"
+        case .english:
+            "Short title in English, 2 to 5 words, without quotation marks or a final period, for example “Free Fall” or “Energy of a Photon”"
+        case .spanish:
+            "Título corto en español, de 2 a 5 palabras, sin comillas ni punto final, por ejemplo «Caída libre» o «Energía de un fotón»"
+        }
+    }
+
+    static var instructions: String {
+        switch EvalLanguage.current {
+        case .french: """
+            Tu donnes un titre aux feuilles d’une calculatrice de physique. Une feuille contient des \
+            formules, des déclarations de grandeurs avec leurs unités (m = 80 kg) et des constantes (c, g, h).
+            Réponds par un titre en français de 2 à 5 mots qui nomme le phénomène, la situation ou la \
+            grandeur calculée, comme « Chute libre », « Énergie d’un photon », « Loi d’Ohm » ou \
+            « Période d’un pendule ». Écris-le comme un titre : majuscule initiale, sans guillemets, \
+            sans point final, sans emoji. Ne recopie pas de formule et n’ajoute rien qui ne soit pas \
+            dans la feuille.
+            """
+        case .english: """
+            You name the sheets of a physics calculator. A sheet contains formulas, declarations of \
+            quantities with their units (m = 80 kg) and constants (c, g, h).
+            Answer with a title in English, 2 to 5 words long, that names the phenomenon, the situation \
+            or the calculated quantity, such as “Free Fall”, “Energy of a Photon”, “Ohm’s Law” or \
+            “Period of a Pendulum”. Write it as a title: capitalized, without quotation marks, without \
+            a final period, without emoji. Do not copy a formula and add nothing that is not in the sheet.
+            """
+        case .spanish: """
+            Pones título a las hojas de una calculadora de física. Una hoja contiene fórmulas, \
+            declaraciones de magnitudes con sus unidades (m = 80 kg) y constantes (c, g, h).
+            Responde con un título en español, de 2 a 5 palabras, que nombre el fenómeno, la situación \
+            o la magnitud calculada, como «Caída libre», «Energía de un fotón», «Ley de Ohm» o \
+            «Periodo de un péndulo». Escríbelo como un título: mayúscula inicial, sin comillas, sin \
+            punto final, sin emojis. No copies ninguna fórmula ni añadas nada que no esté en la hoja.
+            """
+        }
+    }
 }
 
 #if canImport(FoundationModels)
 @available(iOS 26, *)
-@Generable(description: "Le titre d’une feuille de calcul de physique")
+@Generable(description: SheetTitlePrompt.schema)
 private struct SheetTitleProposal {
-    @Guide(description: "Titre court en français, de 2 à 5 mots, sans guillemets ni point final, par exemple « Chute libre » ou « Énergie d’un photon »")
+    @Guide(description: SheetTitlePrompt.title)
     var title: String
 }
 #endif

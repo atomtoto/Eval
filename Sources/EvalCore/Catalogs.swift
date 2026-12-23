@@ -1,15 +1,48 @@
 import Foundation
 
 public struct UnitDefinition: Identifiable, Hashable, Sendable {
-    public var id: String { symbol }
-    public let symbol: String
-    public let name: String
+    /// The symbol that identifies the unit in every language.
+    public let id: String
     public let quantity: Quantity
+    /// The SI prefix, if any, and the unit it multiplies.
+    let prefix: String?
+    let base: String
+    fileprivate let frenchName: String
 
-    public init(symbol: String, name: String, quantity: Quantity) {
-        self.symbol = symbol
-        self.name = name
+    init(id: String, frenchName: String, quantity: Quantity, prefix: String? = nil, base: String? = nil) {
+        self.id = id
+        self.frenchName = frenchName
         self.quantity = quantity
+        self.prefix = prefix
+        self.base = base ?? id
+    }
+
+    /// What the current language writes: `jour`, `day` or `día`.
+    public var symbol: String { UnitCatalog.localizedSymbol(id) }
+
+    public var name: String {
+        guard let names = UnitCatalog.names[base] else { return frenchName }
+        return prefix == nil ? names.singular : prefixName + names.singular.lowercased()
+    }
+
+    /// The name for two units or more, outside French, whose plurals follow rules.
+    var plural: String {
+        guard let names = UnitCatalog.names[base] else { return name }
+        return prefixName + names.plural.lowercased()
+    }
+
+    /// The prefix as this unit writes it: « kilómetro » moves the accent, “kilohm” drops a vowel.
+    private var prefixName: String {
+        guard let prefix, let name = UnitCatalog.prefixNames[prefix], let last = name.last else { return "" }
+        switch (EvalLanguage.current, base) {
+        case (.spanish, "m"):
+            let accents: [Character: String] = ["a": "á", "i": "í", "o": "ó"]
+            return name.dropLast() + (accents[last] ?? String(last))
+        case (.english, "Ω") where prefix == "k" || prefix == "M":
+            return String(name.dropLast())
+        default:
+            return name
+        }
     }
 }
 
@@ -96,6 +129,32 @@ public enum UnitCatalog: Sendable {
         "ft": [], "mi": [], "lb": [], "lbf": []
     ]
 
+    /// The symbol of the current language for a unit or a unit expression of the catalog.
+    static func localizedSymbol(_ id: String) -> String {
+        switch EvalLanguage.current {
+        case .french: id
+        case .english: englishSymbols[id] ?? id
+        case .spanish: spanishSymbols[id] ?? id
+        }
+    }
+
+    /// Names by symbol; empty in French, where each definition carries its name.
+    static var names: [String: UnitName] {
+        switch EvalLanguage.current {
+        case .french: [:]
+        case .english: englishNames
+        case .spanish: spanishNames
+        }
+    }
+
+    static var prefixNames: [String: String] {
+        switch EvalLanguage.current {
+        case .french: [:]
+        case .english: englishPrefixes
+        case .spanish: spanishPrefixes
+        }
+    }
+
     /// Units presented in the reference; lookup also accepts every SI decimal prefix.
     public static let all: [UnitDefinition] = baseAndDerived + [
         "km", "cm", "mm", "µm", "nm", "mg", "µg", "ms", "µs", "ns",
@@ -110,7 +169,7 @@ public enum UnitCatalog: Sendable {
     private static let aliases: [String: String] = [
         "ohm": "Ω", "Ohm": "Ω", "Omega": "Ω", "l": "L", "hr": "h", "hour": "h", "heure": "h",
         "minute": "min", "°": "deg", "degree": "deg", "angstrom": "Å", "day": "jour",
-        "yr": "an", "year": "an",
+        "yr": "an", "year": "an", "rev": "tr", "día": "jour", "año": "an",
         "kl": "kL", "hl": "hL", "dl": "dL", "cl": "cL", "ml": "mL",
         "µl": "µL", "μl": "µL", "ul": "µL"
     ]
@@ -120,19 +179,19 @@ public enum UnitCatalog: Sendable {
     private static let index: [String: UnitDefinition] = {
         var table: [String: UnitDefinition] = [:]
         for prefix in prefixes {
-            for base in baseAndDerived where accepts(prefix.symbol, base.symbol) {
-                let symbol = prefix.symbol + base.symbol
+            for base in baseAndDerived where accepts(prefix.symbol, base.id) {
+                let symbol = prefix.symbol + base.id
                 if table[symbol] == nil { table[symbol] = prefixed(symbol, prefix, base) }
             }
             // kohm, Mohm: the spelled-out ohm takes prefixes like its symbol.
-            if let ohm = baseAndDerived.first(where: { $0.symbol == "Ω" }) {
+            if let ohm = baseAndDerived.first(where: { $0.id == "Ω" }) {
                 for spelling in ["ohm", "Ohm"] {
                     let symbol = prefix.symbol + spelling
                     if table[symbol] == nil { table[symbol] = prefixed(symbol, prefix, ohm) }
                 }
             }
         }
-        for unit in all.reversed() { table[unit.symbol] = unit }
+        for unit in all.reversed() { table[unit.id] = unit }
         return table
     }()
 
@@ -163,7 +222,7 @@ public enum UnitCatalog: Sendable {
     /// Dimensionally identical units (Hz, rad/s, Bq) are all offered: only the
     /// user knows which one is meant.
     public static func displaySuggestions(compatibleWith dimension: Dimension) -> [String] {
-        displaySuggestionIndex.filter { $0.dimension.isEquivalent(to: dimension) }.map(\.symbol)
+        displaySuggestionIndex.filter { $0.dimension.isEquivalent(to: dimension) }.map { localizedSymbol($0.symbol) }
     }
 
     /// Dimensional analysis cannot distinguish dimensionally identical named units,
@@ -172,7 +231,7 @@ public enum UnitCatalog: Sendable {
     static func preferredSymbol(for dimension: Dimension) -> String? {
         let preferred = ["kg", "m", "s", "A", "K", "mol", "cd", "N", "Pa", "J", "W", "C", "V", "F", "Ω", "S", "Wb", "T", "H", "kat"]
         return preferred.first { symbol in
-            baseAndDerived.first { $0.symbol == symbol }?.quantity.dimension.isEquivalent(to: dimension) == true
+            baseAndDerived.first { $0.id == symbol }?.quantity.dimension.isEquivalent(to: dimension) == true
         }
     }
 
@@ -195,9 +254,10 @@ public enum UnitCatalog: Sendable {
     private static func prefixed(_ symbol: String, _ prefix: (symbol: String, name: String, scale: Double),
                                  _ base: UnitDefinition) -> UnitDefinition {
         UnitDefinition(
-            symbol: symbol,
-            name: prefix.name + base.name.lowercased(),
-            quantity: Quantity(value: prefix.scale * base.quantity.value, dimension: base.quantity.dimension)
+            id: symbol,
+            frenchName: prefix.name + base.frenchName.lowercased(),
+            quantity: Quantity(value: prefix.scale * base.quantity.value, dimension: base.quantity.dimension),
+            prefix: prefix.symbol, base: base.id
         )
     }
 
@@ -205,7 +265,7 @@ public enum UnitCatalog: Sendable {
     private static func prefixedUnit(_ symbol: String) -> UnitDefinition? {
         for prefix in prefixes where symbol.hasPrefix(prefix.symbol) {
             let suffix = String(symbol.dropFirst(prefix.symbol.count))
-            guard let base = baseAndDerived.first(where: { $0.symbol == suffix }),
+            guard let base = baseAndDerived.first(where: { $0.id == suffix }),
                   accepts(prefix.symbol, suffix) else { continue }
             return prefixed(symbol, prefix, base)
         }
@@ -213,7 +273,7 @@ public enum UnitCatalog: Sendable {
     }
 
     private static func unit(_ symbol: String, _ name: String, _ dimension: Dimension, scale: Double = 1) -> UnitDefinition {
-        UnitDefinition(symbol: symbol, name: name, quantity: Quantity(value: scale, dimension: dimension))
+        UnitDefinition(id: symbol, frenchName: name, quantity: Quantity(value: scale, dimension: dimension))
     }
 }
 
@@ -224,13 +284,14 @@ public enum ConstantCategory: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .fundamental: "Grandeurs fondamentales"
-        case .electromagnetism: "Électromagnétisme"
-        case .quantum: "Quantique et particules"
-        case .thermodynamics: "Thermodynamique et rayonnement"
-        case .chemistry: "Chimie et gaz"
-        case .astronomy: "Astronomie"
-        case .mathematics: "Mathématiques"
+        case .fundamental: localized("Grandeurs fondamentales", en: "Fundamental Constants", es: "Constantes fundamentales")
+        case .electromagnetism: localized("Électromagnétisme", en: "Electromagnetism", es: "Electromagnetismo")
+        case .quantum: localized("Quantique et particules", en: "Quantum and Particle Physics", es: "Cuántica y partículas")
+        case .thermodynamics: localized("Thermodynamique et rayonnement", en: "Thermodynamics and Radiation",
+                                        es: "Termodinámica y radiación")
+        case .chemistry: localized("Chimie et gaz", en: "Chemistry and Gases", es: "Química y gases")
+        case .astronomy: localized("Astronomie", en: "Astronomy", es: "Astronomía")
+        case .mathematics: localized("Mathématiques", en: "Mathematics", es: "Matemáticas")
         }
     }
 }
@@ -245,9 +306,9 @@ public enum ConstantNature: String, Sendable {
 
     public var title: String {
         switch self {
-        case .exact: "Exacte"
-        case .measured: "Mesurée"
-        case .conventional: "Conventionnelle"
+        case .exact: localized("Exacte", en: "Exact", es: "Exacta")
+        case .measured: localized("Mesurée", en: "Measured", es: "Medida")
+        case .conventional: localized("Conventionnelle", en: "Conventional", es: "Convencional")
         }
     }
 }
@@ -255,30 +316,45 @@ public enum ConstantNature: String, Sendable {
 public struct ConstantDefinition: Identifiable, Hashable, Sendable {
     public let id: String
     public let symbol: String
-    public let name: String
+    private let frenchName: String
     public let quantity: Quantity
-    public let detail: String
+    private let frenchDetail: String
     public let isExact: Bool
     public let category: ConstantCategory
     public let nature: ConstantNature
-    public let sourceName: String
+    private let frenchSourceName: String
     public let sourceURL: URL?
 
-    public init(
-        id: String? = nil, symbol: String, name: String, quantity: Quantity, detail: String, isExact: Bool,
-        category: ConstantCategory = .fundamental, nature: ConstantNature? = nil,
-        sourceName: String = "CODATA 2022 · NIST", sourceURL: URL? = nil
+    /// The texts are French; `ConstantCatalog` holds their translations.
+    fileprivate init(
+        id: String, symbol: String, name: String, quantity: Quantity, detail: String,
+        category: ConstantCategory, nature: ConstantNature, sourceName: String, sourceURL: URL?
     ) {
-        self.id = id ?? symbol
+        self.id = id
         self.symbol = symbol
-        self.name = name
+        frenchName = name
         self.quantity = quantity
-        self.detail = detail
-        self.isExact = isExact
+        frenchDetail = detail
+        isExact = nature != .measured
         self.category = category
-        self.nature = nature ?? (isExact ? .exact : .measured)
-        self.sourceName = sourceName
+        self.nature = nature
+        frenchSourceName = sourceName
         self.sourceURL = sourceURL
+    }
+
+    public var name: String { ConstantCatalog.texts[id]?.name ?? frenchName }
+
+    public var detail: String {
+        EvalLanguage.withRegionalDecimals(ConstantCatalog.texts[id]?.detail ?? frenchDetail)
+    }
+
+    public var sourceName: String {
+        switch frenchSourceName {
+        case "Définition du SI · BIPM": localized(frenchSourceName, en: "SI definition · BIPM", es: "Definición del SI · BIPM")
+        case "Résolution 2012 B2 · UAI": localized(frenchSourceName, en: "Resolution B2 (2012) · IAU", es: "Resolución B2 (2012) · UAI")
+        case "Résolution 2015 B3 · UAI": localized(frenchSourceName, en: "Resolution B3 (2015) · IAU", es: "Resolución B3 (2015) · UAI")
+        default: frenchSourceName
+        }
     }
 }
 
@@ -492,6 +568,15 @@ public enum ConstantCatalog: Sendable {
                  category: .mathematics, nature: .exact, symbol: "τ", sourceName: "DLMF · NIST", source: dlmfTrigonometry)
     ]
 
+    /// Names and descriptions by identifier; empty in French, where each constant carries its own.
+    static var texts: [String: ConstantText] {
+        switch EvalLanguage.current {
+        case .french: [:]
+        case .english: englishTexts
+        case .spanish: spanishTexts
+        }
+    }
+
     public static func lookup(_ identifier: String) -> ConstantDefinition? {
         let id = aliases[identifier] ?? identifier
         return all.first { $0.id == id || $0.symbol == identifier }
@@ -525,7 +610,7 @@ public enum ConstantCatalog: Sendable {
     ) -> ConstantDefinition {
         ConstantDefinition(id: id, symbol: symbol ?? id, name: name,
                            quantity: Quantity(value: value, dimension: dimension), detail: detail,
-                           isExact: nature != .measured, category: category, nature: nature,
+                           category: category, nature: nature,
                            sourceName: sourceName, sourceURL: URL(string: source))
     }
 

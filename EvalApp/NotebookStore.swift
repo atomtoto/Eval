@@ -86,7 +86,7 @@ final class NotebookStore {
     @ObservationIgnored private var variableCache: [String: AdjustableVariable?] = [:]
     /// The simpler form of each line text met, nil when it is as simple as it gets.
     @ObservationIgnored private var simplificationCache: [String: String?] = [:]
-    @ObservationIgnored private var rulerGesture: (state: SheetState, name: String)?
+    @ObservationIgnored private var rulerGesture: (state: SheetState, name: LocalizedStringResource)?
     @ObservationIgnored private var pendingSnapshot: Snapshot?
     @ObservationIgnored private var evaluationLoop: Task<Void, Never>?
     @ObservationIgnored private var loopIsWaiting = false
@@ -170,7 +170,7 @@ final class NotebookStore {
     /// A ruler gesture, from touch down to release, is one undo step.
     func rulerEditingChanged(_ isEditing: Bool, name: String, undoManager: UndoManager?) {
         if isEditing {
-            if rulerGesture == nil { rulerGesture = (state, String(localized: "Ajuster \(name)")) }
+            if rulerGesture == nil { rulerGesture = (state, "Ajuster \(name)") }
         } else if let gesture = rulerGesture {
             rulerGesture = nil
             registerUndo(restoring: gesture.state, named: gesture.name, undoManager: undoManager)
@@ -269,7 +269,7 @@ final class NotebookStore {
             setSource(joinedSource, evaluatesImmediately: false)
         }
         refreshLines()
-        let name = session.isNew ? "Ajouter une ligne" : removed ? "Supprimer la ligne" : "Modifier la ligne"
+        let name: LocalizedStringResource = session.isNew ? "Ajouter une ligne" : removed ? "Supprimer la ligne" : "Modifier la ligne"
         registerUndo(restoring: session.before, named: name, undoManager: undoManager)
     }
 
@@ -431,7 +431,7 @@ final class NotebookStore {
 
     /// Runs a change and, if it changed the sheet, registers one undo step for it.
     /// Pass the window's undo manager; nil makes the change without undo.
-    func recording(_ name: String, undoManager: UndoManager?, _ change: () -> Void) {
+    func recording(_ name: LocalizedStringResource, undoManager: UndoManager?, _ change: () -> Void) {
         let before = state
         change()
         registerUndo(restoring: before, named: name, undoManager: undoManager)
@@ -441,7 +441,7 @@ final class NotebookStore {
     /// whole earlier state. A step therefore only applies while the sheet is still
     /// as that step left it; after an edit in another window it would erase that
     /// edit, so it is refused instead.
-    private func registerUndo(restoring before: SheetState, named name: String, undoManager: UndoManager?) {
+    private func registerUndo(restoring before: SheetState, named name: LocalizedStringResource, undoManager: UndoManager?) {
         guard let undoManager, before != state else { return }
         let after = state
         undoManager.registerUndo(withTarget: self) { target in
@@ -449,12 +449,12 @@ final class NotebookStore {
                 target.restore(before, ifCurrentIs: after, named: name, undoManager: undoManager)
             }
         }
-        undoManager.setActionName(name)
+        undoManager.setActionName(String(localized: name))
     }
 
     /// Returns to an earlier state. The undo manager registers the opposite
     /// step as a redo (or an undo) because this runs while it undoes (or redoes).
-    private func restore(_ earlier: SheetState, ifCurrentIs expected: SheetState, named name: String,
+    private func restore(_ earlier: SheetState, ifCurrentIs expected: SheetState, named name: LocalizedStringResource,
                          undoManager: UndoManager) {
         guard !isClosed, state == expected else {
             if !isClosed {

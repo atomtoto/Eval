@@ -135,13 +135,13 @@ enum FormulaRecognizer {
 
     // Short and without examples: a small model copies the examples of a long
     // prompt when it cannot read the image.
-    private static let instructions = """
+    private static var instructions: String { """
         Tu transcris fidèlement les formules visibles dans une image, pour une calculatrice, sans \
         rien inventer ni compléter. Chaque ligne écrite dans l’image donne une seule ligne de ta \
         réponse, entière, de haut en bas. Écris les exposants avec ^, les fractions avec / et des \
-        parenthèses, la racine carrée avec sqrt(…), les décimaux avec une virgule. Ne calcule rien \
+        parenthèses, la racine carrée avec sqrt(…), les décimaux avec \(EvalLanguage.decimalSeparator == "." ? "un point" : "une virgule"). Ne calcule rien \
         et ne résous rien. Si l’image ne contient aucune formule, renvoie une liste vide.
-        """
+        """ }
     #endif
 }
 

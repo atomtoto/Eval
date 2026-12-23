@@ -489,7 +489,7 @@ struct NotebookVariableControl: View {
                                }, onEditingChanged: { isEditing in
                                    notebook.rulerEditingChanged(isEditing, name: variable.name, undoManager: undoManager)
                                }, onChangeRange: { configured, automatic in
-                                   notebook.recording(String(localized: "Régler le curseur de \(variable.name)"),
+                                   notebook.recording("Régler le curseur de \(variable.name)",
                                                       undoManager: undoManager) {
                                        notebook.setAdjustmentRange(configured, for: id, automaticStep: automatic)
                                    }

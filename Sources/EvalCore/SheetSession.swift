@@ -182,7 +182,10 @@ public final class SheetSession {
     /// like the iOS settings popover.
     public func setAdjustmentRange(_ range: VariableAdjustmentRange, for id: UUID, automaticStep: Bool = true) {
         guard let variable = variablesByLineID[id] else { return }
-        recording("Régler le curseur de \(variable.name)") {
+        recording(localized(
+            "Régler le curseur de \(variable.name)",
+            en: "Adjust the slider of \(variable.name)",
+            es: "Ajustar el regulador de \(variable.name)")) {
             adjustmentRanges[id] = range
             if automaticStep { manualStepIDs.remove(id) } else { manualStepIDs.insert(id) }
             recordDidChange()
@@ -202,13 +205,19 @@ public final class SheetSession {
         resultSelection.updateSource(updated, at: index)
         if announcesResults { announcesNextEvaluation = true }
         setSource(joinedSource, evaluatesImmediately: true)
-        if let before { registerUndo(restoring: before, named: "Ajuster \(variable.name)") }
+        if let before { registerUndo(restoring: before, named: localized(
+            "Ajuster \(variable.name)",
+            en: "Adjust \(variable.name)",
+            es: "Ajustar \(variable.name)")) }
     }
 
     /// A ruler gesture, from touch down to release, is one undo step, « Ajuster v ».
     public func beginRulerGesture(lineID: UUID) {
         guard rulerGesture == nil, let variable = variablesByLineID[lineID] else { return }
-        rulerGesture = (state, "Ajuster \(variable.name)")
+        rulerGesture = (state, localized(
+            "Ajuster \(variable.name)",
+            en: "Adjust \(variable.name)",
+            es: "Ajustar \(variable.name)"))
     }
 
     public func endRulerGesture() {
@@ -246,7 +255,7 @@ public final class SheetSession {
     @discardableResult
     public func appendFormula(_ expression: String) -> UUID? {
         var lineID: UUID?
-        recording("Ajouter une formule") {
+        recording(localized("Ajouter une formule", en: "Add Formula", es: "Añadir una fórmula")) {
             lineID = append(expression)
         }
         return lineID
@@ -254,7 +263,7 @@ public final class SheetSession {
 
     /// Replaces the whole text, as the text editor does: one undo step « Modifier en texte ».
     public func editAsText(_ newSource: String) {
-        recording("Modifier en texte") {
+        recording(localized("Modifier en texte", en: "Edit as Text", es: "Editar como texto")) {
             source = newSource
         }
     }
@@ -342,7 +351,7 @@ public final class SheetSession {
             }
         }
         refreshLines()
-        let name = session.isNew ? "Ajouter une ligne" : removed ? "Supprimer la ligne" : "Modifier la ligne"
+        let name = session.isNew ? localized("Ajouter une ligne", en: "Add Line", es: "Añadir una línea") : removed ? localized("Supprimer la ligne", en: "Delete Line", es: "Eliminar la línea") : localized("Modifier la ligne", en: "Edit Line", es: "Editar la línea")
         registerUndo(restoring: session.before, named: name)
     }
 
@@ -369,7 +378,7 @@ public final class SheetSession {
 
     public func removeLine(id: UUID) {
         guard let index = lineIndexByID[id] else { return }
-        recording("Supprimer la ligne") {
+        recording(localized("Supprimer la ligne", en: "Delete Line", es: "Eliminar la línea")) {
             resultSelection.removeEntry(at: index)
             source = joinedSource
         }
@@ -379,7 +388,7 @@ public final class SheetSession {
     public func removeLines(atOffsets offsets: IndexSet) {
         let indices = offsets.compactMap { formulaLines.indices.contains($0) ? formulaLines[$0].index : nil }
         guard !indices.isEmpty else { return }
-        recording(indices.count == 1 ? "Supprimer la ligne" : "Supprimer les lignes") {
+        recording(indices.count == 1 ? localized("Supprimer la ligne", en: "Delete Line", es: "Eliminar la línea") : localized("Supprimer les lignes", en: "Delete Lines", es: "Eliminar las líneas")) {
             for index in indices.sorted(by: >) { resultSelection.removeEntry(at: index) }
             source = joinedSource
         }
@@ -392,7 +401,7 @@ public final class SheetSession {
         guard let order = LineReordering.order(count: resultSelection.entries.count, visible: formulaLines.map(\.index),
                                                moving: offsets, to: destination),
               let moved = resultSelection.rearranged(by: order) else { return }
-        recording(offsets.count == 1 ? "Déplacer la ligne" : "Déplacer les lignes") {
+        recording(offsets.count == 1 ? localized("Déplacer la ligne", en: "Move Line", es: "Mover la línea") : localized("Déplacer les lignes", en: "Move Lines", es: "Mover las líneas")) {
             resultSelection = moved
             source = joinedSource
         }
@@ -406,7 +415,7 @@ public final class SheetSession {
               let inserted = resultSelection.inserting(ResultSelection.Entry(source: resultSelection.entries[index].source),
                                                        at: index + 1) else { return nil }
         let copyID = inserted.entries[index + 1].id
-        recording("Dupliquer la ligne") {
+        recording(localized("Dupliquer la ligne", en: "Duplicate Line", es: "Duplicar la línea")) {
             resultSelection = inserted
             source = joinedSource
             revealRequest = RevealRequest(lineID: copyID)
@@ -421,7 +430,10 @@ public final class SheetSession {
         let current = resultSelection.entries[index].source
         let updated = LineSyntax(current).replacingConversion(symbol)
         guard updated != current else { return }
-        recording("Changer l’unité d’affichage") {
+        recording(localized(
+            "Changer l’unité d’affichage",
+            en: "Change Display Unit",
+            es: "Cambiar la unidad de visualización")) {
             resultSelection.updateSource(updated, at: index)
             source = joinedSource
         }
@@ -441,7 +453,7 @@ public final class SheetSession {
     /// Rewrites a line in its simpler form, as one undo step.
     public func simplifyLine(id: UUID) {
         guard let index = lineIndexByID[id], let simpler = simplification(of: id) else { return }
-        recording("Simplifier la ligne") {
+        recording(localized("Simplifier la ligne", en: "Simplify Line", es: "Simplificar la línea")) {
             resultSelection.updateSource(simpler, at: index)
             source = joinedSource
         }
@@ -452,7 +464,7 @@ public final class SheetSession {
     public func appendLines(_ sources: [String]) {
         let added = sources.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         guard !added.isEmpty else { return }
-        recording(added.count == 1 ? "Ajouter une ligne" : "Ajouter des lignes") {
+        recording(added.count == 1 ? localized("Ajouter une ligne", en: "Add Line", es: "Añadir una línea") : localized("Ajouter des lignes", en: "Add Lines", es: "Añadir líneas")) {
             if let last = resultSelection.entries.last, !editingLineIDs.contains(last.id),
                last.source.trimmingCharacters(in: .whitespaces).isEmpty {
                 resultSelection.removeEntry(at: resultSelection.entries.count - 1)
@@ -487,7 +499,7 @@ public final class SheetSession {
     }
 
     public func clear() {
-        recording("Effacer la feuille") {
+        recording(localized("Effacer la feuille", en: "Clear Sheet", es: "Borrar la hoja")) {
             source = ""
         }
     }
@@ -701,7 +713,10 @@ public final class SheetSession {
         let phrases = resultSelection.entries.enumerated().compactMap { index, entry -> String? in
             guard let line = resultsByLineID[entry.id], line.source == entry.source,
                   variablesByLineID[entry.id] == nil else { return nil }
-            if line.status == .error { return "Erreur à la ligne \(index + 1)" }
+            if line.status == .error { return localized(
+                "Erreur à la ligne \(index + 1)",
+                en: "Error on line \(index + 1)",
+                es: "Error en la línea \(index + 1)") }
             guard line.requestsValue, line.kind != .equation, let spoken = line.spokenResult else { return nil }
             return ResultText.spokenLine(source: entry.source, spokenValue: spoken)
         }

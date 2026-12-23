@@ -54,9 +54,7 @@ public enum VariableSweep {
     /// Nil for any other line, and for a name that cannot be declared with a number.
     public static func freeVariable(in line: EvaluatedLine) -> String? {
         guard line.status == .error, line.kind == .expression || line.kind == .definition,
-              let message = line.message, message.hasPrefix("« "),
-              let end = message.range(of: " » n’est ni une variable déclarée") else { return nil }
-        let name = String(message[message.index(message.startIndex, offsetBy: 2)..<end.lowerBound])
+              let name = line.message.flatMap(Diagnostics.undeclaredName) else { return nil }
         guard !name.isEmpty, AdjustableVariable(source: "\(name) = 1") != nil else { return nil }
         return name
     }

@@ -132,7 +132,7 @@ struct Rational: Hashable, Sendable {
         let digits = String(scaled)
         guard places > 0 else { return digits }
         let padded = String(repeating: "0", count: max(0, places + 1 - digits.count)) + digits
-        return padded.dropLast(places) + "," + padded.suffix(places)
+        return padded.dropLast(places) + EvalLanguage.decimalSeparator + padded.suffix(places)
     }
 
     /// The magnitude as written in a formula: « 3 », « 0,375 », or « 1/3 ».

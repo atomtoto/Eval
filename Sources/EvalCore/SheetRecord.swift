@@ -9,7 +9,7 @@ import Foundation
 /// longer used.
 public struct SheetRecord: Identifiable, Codable, Sendable, Equatable {
     public static let currentSchemaVersion = 2
-    public static let untitledTitle = "Nouvelle feuille"
+    public static var untitledTitle: String { localized("Nouvelle feuille", en: "New Sheet", es: "Nueva hoja") }
 
     public let id: UUID
     /// A title chosen by the user. When absent, the first note of the sheet names it.
@@ -124,7 +124,7 @@ public struct SheetRecord: Identifiable, Codable, Sendable, Equatable {
 
     /// A copy with its own identity, titled « Titre – copie ».
     public func duplicate(id: UUID = UUID(), now: Date = Date()) -> SheetRecord {
-        SheetRecord(id: id, customTitle: displayTitle + " – copie", source: source,
+        SheetRecord(id: id, customTitle: displayTitle + localized(" – copie", en: " – copy", es: " – copia"), source: source,
                     resultSelection: resultSelection, adjustmentRanges: adjustmentRanges,
                     manualStepIDs: manualStepIDs, createdAt: now)
     }
@@ -181,7 +181,7 @@ public struct SheetRecord: Identifiable, Codable, Sendable, Equatable {
         let label = previewLabel(for: line)
         let spokenLabel = MathSpeech.description(label) ?? label
         return ResultPreview(text: "\(label) = \(value)",
-                             spoken: "\(spokenLabel) égale \(line.spokenResult ?? value)")
+                             spoken: "\(spokenLabel) \(MathSpeech.equals) \(line.spokenResult ?? value)")
     }
 
     private static func previewLabel(for line: EvaluatedLine) -> String {

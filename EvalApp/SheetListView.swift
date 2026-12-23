@@ -135,7 +135,7 @@ private struct DeletionUndoBar: View {
             Text("« \(title) » supprimée")
                 .lineLimit(1)
             Spacer()
-            Button("Annuler", action: undo)
+            Button(String(localized: "Annuler (dernière action)", defaultValue: "Annuler"), action: undo)
                 .fontWeight(.semibold)
         }
         .padding()

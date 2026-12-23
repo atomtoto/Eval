@@ -14,14 +14,14 @@ public struct EquationSolutions: Sendable, Equatable {
 
     /// « (−1 ± √10)/3 ≈ 0,720759 ; −1,38743 ». A display unit shows the decimals only.
     public func formatted(in unit: DisplayUnit?) -> String {
-        let decimals = values.map { QuantityFormatter.string($0, in: unit) }.joined(separator: " ; ")
+        let decimals = values.map { QuantityFormatter.string($0, in: unit) }.joined(separator: EvalLanguage.listSeparator)
         guard let exact, unit == nil else { return decimals }
         return exact + " ≈ " + decimals
     }
 
     /// The solutions read aloud, joined by « ou ».
     public func spoken(in unit: DisplayUnit?) -> String {
-        values.map { QuantityFormatter.spokenString($0, in: unit) }.joined(separator: " ou ")
+        values.map { QuantityFormatter.spokenString($0, in: unit) }.joined(separator: localized(" ou ", en: " or ", es: " o "))
     }
 }
 
@@ -184,7 +184,7 @@ struct ExactPolynomialRoots {
     /// The exact form, when it says more than the decimals.
     var exactSpelling: String? {
         guard !roots.isEmpty, !(allRational && terminating) else { return nil }
-        return spellings.joined(separator: " ; ")
+        return spellings.joined(separator: EvalLanguage.listSeparator)
     }
 
     private enum Quadratic {

@@ -2,7 +2,7 @@ import Accessibility
 import EvalCore
 import SwiftUI
 
-/// Words for VoiceOver, built on the spoken French of EvalCore.
+/// Words for VoiceOver, built on the spoken formulas of EvalCore.
 enum SpokenValue {
     /// A number with its unit named, such as « 81 kilogrammes ». The fallback
     /// is read when the unit is not one the engine can name.

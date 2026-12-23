@@ -4,10 +4,13 @@ import UIKit
 
 @main
 struct EvalApp: App {
-    @State private var library = SheetLibrary()
+    @State private var library: SheetLibrary
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        // Before the library, whose first sheet is an example in this language.
+        EvalLanguage.use(localization: Bundle.main.preferredLocalizations.first)
+        _library = State(initialValue: SheetLibrary())
         SignificantDigitsSetting.apply()
         // The bars keep the system look, black or white: the accent stays on the content.
         UINavigationBar.appearance().tintColor = .label

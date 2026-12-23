@@ -497,7 +497,8 @@ struct NotebookView: View {
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 Section {
-                    Button("Annuler", systemImage: "arrow.uturn.backward", action: undo)
+                    Button(String(localized: "Annuler (dernière action)", defaultValue: "Annuler"),
+                           systemImage: "arrow.uturn.backward", action: undo)
                         .disabled(!canUndo && editing == nil)
                     Button("Rétablir", systemImage: "arrow.uturn.forward", action: redo)
                         .disabled(!canRedo)

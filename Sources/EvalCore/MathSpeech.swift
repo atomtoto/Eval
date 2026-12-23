@@ -1,9 +1,10 @@
 import Foundation
 
-/// Spoken French for assistive technologies, built from the same parser and
-/// syntax tree as `MathNotation`: operators become words, fractions announce
-/// their numerator and denominator, and units use their catalogue names.
+/// Spoken text for assistive technologies, in the language of the app, built from
+/// the same parser and syntax tree as `MathNotation`: operators become words, fractions
+/// announce their numerator and denominator, and units use their catalogue names.
 public enum MathSpeech {
+    static var equals: String { localized("égale", en: "equals", es: "es igual a") }
     /// Describes one sheet line, or returns `nil` when `MathNotation` would draw
     /// nothing (invalid or incomplete input): callers then read the source itself.
     /// A trailing comment is spoken after a note marker; a comment-only line gives its note.
@@ -11,7 +12,7 @@ public enum MathSpeech {
         guard source.count <= 2_000, !source.contains(where: \.isNewline) else { return nil }
         let line = LineSyntax(source)
         guard line.arrowCount <= 1 else { return nil }
-        let note = line.comment.map(noteText).flatMap { $0.isEmpty ? nil : "note : " + $0 }
+        let note = line.comment.map(noteText).flatMap { $0.isEmpty ? nil : localized("note : ", en: "note: ", es: "nota: ") + $0 }
         let body = line.body.trimmingCharacters(in: .whitespacesAndNewlines)
         if body.isEmpty { return line.arrowRange == nil ? note : nil }
 
@@ -19,12 +20,12 @@ public enum MathSpeech {
             var parts = [try sentence(source, line, body)]
             if line.arrowRange != nil {
                 guard let target = line.conversion, !target.isEmpty else { return nil }
-                parts.append("affiché en " + (try unitPhrase(target, plural: true)))
+                parts.append(localized("affiché en ", en: "shown in ", es: "mostrado en ") + (try unitPhrase(target, plural: true)))
             }
             // « a égale » announces the value that the app reads next, after any conversion:
             // « v, affiché en kilomètres par heure, égale ». A declared literal already states it.
             if line.requestsResult, line.separatorRange == nil || line.definitionName != nil, !declaresLiteral(source, line) {
-                if line.arrowRange == nil { parts[0] += " égale" } else { parts.append("égale") }
+                if line.arrowRange == nil { parts[0] += " " + equals } else { parts.append(equals) }
             }
             if let note { parts.append(note) }
             return parts.joined(separator: ", ")
@@ -50,11 +51,13 @@ public enum MathSpeech {
         let left = try line.definitionName.map { name(for: $0) } ?? speak(leftSource)
         let right: String
         if let unit = line.unknownUnit {
-            right = unit.isEmpty ? "inconnue" : "inconnue en " + (try unitPhrase(unit, plural: true))
+            let unknown = localized("inconnue", en: "unknown", es: "incógnita")
+            right = unit.isEmpty ? unknown : unknown + localized(" en ", en: " in ", es: " en ") + (try unitPhrase(unit, plural: true))
         } else {
             right = try speak(rightSource)
         }
-        return "\(left) \(line.isComparison ? "comparé à" : "égale") \(right)"
+        let relation = line.isComparison ? localized("comparé à", en: "compared to", es: "comparado con") : equals
+        return "\(left) \(relation) \(right)"
     }
 
     private static func noteText(_ comment: String) -> String {
@@ -78,15 +81,15 @@ public enum MathSpeech {
 
     // MARK: Names and numbers
 
-    /// A variable name: Greek letters by name, `_` as « indice ».
+    /// A variable name: Greek letters by name, `_` as « indice » or “sub”.
     static func name(for identifier: String) -> String {
-        if identifier == "%" { return "pour cent" }
-        if identifier == "hbar" || identifier == "ℏ" { return "h barre" }
+        if identifier == "%" { return localized("pour cent", en: "percent", es: "por ciento") }
+        if identifier == "hbar" || identifier == "ℏ" { return localized("h barre", en: "h bar", es: "h barra") }
         var pieces: [String] = []
         for part in identifier.split(separator: "_", omittingEmptySubsequences: false) {
             var spoken = ""
             for character in part {
-                if let greek = greekNames[character] {
+                if let greek = localGreekNames[character] ?? greekNames[character] {
                     spoken += (spoken.isEmpty || spoken.hasSuffix(" ") ? "" : " ") + greek + " "
                 } else if let digit = subscripts[character] {
                     spoken.append(digit)
@@ -96,11 +99,11 @@ public enum MathSpeech {
             }
             pieces.append(spoken.trimmingCharacters(in: .whitespaces))
         }
-        return pieces.filter { !$0.isEmpty }.joined(separator: " indice ")
+        return pieces.filter { !$0.isEmpty }.joined(separator: localized(" indice ", en: " sub ", es: " subíndice "))
     }
 
     private static let greekNames: [Character: String] = {
-        var table: [Character: String] = ["µ": "mu", "Ω": "oméga"]
+        var table: [Character: String] = ["µ": "mu", "Ω": "omega"]
         for (spelling, letter) in MathNotation.greek where spelling != "hbar" {
             if let character = letter.first, spelling.first?.isLowercase == true || table[character] == nil {
                 table[character] = spelling
@@ -108,6 +111,16 @@ public enum MathSpeech {
         }
         return table
     }()
+
+    /// The letters a language names in its own way: most follow Spanish spelling, and the
+    /// ohm sign takes its accent in French.
+    private static var localGreekNames: [Character: String] {
+        switch EvalLanguage.current {
+        case .french: ["Ω": "oméga"]
+        case .english: [:]
+        case .spanish: ["α": "alfa", "ε": "épsilon", "ο": "ómicron", "ρ": "ro", "υ": "ípsilon", "φ": "fi", "Υ": "ípsilon", "Φ": "fi"]
+        }
+    }
 
     private static let subscripts: [Character: Character] = [
         "₀": "0", "₁": "1", "₂": "2", "₃": "3", "₄": "4", "₅": "5", "₆": "6", "₇": "7", "₈": "8", "₉": "9"
@@ -121,27 +134,39 @@ public enum MathSpeech {
     static func number(_ value: Double, digits: Int = QuantityFormatter.significantDigits) -> String {
         let text = QuantityFormatter.number(value, significantDigits: digits)
         switch text {
-        case "∞": return "infini"
-        case "−∞": return "moins l’infini"
+        case "∞": return localized("infini", en: "infinity", es: "infinito")
+        case "−∞": return localized("moins l’infini", en: "minus infinity", es: "menos infinito")
         default: break
         }
         let parts = text.components(separatedBy: " × 10")
         var spoken = signed(parts[0])
         if parts.count == 2 {
             let exponent = parts[1].map { $0 == "⁻" ? "-" : String(superscriptDigits[$0] ?? $0) }.joined()
-            spoken += " fois 10 puissance " + signed(exponent)
+            spoken += localized(" fois 10 puissance ", en: " times 10 to the power of ", es: " por 10 elevado a ") + signed(exponent)
         }
         return spoken
     }
 
     private static func signed(_ text: String) -> String {
-        text.hasPrefix("-") || text.hasPrefix("−") ? "moins " + text.dropFirst() : text
+        text.hasPrefix("-") || text.hasPrefix("−") ? minus + text.dropFirst() : text
     }
 
-    /// French writes the plural from two units on: 1,5 mètre, 2 mètres.
-    static func isPlural(_ value: Double) -> Bool { abs(value) >= 2 }
+    private static var minus: String { localized("moins ", en: "minus ", es: "menos ") }
+
+    /// French writes the plural from two units on (1,5 mètre, 2 mètres); English and Spanish
+    /// for anything but one (0.5 meters).
+    static func isPlural(_ value: Double) -> Bool {
+        EvalLanguage.current == .french ? abs(value) >= 2 : abs(value) != 1
+    }
 
     // MARK: Units
+
+    /// How the power of a unit agrees with it. Only French has a gender here, and only
+    /// Spanish tells lengths apart: « metros cuadrados », but « segundo al cuadrado ».
+    struct UnitAgreement {
+        var feminine = false
+        var isLength = false
+    }
 
     private static let feminineUnits: Set<String> = [
         "seconde", "minute", "heure", "année", "année-lumière", "calorie", "atmosphère normale",
@@ -149,14 +174,18 @@ public enum MathSpeech {
     ]
 
     /// The catalogue name of a unit symbol, lowercase, in the plural when asked.
-    static func unitName(_ symbol: String, plural: Bool) -> (name: String, feminine: Bool) {
-        guard let definition = UnitCatalog.lookup(symbol) else { return (name(for: symbol), false) }
+    static func unitName(_ symbol: String, plural: Bool) -> (name: String, agreement: UnitAgreement) {
+        guard let definition = UnitCatalog.lookup(symbol) else { return (name(for: symbol), UnitAgreement()) }
+        guard EvalLanguage.current == .french else {
+            return ((plural ? definition.plural : definition.name).lowercased(),
+                    UnitAgreement(isLength: definition.quantity.dimension.isEquivalent(to: .length)))
+        }
         let singular = definition.name.lowercased()
         var base = singular
         if !feminineUnits.contains(base), let prefix = UnitCatalog.prefixes.first(where: { singular.hasPrefix($0.name) }) {
             base = String(singular.dropFirst(prefix.name.count))
         }
-        return (plural ? pluralized(singular) : singular, feminineUnits.contains(base))
+        return (plural ? pluralized(singular) : singular, UnitAgreement(feminine: feminineUnits.contains(base)))
     }
 
     private static let irregularPlurals = [
@@ -174,12 +203,20 @@ public enum MathSpeech {
     }
 
     /// « carré », « cube » or « puissance n » after a unit name.
-    static func powerWords(_ exponent: Double, feminine: Bool, plural: Bool) -> String {
+    static func powerWords(_ exponent: Double, agreement: UnitAgreement, plural: Bool) -> String {
         let s = plural ? "s" : ""
-        if exponent == 2 { return (feminine ? "carrée" : "carré") + s }
-        if exponent == 3 { return "cube" + s }
-        return "puissance " + number(exponent, digits: QuantityFormatter.preciseDigits)
+        if exponent == 2 {
+            return localized((agreement.feminine ? "carrée" : "carré") + s, en: "squared",
+                             es: agreement.isLength ? "cuadrado" + s : "al cuadrado")
+        }
+        if exponent == 3 {
+            return localized("cube" + s, en: "cubed", es: agreement.isLength ? "cúbico" + s : "al cubo")
+        }
+        return power + number(exponent, digits: QuantityFormatter.preciseDigits)
     }
+
+    private static var power: String { localized("puissance ", en: "to the power of ", es: "elevado a ") }
+    static var per: String { localized("par ", en: "per ", es: "por ") }
 
     // MARK: Syntax tree
 
@@ -197,9 +234,10 @@ public enum MathSpeech {
                 return try unit(units, plural: false, depth: depth + 1)
             case .unary(let operation, let argument):
                 let grouped = isSum(argument) || isUnary(argument)
-                return (operation == .minus ? "moins " : "plus ") + (try operand(argument, group: grouped, depth: depth))
+                let sign = operation == .minus ? MathSpeech.minus : localized("plus ", en: "plus ", es: "más ")
+                return sign + (try operand(argument, group: grouped, depth: depth))
             case .factorial(let argument):
-                return try operand(argument, group: !isAtom(argument), depth: depth) + " factorielle"
+                return try operand(argument, group: !isAtom(argument), depth: depth) + localized(" factorielle", en: " factorial", es: " factorial")
             case .function(let name, let arguments):
                 return try call(name, arguments, depth: depth)
             case .binary(let operation, let left, let right):
@@ -219,26 +257,30 @@ public enum MathSpeech {
             case .add, .subtract:
                 let rhs = try operand(right, group: isSum(right) || isUnary(right) || isMultiple(right), depth: depth)
                 let lhs = try operand(left, group: isMultiple(left), depth: depth)
-                return lhs + (operation == .add ? " plus " : " moins ") + rhs
+                return lhs + (operation == .add ? localized(" plus ", en: " plus ", es: " más ") : " " + MathSpeech.minus) + rhs
             case .multiply:
                 let lhs = try operand(left, group: isSum(left) || isMultiple(left), depth: depth)
                 let rhs = try operand(right, group: isSum(right) || isUnary(right) || isMultiple(right), depth: depth)
-                return lhs + " fois " + rhs
+                return lhs + localized(" fois ", en: " times ", es: " por ") + rhs
             case .divide:
                 if isSimple(left), isSimple(right) {
-                    return try speak(left, depth: depth + 1) + " sur " + (try speak(right, depth: depth + 1))
+                    return try speak(left, depth: depth + 1) + localized(" sur ", en: " over ", es: " sobre ")
+                        + (try speak(right, depth: depth + 1))
                 }
-                return "fraction, numérateur : " + (try speak(left, depth: depth + 1))
-                    + " ; dénominateur : " + (try speak(right, depth: depth + 1)) + " ; fin de fraction"
+                return localized("fraction, numérateur : ", en: "fraction, numerator: ", es: "fracción, numerador: ")
+                    + (try speak(left, depth: depth + 1))
+                    + localized(" ; dénominateur : ", en: "; denominator: ", es: "; denominador: ")
+                    + (try speak(right, depth: depth + 1))
+                    + localized(" ; fin de fraction", en: "; end of fraction", es: "; fin de fracción")
             case .power:
                 let base = try operand(left, group: !isPlainAtom(left), depth: depth)
                 switch right {
-                case .number(2): return base + " au carré"
-                case .number(3): return base + " au cube"
+                case .number(2): return base + localized(" au carré", en: " squared", es: " al cuadrado")
+                case .number(3): return base + localized(" au cube", en: " cubed", es: " al cubo")
                 default:
                     let signedAtom: Bool
                     if case .unary(.minus, let inner) = right { signedAtom = isPlainAtom(inner) } else { signedAtom = false }
-                    return base + " puissance " + (try operand(right, group: !isPlainAtom(right) && !signedAtom, depth: depth))
+                    return base + " " + MathSpeech.power + (try operand(right, group: !isPlainAtom(right) && !signedAtom, depth: depth))
                 }
             }
         }
@@ -262,15 +304,15 @@ public enum MathSpeech {
             case .binary(.multiply, let left, let right):
                 return try unit(left, plural: plural, depth: depth + 1) + " " + (try unit(right, plural: plural, depth: depth + 1))
             case .binary(.divide, let left, let right):
-                let denominator = "par " + (try unit(right, plural: false, depth: depth + 1))
+                let denominator = MathSpeech.per + (try unit(right, plural: false, depth: depth + 1))
                 if case .number(1) = left { return denominator }
                 return try unit(left, plural: plural, depth: depth + 1) + " " + denominator
             case .binary(.power, let base, let exponent) where exponent.isNumericExpression:
                 let value = (try? NotebookEngine.standaloneQuantity(exponent))?.value ?? 1
                 switch base {
                 case .unit(let symbol), .identifier(let symbol):
-                    let (name, feminine) = MathSpeech.unitName(symbol, plural: plural)
-                    return name + " " + MathSpeech.powerWords(value, feminine: feminine, plural: plural)
+                    let (name, agreement) = MathSpeech.unitName(symbol, plural: plural)
+                    return name + " " + MathSpeech.powerWords(value, agreement: agreement, plural: plural)
                 default:
                     break
                 }
@@ -282,30 +324,43 @@ public enum MathSpeech {
 
         private func call(_ name: String, _ arguments: [Expression], depth: Int) throws -> String {
             if arguments.count == 1 {
-                guard let phrase = Self.phrases[name] else { throw SpeechError.unsupported }
+                guard let phrase = Self.phrase(name) else { throw SpeechError.unsupported }
                 return phrase + " " + (try operand(arguments[0], group: !isAtom(arguments[0]) || isPower(arguments[0]), depth: depth))
             }
             let list = try arguments.map { try speak($0, depth: depth + 1) }
             switch name {
             case "min", "max":
-                return (name == "min" ? "minimum de " : "maximum de ") + Self.enumeration(list)
+                return (name == "min" ? localized("minimum de ", en: "minimum of ", es: "mínimo de ")
+                    : localized("maximum de ", en: "maximum of ", es: "máximo de ")) + Self.enumeration(list)
             case "atan2":
-                return "arc tangente à deux arguments de " + Self.enumeration(list)
+                return localized("arc tangente à deux arguments de ", en: "two-argument arc tangent of ",
+                                 es: "arcotangente de dos argumentos de ") + Self.enumeration(list)
             case "root":
                 let index = arguments[1]
-                if case .number(let n) = index, let ordinal = Self.ordinals[n] {
-                    return "racine \(ordinal) de " + (try operand(arguments[0], group: !isAtom(arguments[0]), depth: depth))
+                let radicand = try operand(arguments[0], group: !isAtom(arguments[0]), depth: depth)
+                if case .number(let n) = index, let ordinal = Self.ordinal(n) {
+                    return localized("racine \(ordinal) de ", en: "\(ordinal) root of ", es: "raíz \(ordinal) de ") + radicand
                 }
-                return "racine d’indice " + list[1] + " de " + (try operand(arguments[0], group: !isAtom(arguments[0]), depth: depth))
+                return localized("racine d’indice \(list[1]) de ", en: "root of degree \(list[1]) of ",
+                                 es: "raíz de índice \(list[1]) de ") + radicand
             case "log":
-                return "logarithme de " + (try operand(arguments[0], group: !isAtom(arguments[0]), depth: depth))
-                    + " en base " + (try operand(arguments[1], group: !isAtom(arguments[1]), depth: depth))
+                return localized("logarithme de ", en: "logarithm of ", es: "logaritmo de ")
+                    + (try operand(arguments[0], group: !isAtom(arguments[0]), depth: depth))
+                    + localized(" en base ", en: " in base ", es: " en base ") + (try operand(arguments[1], group: !isAtom(arguments[1]), depth: depth))
             default:
                 throw SpeechError.unsupported
             }
         }
 
-        private static let phrases = [
+        private static func phrase(_ function: String) -> String? {
+            switch EvalLanguage.current {
+            case .french: frenchPhrases[function]
+            case .english: englishPhrases[function]
+            case .spanish: spanishPhrases[function]
+            }
+        }
+
+        private static let frenchPhrases = [
             "sqrt": "racine carrée de", "cbrt": "racine cubique de", "abs": "valeur absolue de",
             "sin": "sinus de", "cos": "cosinus de", "tan": "tangente de",
             "asin": "arc sinus de", "acos": "arc cosinus de", "atan": "arc tangente de",
@@ -315,20 +370,49 @@ public enum MathSpeech {
             "floor": "partie entière de", "ceil": "plafond de", "round": "arrondi de"
         ]
 
-        private static let ordinals: [Double: String] = [
-            2: "deuxième", 3: "troisième", 4: "quatrième", 5: "cinquième",
-            6: "sixième", 7: "septième", 8: "huitième", 9: "neuvième", 10: "dixième"
+        private static let englishPhrases = [
+            "sqrt": "square root of", "cbrt": "cube root of", "abs": "absolute value of",
+            "sin": "sine of", "cos": "cosine of", "tan": "tangent of",
+            "asin": "arc sine of", "acos": "arc cosine of", "atan": "arc tangent of",
+            "sinh": "hyperbolic sine of", "cosh": "hyperbolic cosine of", "tanh": "hyperbolic tangent of",
+            "exp": "exponential of", "ln": "natural logarithm of",
+            "log": "base 10 logarithm of", "log10": "base 10 logarithm of",
+            "floor": "floor of", "ceil": "ceiling of", "round": "rounded value of"
         ]
 
+        private static let spanishPhrases = [
+            "sqrt": "raíz cuadrada de", "cbrt": "raíz cúbica de", "abs": "valor absoluto de",
+            "sin": "seno de", "cos": "coseno de", "tan": "tangente de",
+            "asin": "arcoseno de", "acos": "arcocoseno de", "atan": "arcotangente de",
+            "sinh": "seno hiperbólico de", "cosh": "coseno hiperbólico de", "tanh": "tangente hiperbólica de",
+            "exp": "exponencial de", "ln": "logaritmo neperiano de",
+            "log": "logaritmo decimal de", "log10": "logaritmo decimal de",
+            "floor": "parte entera de", "ceil": "techo de", "round": "redondeo de"
+        ]
+
+        private static func ordinal(_ index: Double) -> String? {
+            guard let position = [2, 3, 4, 5, 6, 7, 8, 9, 10].firstIndex(of: index) else { return nil }
+            return switch EvalLanguage.current {
+            case .french: ["deuxième", "troisième", "quatrième", "cinquième", "sixième", "septième", "huitième",
+                           "neuvième", "dixième"][position]
+            case .english: ["square", "cube", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"][position]
+            case .spanish: ["cuadrada", "cúbica", "cuarta", "quinta", "sexta", "séptima", "octava", "novena",
+                            "décima"][position]
+            }
+        }
+
         private static func enumeration(_ items: [String]) -> String {
-            items.count < 2 ? items.joined() : items.dropLast().joined(separator: ", ") + " et " + items[items.count - 1]
+            items.count < 2 ? items.joined() : items.dropLast().joined(separator: ", ")
+                + localized(" et ", en: " and ", es: " y ") + items[items.count - 1]
         }
 
         /// Speaks an operand, between « parenthèse » and « fin de parenthèse » when
         /// the source's grouping would otherwise be lost.
         private func operand(_ expression: Expression, group: Bool, depth: Int) throws -> String {
             let text = try speak(expression, depth: depth + 1)
-            return group ? "parenthèse " + text + " fin de parenthèse" : text
+            guard group else { return text }
+            return localized("parenthèse \(text) fin de parenthèse", en: "open parenthesis \(text) close parenthesis",
+                             es: "abre paréntesis \(text) cierra paréntesis")
         }
 
         // MARK: Shapes
@@ -396,23 +480,24 @@ extension Dimension {
     public var spokenDescription: String { spoken(plural: false) }
 
     func spoken(plural: Bool) -> String {
-        let units: [(name: String, feminine: Bool, exponent: Double)] = [
-            ("kilogramme", false, mass), ("mètre", false, length), ("seconde", true, time),
-            ("ampère", false, electricCurrent), ("kelvin", false, temperature),
-            ("mole", true, amount), ("candela", true, luminousIntensity)
+        let units: [(symbol: String, exponent: Double)] = [
+            ("kg", mass), ("m", length), ("s", time), ("A", electricCurrent),
+            ("K", temperature), ("mol", amount), ("cd", luminousIntensity)
         ]
-        func words(_ unit: (name: String, feminine: Bool, exponent: Double), plural: Bool) -> String {
+        func words(_ unit: (symbol: String, exponent: Double), plural: Bool) -> String {
             let exponent = abs(unit.exponent)
-            let name = unit.name + (plural ? "s" : "")
+            let (name, agreement) = MathSpeech.unitName(unit.symbol, plural: plural)
             guard abs(exponent - 1) > 1e-10 else { return name }
             let rounded = abs(exponent - exponent.rounded()) <= 1e-10 ? exponent.rounded() : exponent
-            return name + " " + MathSpeech.powerWords(rounded, feminine: unit.feminine, plural: plural)
+            return name + " " + MathSpeech.powerWords(rounded, agreement: agreement, plural: plural)
         }
         let numerator = units.filter { $0.exponent > 1e-10 }.map { words($0, plural: plural) }
         let denominator = units.filter { $0.exponent < -1e-10 }.map { words($0, plural: false) }
-        if numerator.isEmpty && denominator.isEmpty { return "sans dimension" }
+        if numerator.isEmpty && denominator.isEmpty {
+            return localized("sans dimension", en: "dimensionless", es: "adimensional")
+        }
         let top = numerator.joined(separator: " ")
-        return denominator.isEmpty ? top : (top.isEmpty ? "" : top + " ") + "par " + denominator.joined(separator: " ")
+        return denominator.isEmpty ? top : (top.isEmpty ? "" : top + " ") + MathSpeech.per + denominator.joined(separator: " ")
     }
 }
 
@@ -448,7 +533,9 @@ extension EvaluatedLine {
     /// `dimensionMessage` read aloud: « Homogène : kilogramme mètre carré par seconde carrée ».
     public var spokenDimensionMessage: String? {
         guard dimensionMessage != nil, let quantity else { return nil }
-        return (isHomogeneous ? "Homogène" : "Dimension") + " : " + quantity.dimension.spokenDescription
+        let label = isHomogeneous ? localized("Homogène : ", en: "Homogeneous: ", es: "Homogénea: ")
+            : localized("Dimension : ", en: "Dimension: ", es: "Dimensión: ")
+        return label + quantity.dimension.spokenDescription
     }
 }
 
@@ -460,6 +547,7 @@ extension ResultText {
         guard !content.isEmpty else { return spokenValue }
         let label = declaredName(in: source) ?? content
         let spokenLabel = MathSpeech.description(label) ?? label
-        return "\(spokenLabel) \(content.contains("==") ? "donne" : "égale") \(spokenValue)"
+        let verb = content.contains("==") ? localized("donne", en: "gives", es: "da") : MathSpeech.equals
+        return "\(spokenLabel) \(verb) \(spokenValue)"
     }
 }

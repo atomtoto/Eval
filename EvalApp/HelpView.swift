@@ -1,3 +1,4 @@
+import EvalCore
 import SwiftUI
 
 struct HelpView: View {
@@ -132,9 +133,9 @@ struct HelpView: View {
         }
     }
 
-    private func example(_ source: String, explanation: String) -> some View {
+    private func example(_ source: String, explanation: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(source).font(.body.monospaced()).textSelection(.enabled)
+            Text(verbatim: EvalLanguage.withRegionalDecimals(source)).font(.body.monospaced()).textSelection(.enabled)
             Text(explanation).font(.callout).foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)

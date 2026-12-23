@@ -68,7 +68,7 @@ public enum QuantityFormatter: Sendable {
     /// For text that must tell close values apart, such as an entered number or an exponent.
     public static let preciseDigits = 10
 
-    /// Six significant digits, a French decimal comma, readable scientific notation,
+    /// Six significant digits, the decimal separator of the language, readable scientific notation,
     /// and the true minus sign `−` (U+2212), which the parser reads back.
     /// Whole numbers below 10⁹ keep every integer digit, so `c` reads 299792458.
     public static func number(_ value: Double, significantDigits: Int = significantDigits) -> String {
@@ -77,24 +77,25 @@ public enum QuantityFormatter: Sendable {
     }
 
     private static func plainNumber(_ value: Double, digits: Int) -> String {
-        if value.isNaN { return "indéfini" }
+        if value.isNaN { return localized("indéfini", en: "undefined", es: "indefinido") }
         if value == .infinity { return "∞" }
         if value == -.infinity { return "−∞" }
         if value == 0 { return "0" }
 
         // No locale: the C formatting keeps the decimal point and is much faster.
+        let separator = EvalLanguage.decimalSeparator
         let formatted = String(format: "%.*e", digits - 1, value).lowercased()
         let components = formatted.split(separator: "e")
         if components.count == 2, let exponent = Int(components[1]) {
             if exponent >= 9 || exponent < -4 {
-                let mantissa = trimFraction(String(components[0])).replacingOccurrences(of: ".", with: ",")
+                let mantissa = trimFraction(String(components[0])).replacingOccurrences(of: ".", with: separator)
                 return mantissa + " × 10" + Dimension.superscript(String(exponent))
             }
             let decimalPlaces = max(0, digits - 1 - exponent)
             return trimFraction(String(format: "%.*f", decimalPlaces, value))
-                .replacingOccurrences(of: ".", with: ",")
+                .replacingOccurrences(of: ".", with: separator)
         }
-        return formatted.replacingOccurrences(of: ".", with: ",")
+        return formatted.replacingOccurrences(of: ".", with: separator)
     }
 
     private static func trimFraction(_ number: String) -> String {

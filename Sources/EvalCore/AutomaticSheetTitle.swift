@@ -61,7 +61,7 @@ public enum AutomaticSheetTitle {
         var title = String(line.filter { !doubleQuotes.contains($0) })
         title = collapsingSpaces(title)
         title = String(title.drop { $0 == "#" || $0.isWhitespace })
-        if let range = title.range(of: #"^titre\s*:\s*"#, options: [.regularExpression, .caseInsensitive]) {
+        if let range = title.range(of: #"^(titre|title|título)\s*:\s*"#, options: [.regularExpression, .caseInsensitive]) {
             title.removeSubrange(range)
         }
         title = trimming(title) { singleQuotes.contains($0) || trailingPunctuation.contains($0) || $0.isWhitespace }

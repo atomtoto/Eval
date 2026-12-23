@@ -116,21 +116,36 @@ struct ExpressionParser {
     }
 
     mutating func parse() throws -> Expression {
-        guard current != .end else { throw error("Il manque une expression.") }
+        guard current != .end else { throw error(localized(
+            "Il manque une expression.",
+            en: "An expression is missing.",
+            es: "Falta una expresión.")) }
         let expression = try parseAddition()
         guard current == .end else {
-            if current == .rightParenthesis { throw error("Parenthèse fermante inattendue.") }
+            if current == .rightParenthesis { throw error(localized(
+                "Parenthèse fermante inattendue.",
+                en: "Unexpected closing parenthesis.",
+                es: "Paréntesis de cierre inesperado.")) }
             try rejectSeparator()
-            throw error("Symbole inattendu ; vérifiez les opérateurs et les parenthèses.")
+            throw error(localized(
+                "Symbole inattendu ; vérifiez les opérateurs et les parenthèses.",
+                en: "Unexpected symbol; check the operators and parentheses.",
+                es: "Símbolo inesperado; comprueba los operadores y los paréntesis."))
         }
         return expression
     }
 
     /// A `;` or `,` that is not inside a function call.
     private func rejectSeparator() throws {
-        if current == .semicolon { throw error("« ; » sépare les arguments d’une fonction, par exemple max(a; b).") }
+        if current == .semicolon { throw error(localized(
+            "« ; » sépare les arguments d’une fonction, par exemple max(a; b).",
+            en: "“;” separates the arguments of a function, for example max(a; b).",
+            es: "«;» separa los argumentos de una función, por ejemplo max(a; b).")) }
         if current == .comma {
-            throw error("Virgule inattendue : la virgule est le séparateur décimal (2,5). Séparez les arguments d’une fonction par « ; ».")
+            throw error(localized(
+                "Virgule inattendue : la virgule est le séparateur décimal (2,5). Séparez les arguments d’une fonction par « ; ».",
+                en: "Unexpected comma: Eval reads a comma as a decimal separator (2,5 is 2.5). Separate the arguments of a function with “;”.",
+                es: "Coma inesperada: la coma es el separador decimal (2,5). Separa los argumentos de una función con «;»."))
         }
     }
 
@@ -139,12 +154,18 @@ struct ExpressionParser {
     private mutating func advance() { position += 1 }
 
     private func error(_ message: String) -> CalculationError {
-        .invalid("\(message) (colonne \(tokens[position].column))")
+        .invalid(localized(
+            "\(message) (colonne \(tokens[position].column))",
+            en: "\(message) (column \(tokens[position].column))",
+            es: "\(message) (columna \(tokens[position].column))"))
     }
 
     private mutating func enter() throws {
         nesting += 1
-        guard nesting <= 80 else { throw error("Expression trop imbriquée (80 niveaux maximum).") }
+        guard nesting <= 80 else { throw error(localized(
+            "Expression trop imbriquée (80 niveaux maximum).",
+            en: "The expression is nested too deeply (80 levels at most).",
+            es: "Expresión demasiado anidada (80 niveles como máximo).")) }
     }
 
     private mutating func parseAddition() throws -> Expression {
@@ -183,7 +204,10 @@ struct ExpressionParser {
     @inline(never)
     private func rejectConsecutiveNumbers() throws {
         if case .number = current, case .number = tokens[position - 1].kind {
-            throw error("Deux nombres consécutifs nécessitent un opérateur. Les séparateurs de milliers ne sont pas pris en charge.")
+            throw error(localized(
+                "Deux nombres consécutifs nécessitent un opérateur. Les séparateurs de milliers ne sont pas pris en charge.",
+                en: "Two numbers in a row need an operator. Thousands separators are not supported.",
+                es: "Dos números seguidos necesitan un operador. No se admiten separadores de millares."))
         }
     }
 
@@ -279,7 +303,10 @@ struct ExpressionParser {
     private mutating func closeParenthesis() throws {
         guard current == .rightParenthesis else {
             try rejectSeparator()
-            throw error("Parenthèse fermante manquante.")
+            throw error(localized(
+                "Parenthèse fermante manquante.",
+                en: "A closing parenthesis is missing.",
+                es: "Falta un paréntesis de cierre."))
         }
         advance()
     }
@@ -287,9 +314,18 @@ struct ExpressionParser {
     @inline(never)
     private func primaryError() -> CalculationError {
         switch current {
-        case .end: return error("Il manque un nombre, une variable ou une expression après l’opérateur.")
-        case .rightParenthesis: return error("La parenthèse ne contient pas d’expression valide.")
-        default: return error("Un nombre, une variable ou une parenthèse est attendu.")
+        case .end: return error(localized(
+            "Il manque un nombre, une variable ou une expression après l’opérateur.",
+            en: "A number, a variable or an expression is missing after the operator.",
+            es: "Falta un número, una variable o una expresión después del operador."))
+        case .rightParenthesis: return error(localized(
+            "La parenthèse ne contient pas d’expression valide.",
+            en: "The parentheses do not contain a valid expression.",
+            es: "El paréntesis no contiene una expresión válida."))
+        default: return error(localized(
+            "Un nombre, une variable ou une parenthèse est attendu.",
+            en: "A number, a variable or a parenthesis is expected.",
+            es: "Se espera un número, una variable o un paréntesis."))
         }
     }
 
@@ -311,18 +347,30 @@ struct ExpressionParser {
     private mutating func closeCall(_ name: String, _ function: FunctionSpec, count: Int, start: Int) throws {
         if current == .comma {
             if function.arity.upperBound == 1 {
-                throw error("\(name) attend un seul argument ; la virgule est le séparateur décimal (2,5).")
+                throw error(localized(
+                    "\(name) attend un seul argument ; la virgule est le séparateur décimal (2,5).",
+                    en: "\(name) takes a single argument; Eval reads a comma as a decimal separator (2,5 is 2.5).",
+                    es: "\(name) admite un solo argumento; la coma es el separador decimal (2,5)."))
             }
-            throw error("Séparez les arguments de \(name) par « ; » : la virgule est le séparateur décimal, par exemple \(name)(2,5; 3).")
+            throw error(localized(
+                "Séparez les arguments de \(name) par « ; » : la virgule est le séparateur décimal, par exemple \(name)(2,5; 3).",
+                en: "Separate the arguments of \(name) with “;”, because Eval reads a comma as a decimal separator: for example \(name)(2.5; 3).",
+                es: "Separa los argumentos de \(name) con «;»: la coma es el separador decimal, por ejemplo \(name)(2,5; 3)."))
         }
         guard current == .rightParenthesis else {
-            throw error("La fonction \(name) attend un argument entre parenthèses.")
+            throw error(localized(
+                "La fonction \(name) attend un argument entre parenthèses.",
+                en: "The function \(name) takes an argument in parentheses.",
+                es: "La función \(name) espera un argumento entre paréntesis."))
         }
         advance()
         guard function.arity.contains(count) else {
             var message = Self.arityMessage(name, function, count: count)
             if count == 1, tokens[start].hasDecimalComma, position - start == 2 {
-                message += " Attention : avec une virgule, 2,3 est un nombre décimal."
+                message += localized(
+                    " Attention : avec une virgule, 2,3 est un nombre décimal.",
+                    en: " Note that with a comma, 2,3 is a decimal number.",
+                    es: " Atención: con una coma, 2,3 es un número decimal.")
             }
             throw CalculationError.invalid(message)
         }
@@ -330,13 +378,26 @@ struct ExpressionParser {
 
     private static func arityMessage(_ name: String, _ function: FunctionSpec, count: Int) -> String {
         let arity = function.arity
-        if arity.upperBound == 1 { return "\(name) attend un seul argument." }
-        if arity.lowerBound == 1 { return "\(name) attend 1 ou 2 arguments : \(name)(x) ou \(function.example)." }
+        if arity.upperBound == 1 { return localized(
+            "\(name) attend un seul argument.",
+            en: "\(name) takes a single argument.",
+            es: "\(name) admite un solo argumento.") }
+        if arity.lowerBound == 1 { return localized(
+            "\(name) attend 1 ou 2 arguments : \(name)(x) ou \(function.example).",
+            en: "\(name) takes 1 or 2 arguments: \(name)(x) or \(function.example).",
+            es: "\(name) admite 1 o 2 argumentos: \(name)(x) o \(function.example).") }
         if count > arity.upperBound, arity.lowerBound != arity.upperBound {
-            return "\(name) accepte au plus \(arity.upperBound) arguments."
+            return localized(
+                "\(name) accepte au plus \(arity.upperBound) arguments.",
+                en: "\(name) takes at most \(arity.upperBound) arguments.",
+                es: "\(name) admite como máximo \(arity.upperBound) argumentos.")
         }
-        let amount = arity.lowerBound == arity.upperBound ? "\(arity.lowerBound) arguments" : "au moins \(arity.lowerBound) arguments"
-        return "\(name) attend \(amount) séparés par « ; », par exemple \(function.example)."
+        let count = localized("\(arity.lowerBound) arguments", en: "\(arity.lowerBound) arguments", es: "\(arity.lowerBound) argumentos")
+        let amount = arity.lowerBound == arity.upperBound ? count : localized("au moins ", en: "at least ", es: "al menos ") + count
+        return localized(
+            "\(name) attend \(amount) séparés par « ; », par exemple \(function.example).",
+            en: "\(name) takes \(amount) separated by “;”, for example \(function.example).",
+            es: "\(name) espera \(amount) separados por «;», por ejemplo \(function.example).")
     }
 
     /// Only known units are consumed here. `5 m * a` therefore leaves `a` in
@@ -361,7 +422,7 @@ struct ExpressionParser {
     }
 
     private mutating func parseUnitPower() throws -> Expression {
-        guard case .identifier(let symbol) = current else { throw error("Une unité est attendue.") }
+        guard case .identifier(let symbol) = current else { throw error(localized("Une unité est attendue.", en: "A unit is expected.", es: "Se espera una unidad.")) }
         let start = position
         advance()
         let unit = Expression.unit(symbol)
@@ -440,7 +501,10 @@ struct ExpressionParser {
     private static func tokenize(_ source: String) throws -> [Token] {
         let characters = Array(source)
         guard characters.count <= 2_000 else {
-            throw CalculationError.invalid("Ligne trop longue (2 000 caractères maximum).")
+            throw CalculationError.invalid(localized(
+                "Ligne trop longue (2 000 caractères maximum).",
+                en: "The line is too long (2,000 characters at most).",
+                es: "Línea demasiado larga (2000 caracteres como máximo)."))
         }
         var result: [Token] = []
         var index = 0
@@ -483,7 +547,10 @@ struct ExpressionParser {
                     index += 1
                 }
                 guard let number = Double(exponent), number.isFinite else {
-                    throw CalculationError.invalid("Exposant en indice supérieur invalide (colonne \(column)).")
+                    throw CalculationError.invalid(localized(
+                        "Exposant en indice supérieur invalide (colonne \(column)).",
+                        en: "Invalid superscript exponent (column \(column)).",
+                        es: "Exponente en superíndice no válido (columna \(column))."))
                 }
                 result.append(Token(kind: .power, column: column, end: column - 1))
                 result.append(Token(kind: .number(number), column: column))
@@ -509,10 +576,16 @@ struct ExpressionParser {
                     } else { break }
                 }
                 guard digits > 0 else {
-                    throw CalculationError.invalid("Nombre décimal invalide (colonne \(column)).")
+                    throw CalculationError.invalid(localized(
+                        "Nombre décimal invalide (colonne \(column)).",
+                        en: "Invalid decimal number (column \(column)).",
+                        es: "Número decimal no válido (columna \(column))."))
                 }
                 if index < characters.count, characters[index] == "." || isDecimalComma(at: index) {
-                    throw CalculationError.invalid("Un nombre ne peut contenir qu’un seul séparateur décimal (colonne \(index + 1)).")
+                    throw CalculationError.invalid(localized(
+                        "Un nombre ne peut contenir qu’un seul séparateur décimal (colonne \(index + 1)).",
+                        en: "A number can only have one decimal separator (column \(index + 1)).",
+                        es: "Un número solo puede tener un separador decimal (columna \(index + 1))."))
                 }
                 // An e/E is a scientific exponent only when followed by digits.
                 if index < characters.count, characters[index] == "e" || characters[index] == "E" {
@@ -530,7 +603,10 @@ struct ExpressionParser {
                     .replacingOccurrences(of: "−", with: "-")
                     .replacingOccurrences(of: "–", with: "-")
                 guard let value = Double(literal), value.isFinite else {
-                    throw CalculationError.invalid("Ce nombre dépasse la plage de calcul (colonne \(column)).")
+                    throw CalculationError.invalid(localized(
+                        "Ce nombre dépasse la plage de calcul (colonne \(column)).",
+                        en: "This number is out of range (column \(column)).",
+                        es: "Este número está fuera del intervalo de cálculo (columna \(column))."))
                 }
                 result.append(Token(kind: .number(value), column: column, hasDecimalComma: hasComma))
             } else if isIdentifierStart(character) {
@@ -542,10 +618,16 @@ struct ExpressionParser {
                 result.append(Token(kind: .identifier(String(characters[start..<index])), column: column,
                                     hasLeadingWhitespace: start > 0 && characters[start - 1].isWhitespace))
             } else {
-                throw CalculationError.invalid("Caractère « \(character) » non reconnu (colonne \(column)).")
+                throw CalculationError.invalid(localized(
+                    "Caractère « \(character) » non reconnu (colonne \(column)).",
+                    en: "Unrecognized character “\(character)” (column \(column)).",
+                    es: "Carácter «\(character)» no reconocido (columna \(column))."))
             }
             guard result.count <= 1_000 else {
-                throw CalculationError.invalid("Expression trop longue (1 000 éléments maximum).")
+                throw CalculationError.invalid(localized(
+                    "Expression trop longue (1 000 éléments maximum).",
+                    en: "The expression is too long (1,000 elements at most).",
+                    es: "Expresión demasiado larga (1000 elementos como máximo)."))
             }
         }
         result.append(Token(kind: .end, column: characters.count + 1))

@@ -170,7 +170,7 @@ public enum MathNotation {
             let display = ["log10": "log₁₀", "asin": "arcsin", "acos": "arccos", "atan": "arctan"][name] ?? name
             var list: [MathFormula] = []
             for (index, argument) in arguments.enumerated() {
-                if index > 0 { list.append(.atom(" ; ")) }
+                if index > 0 { list.append(.atom(EvalLanguage.listSeparator)) }
                 list.append(argument)
             }
             return row([.atom(display), .parentheses(row(list))])
@@ -273,6 +273,6 @@ public enum MathNotation {
     }
 
     private static func decimal(_ literal: String) -> String {
-        literal.replacingOccurrences(of: ".", with: ",").replacingOccurrences(of: "-", with: "−")
+        literal.replacingOccurrences(of: ".", with: EvalLanguage.decimalSeparator).replacingOccurrences(of: "-", with: "−")
     }
 }
