@@ -237,7 +237,7 @@ extension ExampleLibrary {
             # What speed gives 1000 J of kinetic energy?
             E = 1000 J
             m = 80 kg
-            # “?” asks Eval to find v so that the == relation is true
+            # “?” asks Eval to find the value of v that makes the == relation true
             v = ? m/s
             E == 0.5 * m * v²
 
