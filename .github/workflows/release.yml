@@ -1,0 +1,42 @@
+name: Release
+
+# Releases Eval from main: Xcode Cloud builds the iPhone and iPad app, TestFlight's internal testers
+# get it, App Store Connect has the App Store version ready to submit, and GitHub a release with the
+# Ad Hoc IPA. Nothing is submitted to App Review. The Android app isn't part of it. The steps come
+# from https://github.com/atomtoto/Atom-Shared#releases
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the last version goes up
+        type: choice
+        options: [minor, patch, major]
+        default: minor
+      notes:
+        description: What's new (optional, the commits are listed anyway)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+# TestFlight builds with the same Xcode Cloud workflow: one at a time.
+concurrency:
+  group: apple-builds
+  cancel-in-progress: false
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    uses: atomtoto/Atom-Shared/.github/workflows/apple-release.yml@main
+    with:
+      name: Eval
+      bundle_id: atom.Eval
+      bump: ${{ inputs.bump }}
+      notes: ${{ inputs.notes }}
+    secrets:
+      key_id: ${{ secrets.ASC_KEY_ID }}
+      issuer_id: ${{ secrets.ASC_ISSUER_ID }}
+      private_key: ${{ secrets.ASC_PRIVATE_KEY }}

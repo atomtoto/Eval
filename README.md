@@ -285,3 +285,12 @@ xcodebuild -project Eval.xcodeproj -scheme Eval \
 `swift test` exécute les tests de `EvalCore` ; la commande `xcodebuild` vérifie que l’application compile pour le simulateur. Les 23 exemples intégrés sont eux-mêmes testés : chacun doit s’évaluer sans erreur.
 
 Les constantes physiques et chimiques embarquées proviennent des [valeurs CODATA 2022 du NIST](https://physics.nist.gov/cuu/pdf/all.pdf). Les constantes définissant le SI suivent la [Brochure sur le SI du BIPM](https://www.bipm.org/fr/publications/si-brochure), et la pesanteur standard les [valeurs conventionnelles adoptées](https://physics.nist.gov/cuu/pdf/adopted_2002.pdf). Les références astronomiques suivent les résolutions de l’Union astronomique internationale, qui fixent notamment des grandeurs nominales ; les références mathématiques proviennent du DLMF du NIST. Chaque entrée du catalogue conserve sa source. Les dimensions et préfixes suivent le [Système international d’unités](https://www.nist.gov/pml/special-publication-330).
+
+## Publier une version
+
+Deux workflows, dans l’onglet Actions de GitHub, sans numéro à saisir :
+
+- **TestFlight** : Xcode Cloud compile l’app iPhone et iPad, et GitHub la remet aux testeurs internes, ou aussi aux externes.
+- **Release**, depuis `main` : la même chose pour les testeurs internes, la version App Store prête à soumettre, puis une release GitHub avec l’IPA Ad Hoc.
+
+La version suit le dernier tag `v*` ; celle du projet ne sert qu’aux compilations locales. Les étapes sont communes à toutes les apps : elles sont dans [Atom-Shared](https://github.com/atomtoto/Atom-Shared#releases), avec la mise en place. L’app Android n’en fait pas partie.
