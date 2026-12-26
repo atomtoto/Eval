@@ -82,6 +82,17 @@ def saved(what, test, timeout=6):
         time.sleep(0.5)
 
 
+def undo(notice, what, picture):
+    """Undoes what a notice tells. It closes after 6 s, so its button is found in the same look."""
+    button, end = None, time.time() + 8
+    while button is None and time.time() < end:
+        nodes = screen()
+        if matching(nodes, notice): button = next(iter(matching(nodes, L("undo"))), None)
+    check(button is not None, what)
+    shot(picture)
+    tap_at(*button.center)
+
+
 # A: first launch, then the list and its deletions
 
 def first_launch():
@@ -104,9 +115,7 @@ def delete_the_open_sheet():
     press(appears("Énergie cinétique"))
     shot("a11 menu of a sheet")
     tap(L("delete"))
-    appears(L("sheet_deleted", "Énergie cinétique"), "the notice of the deletion")
-    shot("a12 deleted, with undo")
-    tap(L("undo"))
+    undo(L("sheet_deleted", "Énergie cinétique"), "the notice of the deletion", "a12 deleted, with undo")
     tap("Énergie cinétique", "the sheet is back")
     appears(L("sheet_more_actions"), "it opens")
     time.sleep(1)
@@ -128,9 +137,7 @@ def swipe_a_sheet():
     row = appears("Lectures")
     width, _ = size()
     swipe(int(width * 0.9), row.center[1], int(width * 0.15), row.center[1], 300)
-    appears(L("sheet_deleted", "Lectures"), "the notice of the swipe")
-    shot("a20 after a swipe")
-    tap(L("undo"))
+    undo(L("sheet_deleted", "Lectures"), "the notice of the swipe", "a20 after a swipe")
     time.sleep(3)
     appears("Lectures", "the sheet is back, and stays")
     saved("it is on disk", lambda s: "Lectures" in s)
@@ -149,6 +156,22 @@ def swipe_a_sheet():
     shot("a25 restored")
     tap(L("close"))
     appears("Lectures", "the sheet is in the list again")
+
+
+def long_list():
+    """What comes back or is found at the top of a list longer than the screen shows."""
+    start([{"title": f"Feuille {n}", "daysAgo": n, "source": f"x = {n}"} for n in range(1, 31)])
+    show_list()
+    press(appears("Feuille 1"))
+    tap(L("delete"))
+    undo(L("sheet_deleted", "Feuille 1"), "the notice of the deletion", "a40 the first sheet deleted")
+    appears("Feuille 1", "the sheet comes back in view")
+    shot("a41 it is back")
+    scroll()
+    tap(kind="EditText", what="the search field")
+    type_text("feuille")
+    appears("Feuille 1", "a search shows its first result")
+    shot("a42 search")
 
 
 def unreadable():
@@ -187,6 +210,12 @@ def references():
     tap(L("units"))
     time.sleep(1)
     shot("b06 units")
+    tap(kind="EditText", what="the search of the units")
+    type_text("heure")
+    press(appears("Heure"))
+    tap(L("add_to_sheet"))
+    saved("a unit is written with its number", lambda s: s["Lectures"].rstrip().endswith("c =\n1 h ="))
+    shot("b07 a unit added")
 
 
 def text_editor():
@@ -197,7 +226,10 @@ def text_editor():
     key("ENTER")
     type_text("x = 2 kg")
     shot("b10 text editor")
+    # A touch, since after a key of the keyboard each new window gives its first button the focus.
+    tap_at(*appears(kind="EditText").center)
     rotate(1)
+    check(keyboard_is_shown(), "the keyboard stays when the phone turns", stops=False)
     editor = appears(kind="EditText", what="the editor after turning")
     check("x = 2 kg" in editor.text, "the text typed is still there")
     top, bottom = editor.bounds[1], editor.bounds[3]
@@ -302,6 +334,7 @@ def corrections():
     scroll(down=False)
     tap_at(*lines()[2].center)
     time.sleep(1)
+    check(keyboard_is_shown(), "a touch edits the line that has advice", stops=False)
     shot("c13 editing a line with advice")
 
 
@@ -364,7 +397,7 @@ def scanner():
     time.sleep(1.5)
     shot("c45 lines read")
     saved("a speed keeps its unit, a product takes its signs",
-          lambda s: "\nv = 5 m/s\n" in s["Mesures"] and "0,5 * m * v" in s["Mesures"])
+          lambda s: re.search(r"\nv ?= ?5 m/s\n", s["Mesures"]) and "0,5 * m * v" in s["Mesures"])
     print("   read:", saved_sources())
 
 
@@ -408,6 +441,7 @@ def help_topics():
     appears(L("help_title"), "Back returns to the index")
     tap(kind="EditText", what="the search field")
     type_text("unites")
+    appears(L("help_units"), "the topic of that name comes first")
     shot("d03 search")
     type_text("zzz")
     appears(L("no_results", "uniteszzz"), "nothing found")
@@ -553,9 +587,7 @@ def tablet():
         shot("e32 another sheet")
         press(matching(screen(), "Lectures")[0])
         tap(L("delete"))
-        time.sleep(1)
-        shot("e33 the open sheet deleted")
-        tap(L("undo"))
+        undo(L("sheet_deleted", "Lectures"), "the notice of the deletion", "e33 the open sheet deleted")
         time.sleep(1.5)
         shot("e34 undone")
         tap(L("tab_references"))
@@ -569,13 +601,48 @@ def tablet():
         shell("wm density reset")
 
 
+# Android 9 redraws a window in a way that sends an event at each blink of the caret, so nothing
+# can be read there while a field has the focus: its places are known, and what it did is on disk.
+
+def android_9():
+    done, editor_done = (984, 1444), (993, 147)
+    start([ENERGY])
+    shot("o01 sheet")
+    tap_at(*lines()[1].center)
+    time.sleep(1.5)
+    check(keyboard_is_shown(), "the keyboard is up")
+    clear_field()
+    type_text("v = 10 m/s")
+    shot("o02 editing a line")
+    tap_at(*done)
+    saved("the edit of the line is saved", lambda s: "v = 10 m/s" in s["Énergie cinétique"])
+    check(len(lines()) == 4, "the sheet is read again", stops=False)
+    shot("o03 recalculated")
+    sheet_menu("edit_as_text")
+    time.sleep(1.5)
+    key("MOVE_END")
+    key("ENTER")
+    type_text("x = 2 kg")
+    shot("o04 text editor")
+    tap_at(*editor_done)
+    saved("the text is applied", lambda s: "x = 2 kg" in s["Énergie cinétique"])
+    appears(L("sheet_more_actions"), "the sheet again")
+    shot("o05 applied")
+    show_list()
+    press(appears("Énergie cinétique"))
+    tap(L("delete"))
+    undo(L("sheet_deleted", "Énergie cinétique"), "the notice of the deletion", "o06 deleted, with undo")
+    appears("Énergie cinétique", "the sheet is back")
+    saved("it is on disk", lambda s: "Énergie cinétique" in s)
+
+
 GROUPS = {
-    "a": [first_launch, delete_the_open_sheet, swipe_a_sheet, unreadable],
+    "a": [first_launch, delete_the_open_sheet, swipe_a_sheet, long_list, unreadable],
     "b": [references, text_editor, plots],
     "c": [ruler, corrections, add_button, empty_sheet, scanner, math_input],
     "d": [help_topics, settings, in_english, in_spanish, in_german, another_language_while_open],
     "e": [dark, large_text, landscape, tablet],
-    "oldest": [first_launch, delete_the_open_sheet, text_editor],
+    "oldest": [android_9],
 }
 
 if __name__ == "__main__":

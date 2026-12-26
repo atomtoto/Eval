@@ -135,7 +135,8 @@ final class PhoneChecks: Checks {
         tap(button("Partager"), "Partager")
         shot("48 ways to share")
         tap(button("Partager sans les résultats"), "Partager sans les résultats")
-        Thread.sleep(forTimeInterval: 2)
+        // The content of the share sheet comes from another process.
+        _ = containing("Copier").waitForExistence(timeout: 12)
         shot("49 sharing")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
         sheetMenu("Aide")
@@ -165,6 +166,20 @@ final class PhoneChecks: Checks {
         button("Voir").tap()
         appears(app.navigationBars["Énergie cinétique"], "the sheet of the line")
         shot("63 the line added")
+        tap(app.tabBars.buttons["Références"], "Références")
+        tap(button("Unités"), "Unités")
+        let search = app.searchFields.firstMatch
+        tap(search, "the search field")
+        search.typeText("heure")
+        shot("64 units found")
+        row("Heure").swipeRight()
+        tap(button("Ajouter à la feuille"), "Ajouter à la feuille")
+        appears(button("Voir"), "the notice of the unit")
+        button("Voir").tap()
+        shot("65 a unit added")
+        Thread.sleep(forTimeInterval: 2)
+        print("CHECK saved", savedSources())
+        check(savedSources().contains { $0.hasSuffix("c =\n1 h =") }, "a unit is written with its number")
     }
 
     func test08TextEditor() throws {
@@ -173,8 +188,24 @@ final class PhoneChecks: Checks {
         sheetMenu("Modifier en texte")
         let editor = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Feuille de formules")).firstMatch
         appears(editor, "the text editor")
-        editor.tap()
+        // At the end of a line of the text, whose lines are 22 points high.
+        func tapLine(_ index: CGFloat) {
+            let place = CGVector(dx: editor.frame.width * 0.8, dy: 11 + 22 * index)
+            editor.coordinate(withNormalizedOffset: .zero).withOffset(place).tap()
+            Thread.sleep(forTimeInterval: 1)
+        }
+        print("CHECK the field", editor.frame)
+        tapLine(1)
+        editor.typeText("9")
+        print("CHECK first tap, line 2:", editor.value ?? "")
+        editor.typeText(XCUIKeyboardKey.delete.rawValue)
+        tapLine(2)
+        editor.typeText("8")
+        print("CHECK second tap, line 3:", editor.value ?? "")
+        editor.typeText(XCUIKeyboardKey.delete.rawValue)
+        tapLine(5)
         editor.typeText("\nx = 2")
+        print("CHECK third tap, below:", editor.value ?? "")
         shot("70 edit as text")
         button("Annuler").tap()
         appears(containing("Abandonner"), "the question before discarding")
@@ -200,16 +231,13 @@ final class PhoneChecks: Checks {
         let next = button("Continuer")
         if next.waitForExistence(timeout: 3) { next.tap() }
         tap(button("Choisir une photo"), "Choisir une photo")
-        Thread.sleep(forTimeInterval: 3)
+        // The picker is another process, whose pictures are images in this tree. They load slowly.
+        let latest = app.images["PXGGridLayout-Info"].firstMatch
+        let isLoaded = latest.waitForExistence(timeout: 40)
         shot("81 photos")
-        // The picker is another process, whose pictures are images in this tree.
-        let pictures = app.scrollViews.images.allElementsBoundByIndex + app.images.allElementsBoundByIndex
-        print("CHECK pictures", pictures.count)
         tree("81 photos")
-        let latest = app.images.matching(NSPredicate(format: "label CONTAINS[c] 'photo'")).firstMatch
-        if latest.waitForExistence(timeout: 5) { latest.tap() } else {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.42)).tap()
-        }
+        check(isLoaded, "the pictures of the library")
+        latest.tap()
         appears(button("Lire la formule"), "the photo in the scanner", timeout: 12)
         shot("82 the photo under the frame")
         button("Lire la formule").tap()
@@ -287,7 +315,8 @@ final class PhoneChecks: Checks {
         try install([.readings])
         launch("fr", ["-eval.formulaInput.v1", "math", "-eval.lineNumbers.v1", "YES"])
         shot("B0 math, line numbers")
-        line(2).tap()
+        // The formula, above the value and the button of its advice.
+        line(2).coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.15)).tap()
         appears(button("Égal"), "the = key of the mathematical bar")
         shot("B1 math bar")
     }
