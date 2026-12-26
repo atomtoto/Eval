@@ -6,8 +6,9 @@ import SwiftUI
 /// Formulas photographed on paper, as in Photomath: the camera fills the screen, a
 /// centered frame, resized around its center by its corners and edges, chooses what is
 /// read, and the lines read go straight to the sheet, at its end or below the line
-/// being edited. A photo from the library is framed the same way. The controls are
-/// Liquid Glass from iOS 26.
+/// being edited. The ones that Apple Intelligence did not read are first compared with
+/// the photo. A photo from the library is framed the same way. The controls are Liquid
+/// Glass from iOS 26.
 @available(iOS 18, *)
 struct FormulaScannerView: View {
     /// Where the lines read go in the sheet.
@@ -38,6 +39,8 @@ struct FormulaScannerView: View {
     @State private var shownZoom: CGFloat?
     /// The picture taken, held in the frame while it is read.
     @State private var frozen: UIImage?
+    /// The lines to compare with their photo before they are added.
+    @State private var review: ScannedLines?
     /// The size of the camera's frame, as a share of the room it has, from one scan to the next.
     @AppStorage("eval.scanner.frameWidth.v1") private var savedWidth = 0.0
     @AppStorage("eval.scanner.frameHeight.v1") private var savedHeight = 0.0
@@ -63,6 +66,24 @@ struct FormulaScannerView: View {
     }
 
     var body: some View {
+        ZStack {
+            if let review {
+                ScanReviewView(scan: review, retake: retake) { lines in
+                    insert(lines)
+                    dismiss()
+                }
+                .transition(.opacity)
+            } else {
+                scanner
+                    .preferredColorScheme(.dark)
+                    .transition(.opacity)
+            }
+        }
+        .task { await camera.start() }
+        .onDisappear { camera.stop() }
+    }
+
+    private var scanner: some View {
         GeometryReader { proxy in
             let insets = proxy.safeAreaInsets
             let screen = CGSize(width: proxy.size.width + insets.leading + insets.trailing,
@@ -83,9 +104,6 @@ struct FormulaScannerView: View {
             .onChange(of: photo) { resetFrame(limits: limits) }
         }
         .background(.black)
-        .preferredColorScheme(.dark)
-        .task { await camera.start() }
-        .onDisappear { camera.stop() }
         .onCameraCaptureEvent { event in
             // The volume buttons and the Camera Control take the photo, as in Camera.
             if event.phase == .ended, usesCamera { read() }
@@ -121,7 +139,7 @@ struct FormulaScannerView: View {
                 frozenPicture(frozen)
             }
             if hasPicture {
-                ReadingFrame(rect: $frame, limits: photo == nil ? limits : photoRect) {
+                ReadingFrame(rect: $frame, limits: photo == nil ? limits : photoRect, zoom: usesCamera ? zoom : nil) {
                     frameAdjusted(limits: limits)
                 }
                 .allowsHitTesting(!isReading)
@@ -156,6 +174,12 @@ struct FormulaScannerView: View {
             .accessibilityHidden(true)
     }
 
+    /// VoiceOver's zoom, which has no pinch over the camera: by half or twice.
+    private func zoom(_ direction: AccessibilityZoomGestureAction.Direction) {
+        camera.zoom(to: camera.zoomFactor * (direction == .zoomIn ? 1.5 : 1 / 1.5))
+        VoiceOverAnnouncement.post(String(localized: "Zoom \(Double(camera.zoomFactor).formatted(.number.precision(.fractionLength(1))))"))
+    }
+
     /// The camera focuses on the frame, whose size is kept for the next scan.
     private func frameAdjusted(limits: CGRect) {
         guard usesCamera, limits.width > 0, limits.height > 0 else { return }
@@ -188,6 +212,14 @@ struct FormulaScannerView: View {
                             withAnimation(.easeOut(duration: 0.3).delay(0.6)) { shownZoom = nil }
                         })
                     .accessibilityHidden(true)
+            case .interrupted, .failed:
+                ContentUnavailableView {
+                    Label("Caméra en pause", systemImage: "camera")
+                } description: {
+                    Text("Un appel ou une autre app utilise peut-être la caméra. Réessayez, ou choisissez une photo.")
+                } actions: {
+                    Button("Réessayer") { Task { await camera.resume() } }
+                }
             case .unavailable:
                 ContentUnavailableView {
                     Label("Caméra indisponible", systemImage: "camera")
@@ -291,7 +323,15 @@ struct FormulaScannerView: View {
 
     // MARK: Reading
 
-    /// Reads what the frame holds and adds it to the sheet, which then shows.
+    /// Back to the camera, or to the photo, to frame the formula again.
+    private func retake() {
+        isReading = false
+        frozen = nil
+        withAnimation { review = nil }
+    }
+
+    /// Reads what the frame holds and adds it to the sheet, which then shows. Without
+    /// Apple Intelligence the reading is shown beside the photo first.
     private func read() {
         guard canRead else { return }
         isReading = true
@@ -308,9 +348,14 @@ struct FormulaScannerView: View {
                 if shownPhoto == nil { withAnimation(.easeOut(duration: 0.15)) { frozen = UIImage(cgImage: image) } }
                 let recognition = try await FormulaRecognizer.recognize(image)
                 let declared = Set(declaredNames)
-                let lines = RecognizedMath.harmonizingCase(recognition.lines, declared: declared)
-                insert(RecognizedMath.clarifyingProducts(lines, declared: declared))
-                dismiss()
+                let lines = RecognizedMath.clarifyingProducts(
+                    RecognizedMath.harmonizingCase(recognition.lines, declared: declared), declared: declared)
+                if recognition.engine == .appleIntelligence {
+                    insert(lines)
+                    dismiss()
+                } else {
+                    withAnimation { review = ScannedLines(picture: UIImage(cgImage: image), lines: lines) }
+                }
             } catch is CancellationError {
                 isReading = false
                 frozen = nil
@@ -359,6 +404,80 @@ struct FormulaScannerView: View {
                           height: min(max(savedHeight * limits.height, minimum.height), limits.height))
         }
         return ReadingFrame.centered(size, in: limits)
+    }
+}
+
+/// The lines read in a photo, with the part of the photo they come from.
+struct ScannedLines {
+    let picture: UIImage
+    let lines: [String]
+}
+
+/// The lines read, under their photo, to correct before they go to the sheet.
+private struct ScanReviewView: View {
+    let scan: ScannedLines
+    let retake: () -> Void
+    let add: ([String]) -> Void
+    @State private var lines: [Line]
+    @ScaledMetric(relativeTo: .body) private var pictureHeight = 220.0
+
+    private struct Line: Identifiable {
+        let id = UUID()
+        var text: String
+    }
+
+    init(scan: ScannedLines, retake: @escaping () -> Void, add: @escaping ([String]) -> Void) {
+        self.scan = scan
+        self.retake = retake
+        self.add = add
+        _lines = State(initialValue: scan.lines.map { Line(text: $0) })
+    }
+
+    private var kept: [String] {
+        lines.map(\.text).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Image(uiImage: scan.picture)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: pictureHeight)
+                        .clipShape(.rect(cornerRadius: 8))
+                        .accessibilityLabel("Photo de la formule")
+                }
+                Section {
+                    ForEach($lines) { $line in
+                        TextField("Formule", text: $line.text, axis: .vertical)
+                            .font(.body.monospaced())
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                    }
+                    .onDelete { lines.remove(atOffsets: $0) }
+                    Button("Ajouter une ligne", systemImage: "plus") { lines.append(Line(text: "")) }
+                } header: {
+                    Text("Lignes lues")
+                } footer: {
+                    Text("Comparez avec la photo, surtout les fractions, les exposants et les racines. Touchez une ligne pour la corriger, balayez-la pour la retirer.")
+                }
+            }
+            .warmPage()
+            .navigationTitle("Vérifier la lecture")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Reprendre", action: retake)
+                        .tint(.primary)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Ajouter") { add(kept) }
+                        .disabled(kept.isEmpty)
+                        .tint(.primary)
+                }
+            }
+        }
     }
 }
 
@@ -431,6 +550,8 @@ private struct ReadingFrame: View {
     @Binding var rect: CGRect
     /// Where the frame may go; it stays centered in it.
     let limits: CGRect
+    /// Zooms the camera for VoiceOver; nil over a photo, which does not zoom.
+    var zoom: ((AccessibilityZoomGestureAction.Direction) -> Void)?
     /// Called when a corner or an edge is let go.
     let adjusted: () -> Void
     @State private var startSize: CGSize?
@@ -497,6 +618,12 @@ private struct ReadingFrame: View {
             let factor: CGFloat = direction == .increment ? 1.15 : 1 / 1.15
             rect = Self.centered(clamped(CGSize(width: rect.width * factor, height: rect.height * factor)), in: limits)
             adjusted()
+        }
+        .accessibilityActions {
+            if let zoom {
+                Button("Zoom avant") { zoom(.zoomIn) }
+                Button("Zoom arrière") { zoom(.zoomOut) }
+            }
         }
     }
 

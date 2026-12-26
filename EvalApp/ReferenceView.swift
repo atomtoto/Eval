@@ -6,12 +6,36 @@ import UIKit
 struct ReferenceView: View {
     /// Each change asks the search field to take focus.
     var searchRequest = 0
+    /// What was added last to the sheet of the window.
+    var addition: SheetAddition?
     /// Adds a constant or a unit to the sheet: what to insert, and its name.
     let insert: (String, String) -> Void
+    /// Shows the line added in its sheet.
+    let showAddition: (SheetAddition) -> Void
+    /// The addition told at the bottom, for a few seconds.
+    @State private var notice: SheetAddition?
 
     var body: some View {
         NavigationStack {
             ReferenceCatalogView(mode: .browse(addToSheet: insert), searchRequest: searchRequest)
+        }
+        .safeAreaInset(edge: .bottom) {
+            if let notice {
+                NoticeBar(String(localized: "Ajouté à « \(notice.sheetTitle) » : \(notice.name)"),
+                          actionTitle: String(localized: "Voir la ligne ajoutée", defaultValue: "Voir")) {
+                    self.notice = nil
+                    showAddition(notice)
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.smooth, value: notice)
+        .sensoryFeedback(.success, trigger: addition) { _, addition in addition != nil }
+        .onChange(of: addition) { _, addition in notice = addition }
+        .task(id: notice) {
+            guard notice != nil else { return }
+            do { try await Task.sleep(for: .seconds(6)) } catch { return }
+            notice = nil
         }
     }
 }
@@ -84,6 +108,7 @@ struct ReferenceCatalogView: View {
     let mode: ReferenceMode
     var searchRequest = 0
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(AccentSetting.storageKey) private var accent = AccentSetting.orange
     @State private var search = ""
     @State private var kind = ReferenceKind.constants
     @State private var category: ConstantCategory?
@@ -128,7 +153,7 @@ struct ReferenceCatalogView: View {
                     Text("Unités reconnues")
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Séparez la valeur de son unité par un espace : 7,2 m/s². Combinez les unités avec des opérateurs sans espaces : kg*m/s². Utilisez K pour une température absolue.")
+                        Text("Séparez la valeur de son unité par un espace : 7,2 m/s². Combinez les unités avec des opérateurs sans espaces : kg*m/s². Une température s’écrit en K, en °C ou en °F.")
                         Text("Pour afficher un résultat dans une autre unité, ajoutez → et l’unité en fin de ligne : E → kWh. Les préfixes SI (k, m, µ…) s’ajoutent aux unités qui les acceptent.")
                         Text("Les lettres t, d, a et u ne sont pas des unités : elles restent libres comme noms de variables. Pour une durée, écrivez s, min, h, jour ou an.")
                     }
@@ -216,7 +241,7 @@ struct ReferenceCatalogView: View {
             }
             .swipeActions(edge: .leading) {
                 Button("Ajouter à la feuille", systemImage: "plus.circle") { addToSheet(constant.id, constant.name) }
-                    .tint(.accentColor)
+                    .tint(accent.color)
             }
             .contextMenu {
                 Button("Ajouter à la feuille", systemImage: "plus.circle") { addToSheet(constant.id, constant.name) }
@@ -251,6 +276,10 @@ struct ReferenceCatalogView: View {
             .accessibilityHint("Insère \(unit.symbol) dans la formule.")
         case .browse(let addToSheet):
             label
+                .swipeActions(edge: .leading) {
+                    Button("Ajouter à la feuille", systemImage: "plus.circle") { addToSheet(unit.symbol, unit.name) }
+                        .tint(accent.color)
+                }
                 .contextMenu {
                     Button("Ajouter à la feuille", systemImage: "plus.circle") { addToSheet(unit.symbol, unit.name) }
                     Button("Copier le symbole", systemImage: "doc.on.doc") { copy(unit.symbol) }

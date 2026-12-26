@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum EvalTab: Hashable {
     case calculation, references
@@ -47,6 +48,14 @@ struct EvalCommands: Commands {
             Button("Nouvelle ligne") { sheet?.newLine() }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(sheet == nil)
+            // Replacing the group removes the command of the system.
+            if UIApplication.shared.supportsMultipleScenes {
+                Divider()
+                Button("Nouvelle fenêtre") {
+                    UIApplication.shared.activateSceneSession(for: UISceneSessionActivationRequest())
+                }
+                .keyboardShortcut("n", modifiers: [.command, .option])
+            }
         }
 
         CommandGroup(after: .textEditing) {

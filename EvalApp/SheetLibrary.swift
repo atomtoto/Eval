@@ -223,14 +223,16 @@ final class SheetLibrary {
     }
 
     /// Brings back deleted sheets, at the place their modification date gives them.
+    /// The ones already restored, or removed for good, are left out.
     func restoreSheets(_ deleted: [DeletedSheet]) {
-        for sheet in deleted where !contains(sheet.id) {
-            insert(sheet.record)
-            if mostRecentSheetID == nil { mostRecentSheetID = sheet.id }
-            write(sheet.record, restoring: true)
+        for sheet in deleted where deletedSheets.contains(sheet) {
+            deletedSheets.removeAll { $0 == sheet }
+            // An import may have brought the same sheet back meanwhile: this one joins it.
+            let record = contains(sheet.id) ? sheet.record.snapshot() : sheet.record
+            insert(record)
+            if mostRecentSheetID == nil { mostRecentSheetID = record.id }
+            write(record, restoring: sheet.id)
         }
-        let restored = Set(deleted.map(\.id))
-        deletedSheets.removeAll { restored.contains($0.id) }
     }
 
     /// Removes sheets for good from the recently deleted ones.
@@ -285,17 +287,18 @@ final class SheetLibrary {
         }
     }
 
-    private func write(_ record: SheetRecord, restoring: Bool = false) {
-        storage.save(record, restoring: restoring) { [weak self] succeeded in
-            self?.didWrite(record, succeeded: succeeded)
+    private func write(_ record: SheetRecord, restoring deletedID: UUID? = nil) {
+        storage.save(record, restoring: deletedID) { [weak self] succeeded in
+            self?.didWrite(record.id, succeeded: succeeded)
         }
     }
 
-    /// A sheet that could not be written waits for another attempt, and the first failure is told.
-    private func didWrite(_ record: SheetRecord, succeeded: Bool) {
+    /// A sheet that could not be written waits for another attempt, as it is by then,
+    /// and the first failure is told.
+    private func didWrite(_ id: UUID, succeeded: Bool) {
         if succeeded {
-            pendingWrites.didWrite(id: record.id)
-        } else if contains(record.id) {
+            pendingWrites.didWrite(id: id)
+        } else if let record = record(for: id) {
             if pendingWrites.didFail(record) { storageProblem = Self.failedWriteMessage }
             scheduleFlush(after: .seconds(pendingWrites.retryDelay))
         }
@@ -377,12 +380,12 @@ final class SheetStorage: Sendable {
 
     /// Writes a sheet, then tells whether it could. A restored sheet leaves the deleted
     /// ones once its file is written.
-    func save(_ record: SheetRecord, restoring: Bool = false, completion: @escaping @MainActor @Sendable (Bool) -> Void) {
+    func save(_ record: SheetRecord, restoring deletedID: UUID?, completion: @escaping @MainActor @Sendable (Bool) -> Void) {
         guard let repository else { return }
         queue.async {
             do {
                 try repository.save(record)
-                if restoring { try repository.removeDeleted(id: record.id) }
+                if let deletedID { try? repository.removeDeleted(id: deletedID) }
                 Task { @MainActor in completion(true) }
             } catch {
                 Self.logger.error("Sheet write failed: \(error.localizedDescription, privacy: .public)")

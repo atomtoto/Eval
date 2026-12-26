@@ -64,8 +64,8 @@ private struct EvalRootView: View {
 
             ReferenceView(searchRequest: referenceSearchRequest, addition: addition, insert: insert,
                           showAddition: showAddition)
-            .tabItem { Label("Références", systemImage: "book.pages") }
-            .tag(EvalTab.references)
+                .tabItem { Label("Références", systemImage: "book.pages") }
+                .tag(EvalTab.references)
         }
         .environment(\.significantDigits, significantDigits)
         // The accent of the whole window, sheets and alerts included.

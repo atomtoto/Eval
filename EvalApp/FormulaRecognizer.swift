@@ -98,7 +98,8 @@ enum FormulaRecognizer {
         request.recognitionLevel = .accurate
         // Formulas are not words: a dictionary would turn « mv » into « me ».
         request.usesLanguageCorrection = false
-        request.recognitionLanguages = [Locale.Language(identifier: "fr-FR"), Locale.Language(identifier: "en-US")]
+        let languages = EvalLanguage.current == .spanish ? ["es-ES", "en-US", "fr-FR"] : ["fr-FR", "en-US"]
+        request.recognitionLanguages = languages.map { Locale.Language(identifier: $0) }
         let observations = try await request.perform(on: image, orientation: nil)
         return observations.compactMap { observation in
             guard let candidate = observation.topCandidates(1).first else { return nil }
@@ -126,22 +127,50 @@ enum FormulaRecognizer {
         let session = LanguageModelSession(instructions: instructions)
         let response = try await session.respond(generating: RecognizedSheet.self,
                                                   options: GenerationOptions(samplingMode: .greedy)) {
-            "Recopie les formules de cette image."
+            request
             Attachment(image)
         }
         // The model sometimes cuts a formula after an operator.
         return RecognizedMath.joiningBrokenLines(response.content.lines.map(RecognizedMath.normalized))
     }
 
+    private static var request: String {
+        switch EvalLanguage.current {
+        case .french: "Recopie les formules de cette image."
+        case .english: "Copy the formulas in this image."
+        case .spanish: "Copia las fórmulas de esta imagen."
+        }
+    }
+
     // Short and without examples: a small model copies the examples of a long
-    // prompt when it cannot read the image.
-    private static var instructions: String { """
-        Tu transcris fidèlement les formules visibles dans une image, pour une calculatrice, sans \
-        rien inventer ni compléter. Chaque ligne écrite dans l’image donne une seule ligne de ta \
-        réponse, entière, de haut en bas. Écris les exposants avec ^, les fractions avec / et des \
-        parenthèses, la racine carrée avec sqrt(…), les décimaux avec \(EvalLanguage.decimalSeparator == "." ? "un point" : "une virgule"). Ne calcule rien \
-        et ne résous rien. Si l’image ne contient aucune formule, renvoie une liste vide.
-        """ }
+    // prompt when it cannot read the image. In the language of the app, so that the
+    // words of a photo are not translated.
+    private static var instructions: String {
+        let hasPoint = EvalLanguage.decimalSeparator == "."
+        return switch EvalLanguage.current {
+        case .french: """
+            Tu transcris fidèlement les formules visibles dans une image, pour une calculatrice, sans \
+            rien inventer ni compléter. Chaque ligne écrite dans l’image donne une seule ligne de ta \
+            réponse, entière, de haut en bas. Écris les exposants avec ^, les fractions avec / et des \
+            parenthèses, la racine carrée avec sqrt(…), les décimaux avec \(hasPoint ? "un point" : "une virgule"). Ne calcule rien \
+            et ne résous rien. Si l’image ne contient aucune formule, renvoie une liste vide.
+            """
+        case .english: """
+            You faithfully transcribe the formulas visible in an image, for a calculator, without \
+            inventing or completing anything. Each line written in the image gives a single line of \
+            your answer, whole, from top to bottom. Write exponents with ^, fractions with / and \
+            parentheses, the square root with sqrt(…), decimals with a \(hasPoint ? "point" : "comma"). Do not compute \
+            or solve anything. If the image contains no formula, return an empty list.
+            """
+        case .spanish: """
+            Transcribes fielmente las fórmulas visibles en una imagen, para una calculadora, sin \
+            inventar ni completar nada. Cada línea escrita en la imagen da una sola línea de tu \
+            respuesta, entera, de arriba abajo. Escribe los exponentes con ^, las fracciones con / y \
+            paréntesis, la raíz cuadrada con sqrt(…), los decimales con \(hasPoint ? "un punto" : "una coma"). No calcules \
+            ni resuelvas nada. Si la imagen no contiene ninguna fórmula, devuelve una lista vacía.
+            """
+        }
+    }
     #endif
 }
 

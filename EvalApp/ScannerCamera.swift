@@ -8,6 +8,10 @@ import UIKit
 final class ScannerCamera {
     enum State {
         case starting, running
+        /// The system took the camera away for a moment: a call, or another app beside this one.
+        case interrupted
+        /// The session stopped on an error; `resume()` starts it again.
+        case failed
         /// No camera here, as in the simulator.
         case unavailable
         /// The person refused access to the camera.
@@ -26,6 +30,7 @@ final class ScannerCamera {
     @ObservationIgnored private var rotationObservation: NSKeyValueObservation?
     /// The delegate of the photo being taken, which the output holds only weakly.
     @ObservationIgnored private var pendingCapture: PhotoCapture?
+    @ObservationIgnored private var watch: Task<Void, Never>?
 
     /// Asks for the camera if needed, then starts the session. Without a camera, nothing is asked.
     func start() async {
@@ -55,18 +60,61 @@ final class ScannerCamera {
         }
         session.addInput(input)
         session.addOutput(output)
+        // On the iPads that allow it, the camera keeps working beside another app.
+        if session.isMultitaskingCameraAccessSupported { session.isMultitaskingCameraAccessEnabled = true }
         session.commitConfiguration()
         self.device = device
         hasTorch = device.hasTorch
         configureFocus(at: CGPoint(x: 0.5, y: 0.5))
         coordinateRotation()
+        watchSession()
+        await run()
+    }
+
+    /// Starts the session again after an error or an interruption.
+    func resume() async {
+        guard state == .interrupted || state == .failed else { return }
+        await run()
+    }
+
+    private func run() async {
         // Starting blocks for a moment: away from the main thread.
         let running = SessionHandle(session)
         await Task.detached { running.session.startRunning() }.value
-        state = .running
+        if session.isInterrupted {
+            state = .interrupted
+        } else {
+            state = session.isRunning ? .running : .failed
+        }
+    }
+
+    /// Follows the interruptions and the errors of the session, until the scanner closes.
+    private func watchSession() {
+        watch = Task { [weak self, session] in
+            await withTaskGroup(of: Void.self) { group in
+                for (name, state) in [(AVCaptureSession.wasInterruptedNotification, State.interrupted),
+                                      (AVCaptureSession.interruptionEndedNotification, .running),
+                                      (AVCaptureSession.runtimeErrorNotification, .failed)] {
+                    let center = NotificationCenter.default
+                    let events = center.notifications(named: name, object: session).map { _ in }
+                    group.addTask { @MainActor in
+                        for await _ in events { self?.sessionChanged(to: state) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func sessionChanged(to newState: State) {
+        guard state == .running || state == .interrupted || state == .failed else { return }
+        state = newState
+        // The lamp goes out with the camera.
+        if newState != .running { isTorchOn = false }
     }
 
     func stop() {
+        watch?.cancel()
+        watch = nil
         if isTorchOn { toggleTorch() }
         let running = SessionHandle(session)
         Task.detached { running.session.stopRunning() }
