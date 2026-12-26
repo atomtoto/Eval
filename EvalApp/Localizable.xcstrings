@@ -3914,6 +3914,22 @@
         }
       }
     },
+    "Le nom d’une lettre grecque s’affiche comme cette lettre : theta devient θ, lambda_1 devient λ₁. Les deux façons d’écrire désignent la même variable." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The name of a Greek letter shows as that letter: theta becomes θ, lambda_1 becomes λ₁. Both spellings are the same variable."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El nombre de una letra griega se muestra como esa letra: theta se convierte en θ y lambda_1 en λ₁. Ambas formas designan la misma variable."
+          }
+        }
+      }
+    },
     "Le pas automatique suit la précision saisie : 6 avance de 1, 8,2 de 0,1 et 8,25 de 0,01. Désactivez-le pour choisir un autre pas." : {
       "localizations" : {
         "en" : {
@@ -7088,18 +7104,18 @@
         }
       }
     },
-    "Une température s’écrit en °C, en °F ou en K. Ici, le résultat est 68 °F. Les calculs se font en kelvins." : {
+    "Une température s’écrit en degrés Celsius (°C) ou Fahrenheit (°F), ou en kelvins (K). Ici, le résultat est 68 °F. Les calculs se font en kelvins." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A temperature is written in °C, °F or K. Here, the result is 68 °F. Calculations use kelvins."
+            "value" : "A temperature is written in degrees Celsius (°C) or Fahrenheit (°F), or in kelvins (K). Here, the result is 68 °F. Calculations use kelvins."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una temperatura se escribe en °C, °F o K. Aquí, el resultado es 68 °F. Los cálculos se hacen en kelvins."
+            "value" : "Una temperatura se escribe en grados Celsius (°C) o Fahrenheit (°F), o en kelvins (K). Aquí, el resultado es 68 °F. Los cálculos se hacen en kelvins."
           }
         }
       }

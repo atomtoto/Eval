@@ -42,6 +42,7 @@ extension HelpSection {
             .text("Au-dessus du clavier, une barre insère =, + − × et des parenthèses à l’endroit du curseur. Son menu Insérer ajoute une fraction, une puissance, une racine, ÷, ², ³, π, deg ou une variable de la feuille, et ouvre Constantes et unités. Le bouton scanner lit une formule sur papier ; Terminé ferme le clavier."),
             .text("Avant iOS 18, la barre insère en fin de ligne."),
             .text("Une note commence par # (titre) ou // (texte secondaire). Les variables peuvent dépendre d’autres variables, et chaque nom se déclare une seule fois."),
+            .text("Le nom d’une lettre grecque s’affiche comme cette lettre : theta devient θ, lambda_1 devient λ₁. Les deux façons d’écrire désignent la même variable."),
             .text("Modifier en texte, dans le menu Actions de la feuille, ouvre toute la feuille dans un seul champ.")
         ]),
         HelpTopic(title: "Écriture mathématique", symbol: "x.squareroot", items: [
@@ -67,7 +68,7 @@ extension HelpSection {
         ]),
         HelpTopic(title: "Durées et températures", symbol: "clock", items: [
             .example("d = 1 h 30 min\nd → min", "Une durée s’écrit comme elle se dit : 1 h 30 min, 1h30 ou 2 min 15 s. Ici, d vaut 90 min. Une longueur aussi : 5 m 20 cm."),
-            .example("T = 20 °C\nT → °F", "Une température s’écrit en °C, en °F ou en K. Ici, le résultat est 68 °F. Les calculs se font en kelvins."),
+            .example("T = 20 °C\nT → °F", "Une température s’écrit en degrés Celsius (°C) ou Fahrenheit (°F), ou en kelvins (K). Ici, le résultat est 68 °F. Les calculs se font en kelvins."),
             .text("Un écart de température n’est pas une température : 5 °C d’écart valent 5 K. Nommez-le ΔT ou dT, ou soustrayez deux températures : Eval le lit alors comme un écart.")
         ]),
         HelpTopic(title: "Convertir l’affichage", symbol: "arrow.left.arrow.right", items: [

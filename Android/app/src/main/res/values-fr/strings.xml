@@ -262,7 +262,8 @@
     <string name="help_input_1">Touchez une ligne pour la modifier là où elle se trouve, ou Nouvelle ligne (ou +) pour en ajouter une. Retour valide la ligne et en crée une nouvelle en dessous. La valeur se met à jour pendant la saisie.</string>
     <string name="help_input_2">Au-dessus du clavier, une barre insère =, + − × et des parenthèses à l’endroit du curseur. Son menu Insérer ajoute une fraction, une puissance, une racine, ÷, ², ³, π, deg ou une variable de la feuille, et ouvre Constantes et unités. Le bouton scanner lit une formule sur papier ; la coche ferme le clavier.</string>
     <string name="help_input_3">Une note commence par # (titre) ou // (texte secondaire). Les variables peuvent dépendre d’autres variables, et chaque nom se déclare une seule fois.</string>
-    <string name="help_input_4">Modifier en texte, dans le menu de la feuille, ouvre toute la feuille dans un seul champ.</string>
+    <string name="help_input_4">Le nom d’une lettre grecque s’affiche comme cette lettre : theta devient θ, lambda_1 devient λ₁. Les deux façons d’écrire désignent la même variable.</string>
+    <string name="help_input_5">Modifier en texte, dans le menu de la feuille, ouvre toute la feuille dans un seul champ.</string>
     <string name="help_math">Écriture mathématique</string>
     <string name="help_math_1">Avec le réglage Écriture mathématique, une ligne se modifie telle qu’elle s’affiche : / fait du terme qui précède le numérateur d’une fraction, et ^ ouvre un exposant.</string>
     <string name="help_math_2">La barre propose =, xⁿ (exposant), √ (racine carrée), ◀ et ▶ pour déplacer le curseur. Son menu Insérer ajoute une fraction, une racine n-ième, ², ⁻¹, ×, π ou une variable, et fait monter ou descendre le curseur.</string>
@@ -283,7 +284,7 @@
     <string name="help_units_6">Les noms t, d, a, u, j, in, kn, psi et G ne sont pas des unités : vous pouvez les utiliser comme variables. Si Eval lit un symbole non déclaré comme une unité (par exemple T comme tesla), il le signale dans Symboles lus comme des unités ; déclarez-le pour en faire une variable.</string>
     <string name="help_durations">Durées et températures</string>
     <string name="help_durations_1">Une durée s’écrit comme elle se dit : 1 h 30 min, 1h30 ou 2 min 15 s. Ici, d vaut 90 min. Une longueur aussi : 5 m 20 cm.</string>
-    <string name="help_durations_2">Une température s’écrit en °C, en °F ou en K. Ici, le résultat est 68 °F. Les calculs se font en kelvins.</string>
+    <string name="help_durations_2">Une température s’écrit en degrés Celsius (°C) ou Fahrenheit (°F), ou en kelvins (K). Ici, le résultat est 68 °F. Les calculs se font en kelvins.</string>
     <string name="help_durations_3">Un écart de température n’est pas une température : 5 °C d’écart valent 5 K. Nommez-le ΔT ou dT, ou soustrayez deux températures : Eval le lit alors comme un écart.</string>
     <string name="help_display">Convertir l’affichage</string>
     <string name="help_display_1">Écrit à la fin de la ligne, → (ou -&gt;) convertit le résultat : 72 km/h. Les variables restent en SI.</string>

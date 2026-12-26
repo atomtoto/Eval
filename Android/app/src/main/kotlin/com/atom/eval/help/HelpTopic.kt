@@ -37,6 +37,7 @@ enum class HelpTopic(@param:StringRes val title: Int, vararg val items: HelpItem
         text(R.string.help_input_2),
         text(R.string.help_input_3),
         text(R.string.help_input_4),
+        text(R.string.help_input_5),
     ),
     MathInput(
         R.string.help_math,

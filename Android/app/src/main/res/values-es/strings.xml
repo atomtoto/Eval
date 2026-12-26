@@ -262,7 +262,8 @@
     <string name="help_input_1">Toca una línea para editarla donde está, o Línea nueva (o +) para añadir una. Intro valida la línea y crea una nueva debajo. El valor se actualiza durante la escritura.</string>
     <string name="help_input_2">Encima del teclado, una barra inserta =, + − × y paréntesis en la posición del cursor. Su menú Insertar añade una fracción, una potencia, una raíz, ÷, ², ³, π, deg o una variable de la hoja, y abre Constantes y unidades. El botón de escáner lee una fórmula en papel; la marca de verificación cierra el teclado.</string>
     <string name="help_input_3">Una nota empieza por # (título) o // (texto secundario). Las variables pueden depender de otras, y cada nombre se declara una sola vez.</string>
-    <string name="help_input_4">Editar como texto, en el menú de la hoja, abre toda la hoja en un solo campo.</string>
+    <string name="help_input_4">El nombre de una letra griega se muestra como esa letra: theta se convierte en θ y lambda_1 en λ₁. Ambas formas designan la misma variable.</string>
+    <string name="help_input_5">Editar como texto, en el menú de la hoja, abre toda la hoja en un solo campo.</string>
     <string name="help_math">Escritura matemática</string>
     <string name="help_math_1">Con el ajuste Escritura matemática, una línea se edita tal como se muestra: / convierte el término anterior en el numerador de una fracción, y ^ abre un exponente.</string>
     <string name="help_math_2">La barra propone =, xⁿ (exponente), √ (raíz cuadrada), ◀ y ▶ para mover el cursor. Su menú Insertar añade una fracción, una raíz n-ésima, ², ⁻¹, ×, π o una variable, y sube o baja el cursor.</string>
@@ -283,7 +284,7 @@
     <string name="help_units_6">Los nombres t, d, a, u, j, in, kn, psi y G no son unidades: puedes usarlos como variables. Si Eval lee un símbolo no declarado como una unidad (por ejemplo T como tesla), lo señala en Símbolos leídos como unidades; decláralo para convertirlo en variable.</string>
     <string name="help_durations">Duraciones y temperaturas</string>
     <string name="help_durations_1">Una duración se escribe como se dice: 1 h 30 min, 1h30 o 2 min 15 s. Aquí, d vale 90 min. Una longitud también: 5 m 20 cm.</string>
-    <string name="help_durations_2">Una temperatura se escribe en °C, °F o K. Aquí, el resultado es 68 °F. Los cálculos se hacen en kelvins.</string>
+    <string name="help_durations_2">Una temperatura se escribe en grados Celsius (°C) o Fahrenheit (°F), o en kelvins (K). Aquí, el resultado es 68 °F. Los cálculos se hacen en kelvins.</string>
     <string name="help_durations_3">Una diferencia de temperatura no es una temperatura: 5 °C de diferencia son 5 K. Llámala ΔT o dT, o resta dos temperaturas, y Eval la leerá como una diferencia.</string>
     <string name="help_display">Convertir la visualización</string>
     <string name="help_display_1">Escrito al final de la línea, → (o -&gt;) convierte el resultado: 72 km/h. Las variables permanecen en SI.</string>

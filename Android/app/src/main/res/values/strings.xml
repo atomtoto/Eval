@@ -258,7 +258,8 @@
     <string name="help_input_1">Tap a line to edit it in place, or “New line” (or +) to add one. Return confirms the line and creates a new one below. The value updates as you type.</string>
     <string name="help_input_2">Above the keyboard, a bar inserts =, + − × and parentheses at the cursor. Its “Insert” menu adds a fraction, a power, a root, ÷, ², ³, π, deg or a variable of the sheet, and opens “Constants and units…”. The scan button reads a formula on paper; the check mark closes the keyboard.</string>
     <string name="help_input_3">A note starts with # (title) or // (secondary text). Variables can depend on other variables, and each name is declared only once.</string>
-    <string name="help_input_4">“Edit as text”, in the menu of the sheet, opens the whole sheet in a single field.</string>
+    <string name="help_input_4">The name of a Greek letter shows as that letter: theta becomes θ, lambda_1 becomes λ₁. Both spellings are the same variable.</string>
+    <string name="help_input_5">“Edit as text”, in the menu of the sheet, opens the whole sheet in a single field.</string>
     <string name="help_math">Math notation</string>
     <string name="help_math_1">With the “Math notation” setting, you edit a line as it is displayed: / turns the preceding term into the numerator of a fraction, and ^ opens an exponent.</string>
     <string name="help_math_2">The bar offers =, xⁿ (exponent), √ (square root), and ◀ and ▶ to move the cursor. Its “Insert” menu adds a fraction, an nth root, ², ⁻¹, ×, π or a variable, and moves the cursor up or down.</string>
@@ -279,7 +280,7 @@
     <string name="help_units_6">The names t, d, a, u, j, in, kn, psi and G are not units: you can use them as variables. If Eval reads an undeclared symbol as a unit (for example T as tesla), it says so under “Symbols read as units”; declare it to make it a variable.</string>
     <string name="help_durations">Durations and temperatures</string>
     <string name="help_durations_1">A duration is written as you say it: 1 h 30 min, 1h30 or 2 min 15 s. Here, d is 90 min. So is a length: 5 m 20 cm.</string>
-    <string name="help_durations_2">A temperature is written in °C, °F or K. Here, the result is 68 °F. Calculations use kelvins.</string>
+    <string name="help_durations_2">A temperature is written in degrees Celsius (°C) or Fahrenheit (°F), or in kelvins (K). Here, the result is 68 °F. Calculations use kelvins.</string>
     <string name="help_durations_3">A temperature difference is not a temperature: a difference of 5 °C is 5 K. Name it ΔT or dT, or subtract two temperatures, and Eval reads it as a difference.</string>
     <string name="help_display">Converting the display</string>
     <string name="help_display_1">Written at the end of the line, → (or -&gt;) converts the result: 72 km/h. Variables stay in SI.</string>
