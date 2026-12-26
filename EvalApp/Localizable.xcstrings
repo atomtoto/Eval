@@ -1685,29 +1685,29 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Each notch changes the value of %@."
+            "value" : "Each notch changes the value by %@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada muesca cambia el valor de %@."
+            "value" : "Cada muesca cambia el valor en %@."
           }
         }
       }
     },
-    "Chaque cran modifie la valeur de %@. Pas automatique." : {
+    "Chaque cran modifie la valeur de %@. Le pas est automatique." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Each notch changes the value of %@. Automatic step."
+            "value" : "Each notch changes the value by %@. The step is automatic."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada muesca cambia el valor de %@. Paso automático."
+            "value" : "Cada muesca cambia el valor en %@. El paso es automático."
           }
         }
       }
@@ -1788,6 +1788,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elige una foto de la fórmula en tu fototeca."
+          }
+        }
+      }
+    },
+    "Choix automatique du pas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic Step"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paso automático"
           }
         }
       }
@@ -5228,22 +5244,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paso"
-          }
-        }
-      }
-    },
-    "Pas automatique" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatic Step"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paso automático"
           }
         }
       }

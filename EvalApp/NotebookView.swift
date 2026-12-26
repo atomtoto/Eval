@@ -124,7 +124,7 @@ struct NotebookView: View {
             // The line keeps its session while the catalog is open: it gets the keyboard back.
             if let editing { focusedLineID = editing.lineID }
         }) {
-            ReferencePickerView { snippet in insertIntoLine(snippet) }
+            ReferencePickerView(names: notebook.names) { snippet in insertIntoLine(snippet) }
         }
         .sheet(item: $plotRequest) { request in
             PlotView(notebook: notebook, request: request, undoManager: undoManager)

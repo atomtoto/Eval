@@ -8,7 +8,7 @@ struct TextSheetEditor: View {
     var undoManager: UndoManager?
     @Environment(\.dismiss) private var dismiss
     @State private var draft: String
-    @State private var selection = FormulaSelectionState()
+    @State private var selection: FormulaSelectionState
     @State private var showsReferences = false
     @State private var confirmsCancelling = false
     @FocusState private var isFocused: Bool
@@ -17,6 +17,9 @@ struct TextSheetEditor: View {
         self.notebook = notebook
         self.undoManager = undoManager
         _draft = State(initialValue: notebook.source)
+        let selection = FormulaSelectionState()
+        selection.placeCaretAtEnd(of: notebook.source)
+        _selection = State(initialValue: selection)
     }
 
     private var isModified: Bool { draft != notebook.source }
@@ -64,7 +67,7 @@ struct TextSheetEditor: View {
                                        done: { isFocused = false })
             }
             .sheet(isPresented: $showsReferences) {
-                ReferencePickerView(insert: insert)
+                ReferencePickerView(names: SheetNames(source: draft), insert: insert)
             }
         }
         .interactiveDismissDisabled(isModified)

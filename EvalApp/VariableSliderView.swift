@@ -16,20 +16,15 @@ struct VariableSliderView: View {
     let onChangeRange: (VariableAdjustmentRange, Bool) -> Void
     @State private var showsRangeEditor = false
 
-    private var valueLabel: String {
-        QuantityFormatter.number(variable.value, significantDigits: QuantityFormatter.preciseDigits) + (variable.unit.isEmpty ? "" : " " + variable.unit)
-    }
-
     /// A number with the unit named, as VoiceOver reads it: « 81 kilogrammes ».
     private func spoken(_ value: Double) -> String {
-        SpokenValue.text(value, unit: variable.unit,
-                         fallback: QuantityFormatter.number(value, significantDigits: QuantityFormatter.preciseDigits) + (variable.unit.isEmpty ? "" : " " + variable.unit))
+        SpokenValue.text(value, unit: variable.unit, fallback: variable.text(value))
     }
 
     var body: some View {
         VStack(spacing: 12) {
             HStack {
-                Text("\(variable.name) = \(valueLabel)")
+                Text("\(variable.name) = \(variable.text(variable.value))")
                     .font(.headline.monospacedDigit())
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
@@ -51,6 +46,13 @@ struct VariableSliderView: View {
         .sheet(isPresented: $showsRangeEditor) {
             VariableRangeEditor(variable: variable, range: range, usesAutomaticStep: usesAutomaticStep, onSave: onChangeRange)
         }
+    }
+}
+
+private extension AdjustableVariable {
+    /// A number in the entered unit, such as « 0,1 m/s² ».
+    func text(_ number: Double) -> String {
+        QuantityFormatter.number(number, significantDigits: QuantityFormatter.preciseDigits) + (unit.isEmpty ? "" : " " + unit)
     }
 }
 
@@ -95,9 +97,9 @@ private struct VariableRangeEditor: View {
                 }
 
                 Section {
-                    Toggle("Pas automatique", isOn: $usesAutomaticStep)
+                    Toggle("Choix automatique du pas", isOn: $usesAutomaticStep)
                     if usesAutomaticStep {
-                        LabeledContent("Pas", value: QuantityFormatter.number(variable.automaticStep, significantDigits: QuantityFormatter.preciseDigits))
+                        LabeledContent("Pas", value: variable.text(variable.automaticStep))
                     } else {
                         field("Pas", text: $step, focus: .step)
                     }

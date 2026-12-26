@@ -83,7 +83,7 @@ struct VariableRulerView: View {
             .accessibilityLabel(label)
             .accessibilityValue(spokenValue)
             // The adjustable trait already tells VoiceOver users to swipe up or down.
-            .accessibilityHint(usesAutomaticStep ? "Chaque cran modifie la valeur de \(spokenStep). Pas automatique."
+            .accessibilityHint(usesAutomaticStep ? "Chaque cran modifie la valeur de \(spokenStep). Le pas est automatique."
                                                  : "Chaque cran modifie la valeur de \(spokenStep).")
             .accessibilityAdjustableAction { direction in
                 switch direction {

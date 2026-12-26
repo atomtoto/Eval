@@ -43,12 +43,14 @@ struct ReferenceView: View {
 /// A search over the catalogs that inserts the chosen constant or unit into the
 /// formula being written.
 struct ReferencePickerView: View {
+    /// The names of the sheet, which a constant does not take.
+    let names: SheetNames
     let insert: (FormulaInsertion.Snippet) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            ReferenceCatalogView(mode: .pick(insert: insert))
+            ReferenceCatalogView(mode: .pick(names: names, insert: insert))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Annuler") { dismiss() }
@@ -98,9 +100,9 @@ private enum ReferenceKind: String, CaseIterable, Identifiable {
 
 enum ReferenceMode {
     /// Browsing, with the option to add a constant or unit as a line of the sheet.
-    case browse(addToSheet: (_ text: String, _ name: String) -> Void)
+    case browse(addToSheet: (_ formula: String, _ name: String) -> Void)
     /// Choosing something to insert into a formula; choosing closes the picker.
-    case pick(insert: (FormulaInsertion.Snippet) -> Void)
+    case pick(names: SheetNames, insert: (FormulaInsertion.Snippet) -> Void)
 }
 
 /// The searchable list shared by the tab and the picker. It sits in a navigation stack.
@@ -226,15 +228,16 @@ struct ReferenceCatalogView: View {
                 .accessibilityLabel("\(MathSpeech.description(constant.symbol) ?? constant.symbol) égale \(entry.spokenValue)")
         }
         switch mode {
-        case .pick(let insert):
+        case .pick(let names, let insert):
+            let name = names.name(of: constant)
             Button {
-                insert(.name(constant.id))
+                insert(.name(name))
                 dismiss()
             } label: {
                 label
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Insère \(constant.id) dans la formule.")
+            .accessibilityHint("Insère \(name) dans la formule.")
         case .browse(let addToSheet):
             NavigationLink(value: constant) {
                 label
@@ -265,7 +268,7 @@ struct ReferenceCatalogView: View {
             }
         }
         switch mode {
-        case .pick(let insert):
+        case .pick(_, let insert):
             Button {
                 insert(.unit(unit.symbol))
                 dismiss()
@@ -275,13 +278,15 @@ struct ReferenceCatalogView: View {
             .buttonStyle(.plain)
             .accessibilityHint("Insère \(unit.symbol) dans la formule.")
         case .browse(let addToSheet):
+            // « 1 h », since « h » alone is the Planck constant.
+            let formula = "1 \(unit.symbol)"
             label
                 .swipeActions(edge: .leading) {
-                    Button("Ajouter à la feuille", systemImage: "plus.circle") { addToSheet(unit.symbol, unit.name) }
+                    Button("Ajouter à la feuille", systemImage: "plus.circle") { addToSheet(formula, unit.name) }
                         .tint(accent.color)
                 }
                 .contextMenu {
-                    Button("Ajouter à la feuille", systemImage: "plus.circle") { addToSheet(unit.symbol, unit.name) }
+                    Button("Ajouter à la feuille", systemImage: "plus.circle") { addToSheet(formula, unit.name) }
                     Button("Copier le symbole", systemImage: "doc.on.doc") { copy(unit.symbol) }
                 }
         }

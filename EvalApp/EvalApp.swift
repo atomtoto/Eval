@@ -142,17 +142,17 @@ private struct EvalRootView: View {
 
     /// Inserts into the sheet of this window, creating one when there is none. The
     /// catalogs stay in front, to add several things in a row.
-    private func insert(_ symbol: String, named name: String) {
+    private func insert(_ formula: String, named name: String) {
         let target = selection.wrappedValue.flatMap { library.contains($0) ? $0 : nil }
             ?? lastSheetID
             ?? library.createSheet()
-        let session = library.session(for: target)
+        guard let session = library.session(for: target) else { return }
+        // A constant whose symbol the sheet declares goes by another of its names.
+        let formula = ConstantCatalog.lookup(formula).map(SheetNames(source: session.source).name(of:)) ?? formula
         // An undoable step, so that earlier steps of the window stay valid after it.
         var lineID: UUID?
-        session?.recording("Ajouter une formule", undoManager: undoManager) {
-            lineID = session?.append(symbol)
-        }
-        guard let session, let lineID else { return }
+        session.recording("Ajouter une formule", undoManager: undoManager) { lineID = session.append(formula) }
+        guard let lineID else { return }
         addition = SheetAddition(name: name, sheetTitle: session.displayTitle, sheetID: target, lineID: lineID)
         if let number = session.lineNumber(of: lineID) {
             VoiceOverAnnouncement.post(String(localized: "Ajouté à la feuille, ligne \(number) : \(name)"))

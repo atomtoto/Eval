@@ -452,14 +452,23 @@ private struct LineRemedy: Identifiable {
 /// enough to share its row, and a cut one would not say what the button writes.
 private struct LineRemedies: View {
     let remedies: [LineRemedy]
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(remedies) { remedy in
-                Button(remedy.title, systemImage: remedy.systemImage, action: remedy.perform)
-                    .accessibilityLabel(remedy.spokenTitle ?? remedy.title)
+                Button(action: remedy.perform) {
+                    // The largest texts wrap around the symbol of a label, which would cut them here.
+                    if dynamicTypeSize.isAccessibilitySize {
+                        Text(remedy.title)
+                    } else {
+                        Label(remedy.title, systemImage: remedy.systemImage)
+                    }
+                }
+                .accessibilityLabel(remedy.spokenTitle ?? remedy.title)
             }
         }
+        .multilineTextAlignment(.leading)
         .buttonStyle(.bordered)
         .controlSize(.small)
         .font(.callout)
