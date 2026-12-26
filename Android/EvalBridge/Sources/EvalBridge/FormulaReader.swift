@@ -28,9 +28,8 @@ public struct TextFragment: Hashable, Sendable {
 public final class FormulaReader {
     private init() {}
 
-    /// The lines to add to a sheet whose declared names are `declared`, top to bottom.
-    /// Pure: any thread.
-    public static func lines(fragments: [TextFragment], declared: [String]) -> [String] {
+    /// The lines to add to the sheet whose text is `sheet`, top to bottom. Pure: any thread.
+    public static func lines(fragments: [TextFragment], sheet: String) -> [String] {
         let read = RecognizedMath.lines(from: fragments.map { fragment in
             let boxes = stride(from: 0, to: fragment.characterBoxes.count - 3, by: 4).map {
                 RecognizedMath.Box(x: fragment.characterBoxes[$0], y: fragment.characterBoxes[$0 + 1],
@@ -41,7 +40,6 @@ public final class FormulaReader {
                 box: RecognizedMath.Box(x: fragment.x, y: fragment.y, width: fragment.width, height: fragment.height),
                 characterBoxes: boxes.count == fragment.text.count ? boxes : nil)
         })
-        let names = Set(declared)
-        return RecognizedMath.clarifyingProducts(RecognizedMath.harmonizingCase(read, declared: names), declared: names)
+        return RecognizedMath.fitting(read, to: sheet)
     }
 }

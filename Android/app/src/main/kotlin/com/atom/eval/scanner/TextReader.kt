@@ -16,9 +16,9 @@ import kotlin.coroutines.resumeWithException
 /**
  * Reads the formulas of a picture on the device (iOS FormulaRecognizer with Vision):
  * ML Kit finds the characters and their boxes, and the engine rebuilds exponents and
- * fractions from where they lie. Returns the lines to add, top to bottom.
+ * fractions from where they lie. Returns the lines to add to [sheet], top to bottom.
  */
-suspend fun readFormulas(image: Bitmap, declared: List<String>): List<String> {
+suspend fun readFormulas(image: Bitmap, sheet: String): List<String> {
     val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     try {
         val text = suspendCancellableCoroutine { continuation ->
@@ -50,7 +50,7 @@ suspend fun readFormulas(image: Bitmap, declared: List<String>): List<String> {
             val (x, y, w, h) = normalized(box, width, height)
             TextFragment(characters.toString(), x, y, w, h, boxes)
         }
-        return withContext(Dispatchers.Default) { FormulaReader.lines(fragments, declared) }
+        return withContext(Dispatchers.Default) { FormulaReader.lines(fragments, sheet) }
     } finally {
         recognizer.close()
     }

@@ -74,13 +74,26 @@ final class RecognizedMathTests: XCTestCase {
                                                    ["2x=4"]), 0.2)
     }
 
-    func testDeclaredNamesAfterANumberAreMultiplied() {
-        let lines = RecognizedMath.clarifyingProducts(["m = 80 kg", "1000 J = 0,5 m v^2", "v ="], declared: [])
-        XCTAssertEqual(lines, ["m = 80 kg", "1000 J = 0,5 * m v^2", "v ="])
-        // A unit stays a unit, and the sheet's own names count.
-        XCTAssertEqual(RecognizedMath.clarifyingProducts(["d = 2 m", "F = 2 a"], declared: ["a"]), ["d = 2 m", "F = 2 * a"])
+    func testHandwrittenProductsTakeTheirSigns() {
+        let lines = RecognizedMath.fitting(["m = 80 kg", "1000 J = 0,5 m v^2", "V ="], to: "")
+        XCTAssertEqual(lines, ["m = 80 kg", "1000 J = 0,5 * m * v^2", "v ="])
         let evaluation = NotebookEngine.evaluate(lines.joined(separator: "\n"))
         XCTAssertEqual(evaluation.lines[2].formattedValue, "−5 m·s⁻¹ ; 5 m·s⁻¹")
+        // The names of the sheet count, even while another one is missing.
+        XCTAssertEqual(RecognizedMath.fitting(["E = 0,5 m v²"], to: "m = 80 kg"), ["E = 0,5 * m * v²"])
+        XCTAssertEqual(RecognizedMath.fitting(["P = 2 m g"], to: "m = 80 kg"), ["P = 2 * m * g"])
+        XCTAssertEqual(RecognizedMath.fitting(["S = 3 A + 2 B ="], to: "A = 2 m²\nB = 3 m²"), ["S = 3 * A + 2 B ="])
+    }
+
+    func testMeasuresReadInAPhotoKeepTheirUnits() {
+        for line in ["v = 5 m/s", "a = 9,81 m s⁻²", "d = 2 m", "V = 3 m³", "F = m * 9,81 m/s² =", "x = 5 m + 20 cm ="] {
+            XCTAssertEqual(RecognizedMath.fitting([line], to: "m = 80 kg"), [line])
+        }
+        // A photo of the formulas that the sheet already holds.
+        let photo = ["m = 80 kg", "v = 5 m/s", "E = 0,5 m v²"]
+        XCTAssertEqual(RecognizedMath.fitting(photo, to: "m = 80 kg\nv = 5 m/s\nE = 0,5 * m * v² ="),
+                       ["m = 80 kg", "v = 5 m/s", "E = 0,5 * m * v²"])
+        XCTAssertEqual(RecognizedMath.fitting(["E ="], to: "m = 80 kg"), ["E ="])
     }
 
     func testBulletsAndUnitPowersAreSpelledForTheSheet() {

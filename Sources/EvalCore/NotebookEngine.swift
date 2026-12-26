@@ -83,8 +83,45 @@ public struct NotebookEngine: Sendable {
     func evaluate(_ source: String, advises: Bool) -> NotebookEvaluation {
         let sourceLines = source.replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n").components(separatedBy: "\n")
-        guard source.count <= 100_000, sourceLines.count <= 500 else { return Self.overLimit(sourceLines) }
+        guard source.count <= Self.maximumLength, sourceLines.count <= Self.maximumLines else { return Self.overLimit(sourceLines) }
+        let sheet = evaluatedSheet(sourceLines)
+        let resolver = sheet.resolver
+        let variables = resolver.orderedNames.compactMap { name -> ResolvedVariable? in
+            guard let quantity = resolver.cache[name]?.quantity else { return nil }
+            return ResolvedVariable(name: name, quantity: quantity)
+        }
+        let (constants, units) = (resolver.usedConstants, resolver.usedUnits)
+        let advisor = advises ? sheet.advisor : nil
+        let lines = sheet.lines.indices.map { index in
+            sheet.lines[index].result(sheet.outcomes[index], advice: advisor?.advice(at: index))
+        }
+        return NotebookEvaluation(lines: lines, constants: constants, variables: variables, symbolUnits: units, names: sheet.names)
+    }
 
+    /// Lines read in a photo that go to a sheet, with the signs that handwriting leaves out:
+    /// `0,5 m v²` is a product where m is a mass, but `5 m/s` stays a speed.
+    static func writingProducts(of lines: [String], in sheet: [String]) -> [String] {
+        let all = sheet + lines
+        guard all.count <= maximumLines, all.reduce(0, { $0 + $1.count + 1 }) <= maximumLength else { return lines }
+        let advisor = Self().evaluatedSheet(all).advisor
+        return lines.enumerated().map { advisor.writtenProduct(at: sheet.count + $0.offset) ?? $0.element }
+    }
+
+    private static let maximumLines = 500
+    private static let maximumLength = 100_000
+
+    /// The lines of a sheet with their values.
+    private struct EvaluatedSheet {
+        let lines: [ParsedLine]
+        let outcomes: [LineOutcome]
+        let resolver: Resolver
+        let names: SheetNames
+
+        /// Compares readings, once every value is known.
+        var advisor: LineAdvisor { LineAdvisor(lines: lines, outcomes: outcomes, resolver: resolver, names: names) }
+    }
+
+    private func evaluatedSheet(_ sourceLines: [String]) -> EvaluatedSheet {
         let syntaxes = sourceLines.map(LineSyntax.init)
         let names = SheetNames(lines: syntaxes)
         let numbers = SheetNumbering.numbers(of: sourceLines)
@@ -98,18 +135,8 @@ public struct NotebookEngine: Sendable {
         resolver.resolveDeclarations()
         let dependencies = resolver.dependencies()
         for index in parsedLines.indices { parsedLines[index].dependencies = dependencies[index] }
-        let outcomes = parsedLines.map { outcome(of: $0, resolver: resolver) }
-        let variables = resolver.orderedNames.compactMap { name -> ResolvedVariable? in
-            guard let quantity = resolver.cache[name]?.quantity else { return nil }
-            return ResolvedVariable(name: name, quantity: quantity)
-        }
-        let (constants, units) = (resolver.usedConstants, resolver.usedUnits)
-        // Advice compares readings, once every value is known.
-        let advisor = advises ? LineAdvisor(lines: parsedLines, outcomes: outcomes, resolver: resolver, names: names) : nil
-        let lines = parsedLines.indices.map { index in
-            parsedLines[index].result(outcomes[index], advice: advisor?.advice(at: index))
-        }
-        return NotebookEvaluation(lines: lines, constants: constants, variables: variables, symbolUnits: units, names: names)
+        return EvaluatedSheet(lines: parsedLines, outcomes: parsedLines.map { outcome(of: $0, resolver: resolver) },
+                              resolver: resolver, names: names)
     }
 
     /// The value, or the error, of one line.

@@ -7312,18 +7312,18 @@
         }
       }
     },
-    "Vérifier la lecture" : {
+    "Vérifier" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check the Reading"
+            "value" : "Review"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comprobar la lectura"
+            "value" : "Revisar"
           }
         }
       }

@@ -51,6 +51,9 @@ final class LineAdviceTests: XCTestCase {
         assertSilent("N = 200", "L = 0,5 m", "I = 2 A", "B = mu_0 * N * I / L =", "F = 5 N * 2 =")
         assertSilent("A = 2 m * 3 m =", "V = A * 4 m =")
         assertSilent("m = 80 kg", "2 m =", "5 m → cm")
+        // Units written with spaces: nothing else gives s a meaning.
+        assertSilent("m = 80 kg", "a = 9,81 m s⁻² =")
+        assertSilent("N = 500", "C = 3 N m =")
     }
 
     func testAnAttachedUnitReadAsVariablesIsSignalled() {

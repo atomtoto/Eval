@@ -377,7 +377,7 @@ fun SheetScreen(
         ?.let { PlotDialog(it, viewModel) { plot = null } }
     if (isScanning) {
         FormulaScanner(
-            declared = state.declaredNames,
+            sheet = viewModel.source,
             onLines = { lines ->
                 isScanning = false
                 viewModel.insertScannedLines(lines, scansAfter)

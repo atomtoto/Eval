@@ -113,10 +113,10 @@ private const val FRAME_HEIGHT = 0.3f
 /**
  * « Scanner une formule » (iOS FormulaScannerView): the camera, or a photo of the
  * library, with a frame around what is read. The picture is read on the device and
- * is neither kept nor sent; the lines read go to [onLines].
+ * is neither kept nor sent; the lines read, as [sheet] understands them, go to [onLines].
  */
 @Composable
-fun FormulaScanner(declared: List<String>, onLines: (List<String>) -> Unit, onDismiss: () -> Unit) {
+fun FormulaScanner(sheet: String, onLines: (List<String>) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
     // Without a model that reads the picture, fractions and exponents are often misread, as on iOS without Apple Intelligence.
@@ -133,12 +133,12 @@ fun FormulaScanner(declared: List<String>, onLines: (List<String>) -> Unit, onDi
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        ScannerContent(declared, onLines, onDismiss)
+        ScannerContent(sheet, onLines, onDismiss)
     }
 }
 
 @Composable
-private fun ScannerContent(declared: List<String>, onLines: (List<String>) -> Unit, onDismiss: () -> Unit) {
+private fun ScannerContent(sheet: String, onLines: (List<String>) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -214,7 +214,7 @@ private fun ScannerContent(declared: List<String>, onLines: (List<String>) -> Un
         frozen = image
         isReading = true
         scope.launch {
-            val lines = runCatching { readFormulas(withContext(Dispatchers.Default) { crop(image) }, declared) }.getOrDefault(emptyList())
+            val lines = runCatching { readFormulas(withContext(Dispatchers.Default) { crop(image) }, sheet) }.getOrDefault(emptyList())
             isReading = false
             if (lines.isEmpty()) {
                 frozen = null

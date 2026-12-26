@@ -16,9 +16,11 @@ struct FormulaScannerView: View {
         case endOfSheet, belowLine
     }
 
-    /// The names the sheet declares, so that `0,5 m` beside `m = 80 kg` multiplies.
-    var declaredNames: [String] = []
+    /// The text of the sheet: beside its `m = 80 kg`, `0,5 m v²` is a product.
+    var sheet = ""
     var destination = Destination.endOfSheet
+    /// The appearance of the app, for the review of the lines read.
+    let appearance: ColorScheme
     /// Adds the lines read to the sheet, where `destination` says.
     let insert: ([String]) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -69,16 +71,20 @@ struct FormulaScannerView: View {
         ZStack {
             if let review {
                 ScanReviewView(scan: review, retake: retake) { lines in
-                    insert(lines)
-                    dismiss()
+                    Task {
+                        // A correction may have completed a product.
+                        insert(await fitted(lines))
+                        dismiss()
+                    }
                 }
                 .transition(.opacity)
             } else {
                 scanner
-                    .preferredColorScheme(.dark)
                     .transition(.opacity)
             }
         }
+        // Dark as the Camera app. Without a value, the review would stay dark.
+        .preferredColorScheme(review == nil ? .dark : appearance)
         .task { await camera.start() }
         .onDisappear { camera.stop() }
     }
@@ -348,9 +354,7 @@ struct FormulaScannerView: View {
                 // As in Photomath, the frame holds the picture while it is read.
                 if shownPhoto == nil { withAnimation(.easeOut(duration: 0.15)) { frozen = UIImage(cgImage: image) } }
                 let recognition = try await FormulaRecognizer.recognize(image)
-                let declared = Set(declaredNames)
-                let lines = RecognizedMath.clarifyingProducts(
-                    RecognizedMath.harmonizingCase(recognition.lines, declared: declared), declared: declared)
+                let lines = await fitted(recognition.lines)
                 if recognition.engine == .appleIntelligence {
                     insert(lines)
                     dismiss()
@@ -366,6 +370,12 @@ struct FormulaScannerView: View {
                 withAnimation { frozen = nil }
             }
         }
+    }
+
+    /// The lines as the sheet reads them: beside its `m = 80 kg`, `0,5 m v²` is a product.
+    private func fitted(_ lines: [String]) async -> [String] {
+        let sheet = sheet
+        return await Task.detached(priority: .userInitiated) { RecognizedMath.fitting(lines, to: sheet) }.value
     }
 
     /// The part of an upright photo under the frame, the photo being shown in `shown`.
@@ -420,6 +430,7 @@ private struct ScanReviewView: View {
     let retake: () -> Void
     let add: ([String]) -> Void
     @State private var lines: [Line]
+    @State private var isAdding = false
     @ScaledMetric(relativeTo: .body) private var pictureHeight = 220.0
 
     private struct Line: Identifiable {
@@ -465,7 +476,7 @@ private struct ScanReviewView: View {
                 }
             }
             .warmPage()
-            .navigationTitle("Vérifier la lecture")
+            .navigationTitle("Vérifier")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -473,9 +484,12 @@ private struct ScanReviewView: View {
                         .tint(.primary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Ajouter") { add(kept) }
-                        .disabled(kept.isEmpty)
-                        .tint(.primary)
+                    Button("Ajouter") {
+                        isAdding = true
+                        add(kept)
+                    }
+                    .disabled(kept.isEmpty || isAdding)
+                    .tint(.primary)
                 }
             }
         }

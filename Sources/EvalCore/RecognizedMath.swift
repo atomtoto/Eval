@@ -98,18 +98,17 @@ public enum RecognizedMath {
         return result
     }
 
-    /// Lines where a number followed by a space and a declared name multiplies them:
-    /// in the sheet, `0,5 m` would be half a metre, but written by hand beside
-    /// `m = 80 kg` it is half the mass. `declared` holds the sheet's names; the
-    /// lines' own declarations are added.
-    public static func clarifyingProducts(_ lines: [String], declared: Set<String>) -> [String] {
-        let names = declared.union(lines.compactMap { LineSyntax($0).definitionName })
-        guard !names.isEmpty else { return lines }
-        return lines.map { line in
-            line.replacing(/(\d)[ \t]+([\p{L}_][\p{L}\p{N}_]*)/) { match in
-                names.contains(String(match.2)) ? match.1 + " * " + match.2 : String(match.0)
-            }
+    /// The lines as the sheet they go to reads them: a request takes the case of the name it
+    /// asks for, and a product takes its signs. In the sheet, `0,5 m` is half a metre, but
+    /// written by hand in `0,5 m v²`, beside `m = 80 kg`, it is half the mass.
+    public static func fitting(_ lines: [String], to sheet: String) -> [String] {
+        let own = Set(lines.compactMap { LineSyntax($0).definitionName })
+        // A name declared again in the photo counts there: declared twice, it would have no value.
+        let context = sheet.components(separatedBy: "\n").filter { line in
+            LineSyntax(line).definitionName.map { !own.contains($0) } ?? true
         }
+        let declared = Set(context.compactMap { LineSyntax($0).definitionName })
+        return NotebookEngine.writingProducts(of: harmonizingCase(lines, declared: declared), in: context)
     }
 
     /// Lines whose request asks for a name in the other case than the one written

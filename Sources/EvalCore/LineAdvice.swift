@@ -202,23 +202,36 @@ final class LineAdvisor {
     /// `E = 0,5 m v²` after `m = 80 kg`: a space after a number announces a unit, so m is
     /// the metre there.
     private func variablesReadAsUnits(_ line: ParsedLine, _ outcome: LineOutcome) -> LineAdvice? {
-        let suspects = line.members.flatMap { suspects(in: $0, line) }
+        guard let (symbols, correction) = product(line, outcome) else { return nil }
+        let origins = symbols.compactMap { origin(of: $0, in: line) }
+        return LineAdvice(readAsUnits(symbols, origins, in: line), corrections: [correction], citedLines: origins.map(\.id))
+    }
+
+    /// A line read in a photo, with the signs that handwriting leaves out, or nil when it stays as it was read.
+    func writtenProduct(at index: Int) -> String? {
+        product(lines[index], outcomes[index], isScanned: true)?.correction.source
+    }
+
+    /// The line as a product of its variables, when they make more sense than the units, and
+    /// the symbols that change their meaning. By hand, every number may multiply a name.
+    private func product(_ line: ParsedLine, _ outcome: LineOutcome,
+                         isScanned: Bool = false) -> (symbols: [String], correction: LineCorrection)? {
+        let suspects = line.members.flatMap { suspects(in: $0, line, isScanned: isScanned) }
         guard !suspects.isEmpty else { return nil }
         let choices = suspects.count > 1 ? [suspects] + suspects.map { [$0] } : [suspects]
         for choice in choices {
             let range = choice.map(\.range.lowerBound).min()!..<choice.map(\.range.upperBound).max()!
             guard let correction = correction(line, choice.flatMap(\.edits), showing: range),
                   let corrected = reading(correction.source),
-                  choice.allSatisfy({ isBetter(corrected, than: line, outcome, $0) }) else { continue }
+                  choice.allSatisfy({ isBetter(corrected, than: line, outcome, $0, isScanned: isScanned) }) else { continue }
             var symbols: [String] = []
             for symbol in choice.flatMap(\.symbols) where !symbols.contains(symbol) { symbols.append(symbol) }
-            let origins = symbols.compactMap { origin(of: $0, in: line) }
-            return LineAdvice(readAsUnits(symbols, origins, in: line), corrections: [correction], citedLines: origins.map(\.id))
+            return (symbols, correction)
         }
         return nil
     }
 
-    private func suspects(in member: ParsedMember, _ line: ParsedLine) -> [Suspect] {
+    private func suspects(in member: ParsedMember, _ line: ParsedLine, isScanned: Bool) -> [Suspect] {
         member.parser.suffixes.compactMap { suffix in
             guard !suffix.isCompact else { return nil }
             let units = suffix.units.compactMap { member.name(at: $0) }
@@ -231,7 +244,7 @@ final class LineAdvisor {
                 trigger = .juxtaposed
             } else if chain.factors.contains(next) {
                 trigger = member.isCall(at: next) ? .beforeCall : .juxtaposed
-            } else if member.multipliesName(around: suffix) {
+            } else if isScanned || member.multipliesName(around: suffix) {
                 trigger = .operated
             } else {
                 return nil
@@ -244,16 +257,16 @@ final class LineAdvisor {
     }
 
     /// Whether the variables make more sense than the units, by the dimensions of both readings.
-    private func isBetter(_ corrected: ParsedLine, than line: ParsedLine, _ outcome: LineOutcome, _ suspect: Suspect) -> Bool {
-        if line.function != nil || resolver.dependsOnUnknown(line) {
-            // No value to compare.
-            return suspect.isComplete && suspect.trigger != .operated
-        }
-        guard let value = value(of: corrected) else { return false }
+    private func isBetter(_ corrected: ParsedLine, than line: ParsedLine, _ outcome: LineOutcome, _ suspect: Suspect,
+                          isScanned: Bool) -> Bool {
+        let isLikely = suspect.isComplete && suspect.trigger != .operated
+        // No value to compare.
+        if line.function != nil || resolver.dependsOnUnknown(line) { return isLikely }
+        guard let value = value(of: corrected) else { return isScanned && outcome.isFailure && isLikely }
         let current = outcome.isFailure ? nil : outcome.quantity?.dimension
         let (isUsual, wasUsual) = (value.dimension.isUsual, current?.isUsual ?? false)
         switch suspect.trigger {
-        case .juxtaposed:
+        case .juxtaposed where suspect.isComplete:
             return isUsual || !wasUsual
         case .beforeCall:
             let isAnotherQuantity = suspect.symbols.contains { symbol in
@@ -261,7 +274,8 @@ final class LineAdvisor {
                 return !declared.isEquivalent(to: unit.quantity.dimension)
             }
             return !wasUsual || (isUsual && isAnotherQuantity)
-        case .operated:
+        case .juxtaposed, .operated:
+            // Nothing but the second gives s a meaning in `5 m s⁻¹`: m is the metre there.
             return !wasUsual && isUsual
         }
     }

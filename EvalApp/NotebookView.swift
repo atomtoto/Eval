@@ -11,6 +11,7 @@ struct NotebookView: View {
     @Environment(SheetLibrary.self) private var library
     @AppStorage(FormulaInputMode.storageKey) private var inputMode = FormulaInputMode.text
     @Environment(\.undoManager) private var undoManager
+    @Environment(\.colorScheme) private var colorScheme
     /// The line whose field has the keyboard.
     @FocusState private var focusedLineID: UUID?
     /// The line edited in place, from the moment it is touched to the loss of its focus.
@@ -140,8 +141,9 @@ struct NotebookView: View {
         }
         .fullScreenCover(isPresented: $showsScanner, onDismiss: finishScanBelowLine) {
             if #available(iOS 18, *) {
-                FormulaScannerView(declaredNames: notebook.declaredNames,
-                                   destination: scanAnchor == nil ? .endOfSheet : .belowLine) { lines in
+                FormulaScannerView(sheet: notebook.source,
+                                   destination: scanAnchor == nil ? .endOfSheet : .belowLine,
+                                   appearance: colorScheme) { lines in
                     // Below a line, once the scanner is gone, so that the new line gets the keyboard.
                     if scanAnchor != nil {
                         scannedLines = lines
