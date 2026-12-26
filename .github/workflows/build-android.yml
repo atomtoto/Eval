@@ -1,0 +1,61 @@
+name: Build Android
+
+# Compiles the Android app and tests its bridge. Nothing is signed nor published.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/clever-gates-mae7w7]
+    paths:
+      - 'Android/**'
+      - 'Sources/**'
+      - 'Package.swift'
+      - '.github/android-checks/**'
+      - '.github/workflows/build-android.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: skiptools/actions/setup-skip@v1
+        with:
+          install-swift-android-sdk: 'true'
+      - name: Versions
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          skip version; swift --version; java -version; echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME" "$ANDROID_HOME/platforms" "$ANDROID_HOME/ndk" 2>/dev/null
+          ls -d ~/.swiftpm/swift-sdks/* ~/Library/org.swift.swiftpm/swift-sdks/* 2>/dev/null
+          df -h . | tail -1
+      - name: Build the app
+        shell: bash
+        working-directory: Android
+        run: |
+          set +e
+          ./gradlew :app:assembleDebug --console=plain > ../gradle.log 2>&1
+          status=$?
+          echo "gradle: $status"
+          grep -E "error:|warning:|^e: |^w: |FAILURE|BUILD |went wrong" ../gradle.log | sort -u | sed "s|$GITHUB_WORKSPACE/||g" | head -120
+          echo "---- end of the log"
+          tail -60 ../gradle.log
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: apk-${{ matrix.os }}
+          path: Android/app/build/outputs/apk/debug/*.apk
+          retention-days: 3
