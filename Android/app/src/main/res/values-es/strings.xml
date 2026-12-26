@@ -199,8 +199,8 @@
     <string name="show_ruler">Mostrar la regla</string>
     <string name="ruler_of">Regla de %1$s</string>
     <string name="ruler_settings">Ajustes de la regla</string>
-    <string name="ruler_step">Cada muesca cambia el valor de %1$s.</string>
-    <string name="ruler_step_automatic">Cada muesca cambia el valor de %1$s. Paso automático.</string>
+    <string name="ruler_step">Cada muesca cambia el valor en %1$s.</string>
+    <string name="ruler_step_automatic">Cada muesca cambia el valor en %1$s. El paso es automático.</string>
     <string name="ruler_increase">Aumentar</string>
     <string name="ruler_decrease">Disminuir</string>
     <string name="ruler_automatic_step">Paso automático</string>

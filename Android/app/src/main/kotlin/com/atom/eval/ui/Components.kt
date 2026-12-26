@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.atom.eval.ui.icons.MaterialSymbols as Icons
@@ -20,6 +21,8 @@ import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -107,6 +110,27 @@ fun SearchField(query: String, onQueryChange: (String) -> Unit, placeholder: Str
         // It sits below a top app bar, which already takes the status bar.
         windowInsets = WindowInsets(0),
     ) {}
+}
+
+/**
+ * Where the list of the results of a [search] stands: back at its top for another one. Rows keep
+ * their place by their key, which would leave the best results above, out of sight.
+ */
+@Composable
+fun rememberSearchListState(vararg search: Any?): LazyListState =
+    rememberSaveable(*search, saver = LazyListState.Saver) { LazyListState() }
+
+/**
+ * Keeps a list at its top when another row becomes the [first] one, such as a sheet just created
+ * or brought back: the row that was first keeps its place by its key, with the new one above it.
+ */
+@Composable
+fun StayAtTop(list: LazyListState, first: Any?) {
+    DisposableEffect(first) {
+        // The rows are not laid out again yet: this is where the list was before the change.
+        if (list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0) list.requestScrollToItem(0)
+        onDispose {}
+    }
 }
 
 /** The back arrow of a pane shown on its own, as a top app bar's navigation icon. */

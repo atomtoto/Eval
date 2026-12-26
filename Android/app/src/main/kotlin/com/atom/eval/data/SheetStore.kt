@@ -120,13 +120,13 @@ class SheetStore(context: Context) {
 
     /**
      * « Ajouter à la feuille », from Références: appends a line that asks for the value of
-     * [symbol] to the sheet last shown, else to the most recent one, else to a new sheet.
+     * [formula] to the sheet last shown, else to the most recent one, else to a new sheet.
      */
-    fun addReferenceToSheet(symbol: String, name: String): SheetAddition? {
+    fun addReferenceToSheet(formula: String, name: String): SheetAddition? {
         val library = _library.value ?: return null
         val target = lastOpenedSheetId?.takeIf(library::contains) ?: library.mostRecentSheetId ?: library.createSheet()
         val editor = library.openEditor(target) ?: return null
-        editor.appendFormula(symbol)
+        editor.appendFormula(formula)
         changedOutside()
         return SheetAddition(target, editor.title, name)
     }

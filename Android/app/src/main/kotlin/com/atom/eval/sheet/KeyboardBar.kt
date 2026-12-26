@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
 import com.atom.eval.R
 import com.atom.eval.ui.SearchField
+import com.atom.eval.ui.rememberSearchListState
 import eval.bridge.FormulaInserter
 import eval.bridge.ReferenceCatalog
 
@@ -234,23 +235,23 @@ private fun MathInsertMenu(variableNames: List<String>, math: MathActions, onSho
     }
 }
 
-/** « Constantes et unités… »: a searchable list whose choice is inserted into the line. */
+/** « Constantes et unités… »: a searchable list whose choice is inserted into the line of a [sheet], given as text. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SymbolPicker(onPick: (kind: String, value: String) -> Unit, onDismiss: () -> Unit) {
+fun SymbolPicker(sheet: String, onPick: (kind: String, value: String) -> Unit, onDismiss: () -> Unit) {
     var query by remember { mutableStateOf("") }
     val constants = remember(query) { ReferenceCatalog.constantSections(query, null).flatMap { it.constants } }
     val units = remember(query) { ReferenceCatalog.units(query) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         SearchField(query, { query = it }, stringResource(R.string.search_references), Modifier.padding(horizontal = 16.dp))
-        LazyColumn(Modifier.fillMaxWidth()) {
+        LazyColumn(Modifier.fillMaxWidth(), state = rememberSearchListState(query)) {
             if (constants.isNotEmpty()) item { PickerHeader(stringResource(R.string.constants)) }
             items(constants, key = { "c-" + it.id }) { constant ->
                 ListItem(
                     headlineContent = { Text(constant.symbol) },
                     supportingContent = { Text(constant.name) },
                     trailingContent = { Text(constant.valueText, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    modifier = Modifier.clickable { onPick("name", constant.id) },
+                    modifier = Modifier.clickable { onPick("name", ReferenceCatalog.constantName(constant.id, sheet)) },
                 )
             }
             if (units.isNotEmpty()) item { PickerHeader(stringResource(R.string.units)) }

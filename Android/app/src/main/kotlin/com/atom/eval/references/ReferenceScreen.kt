@@ -83,6 +83,7 @@ import com.atom.eval.ui.icons.MaterialSymbols.Outlined.FilterAlt
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.TextFields
 import com.atom.eval.ui.paneScaffoldDirective
 import com.atom.eval.ui.rememberCopyAction
+import com.atom.eval.ui.rememberSearchListState
 import kotlinx.coroutines.launch
 
 /**
@@ -100,8 +101,9 @@ fun ReferenceScreen(onShowSheet: (String) -> Unit, viewModel: ReferenceViewModel
     val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
     // « Ajouter à la feuille » appends the constant or unit to the sheet shown last, as on iOS.
-    val onAddToSheet: (String, String) -> Unit = { symbol, name ->
-        context.sheetStore.addReferenceToSheet(symbol, name)?.let { added ->
+    // A unit is written `1 h`, since `h` alone is the Planck constant.
+    val onAddToSheet: (String, String) -> Unit = { formula, name ->
+        context.sheetStore.addReferenceToSheet(formula, name)?.let { added ->
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
                 val result = snackbarHostState.showSnackbar(
@@ -182,6 +184,7 @@ private fun ReferenceListPane(
     onOpen: (String) -> Unit,
     onAddToSheet: (String, String) -> Unit,
 ) {
+    val listState = rememberSearchListState(list.kind, list.query, list.categoryId)
     Scaffold(
         topBar = {
             // As on iOS, the choice between constants and units takes the place of the title.
@@ -212,7 +215,7 @@ private fun ReferenceListPane(
                 return@Column
             }
             val copy = rememberCopyAction()
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), state = listState) {
                 when (list.kind) {
                     ReferenceKind.Constants -> constants(list, selectedId, onOpen, copy, onAddToSheet)
                     ReferenceKind.Units -> units(list.units, copy, onAddToSheet)
@@ -313,7 +316,7 @@ private fun LazyListScope.constants(
 
 private fun LazyListScope.units(units: List<UnitRowState>, copy: (String) -> Unit, onAddToSheet: (String, String) -> Unit) {
     stickyHeader(key = "units") { SectionHeader(stringResource(R.string.recognized_units)) }
-    items(units, key = { "unit-${it.symbol}" }) { unit -> UnitRow(unit, copy, onAddToSheet = { onAddToSheet(unit.symbol, unit.name) }) }
+    items(units, key = { "unit-${it.symbol}" }) { unit -> UnitRow(unit, copy, onAddToSheet = { onAddToSheet("1 ${unit.symbol}", unit.name) }) }
     item(key = "footer") {
         Footer(
             stringResource(R.string.units_footer_spacing),

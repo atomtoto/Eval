@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import com.atom.eval.ui.icons.MaterialSymbols as Icons
 import com.atom.eval.ui.icons.MaterialSymbols.AutoMirrored.Outlined.HelpOutline
 import com.atom.eval.ui.icons.MaterialSymbols.AutoMirrored.Outlined.LibraryBooks
@@ -66,8 +65,10 @@ import com.atom.eval.settings.SettingsDialog
 import com.atom.eval.ui.EmptyState
 import com.atom.eval.ui.NoSearchResults
 import com.atom.eval.ui.SearchField
+import com.atom.eval.ui.StayAtTop
 import com.atom.eval.ui.SwipeToDelete
 import com.atom.eval.ui.relativeDate
+import com.atom.eval.ui.rememberSearchListState
 import kotlinx.coroutines.delay
 
 /** What can be done to a sheet of the list. */
@@ -97,7 +98,8 @@ fun SheetListPane(
     onShowDeleted: () -> Unit,
     actions: SheetRowActions,
 ) {
-    val listState = rememberLazyListState()
+    val listState = rememberSearchListState(state.query)
+    StayAtTop(listState, state.rows.firstOrNull()?.id)
     var showsUnreadable by rememberSaveable { mutableStateOf(false) }
     // Relative dates move on every minute, and at once after a change.
     val now by produceState(System.currentTimeMillis(), state.rows) {

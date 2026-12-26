@@ -245,10 +245,10 @@ private fun RulerSettingsDialog(ruler: RulerState, viewModel: SheetViewModel, on
                     trailingContent = { Switch(checked = automatic, onCheckedChange = { automatic = it }) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )
-                if (!automatic) NumberField(R.string.ruler_manual_step, step) { step = it }
+                if (!automatic) NumberField(R.string.ruler_manual_step, step, ruler.unit) { step = it }
                 Text(stringResource(R.string.plot_interval), style = MaterialTheme.typography.titleSmall)
-                NumberField(R.string.plot_minimum, lower) { lower = it }
-                NumberField(R.string.plot_maximum, upper) { upper = it }
+                NumberField(R.string.plot_minimum, lower, ruler.unit) { lower = it }
+                NumberField(R.string.plot_maximum, upper, ruler.unit) { upper = it }
                 if (invalid) Text(stringResource(R.string.ruler_settings_invalid), color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = {
                     viewModel.suggestedRulerSettings(ruler.lineId)?.let {
@@ -277,11 +277,12 @@ private fun RulerSettingsDialog(ruler: RulerState, viewModel: SheetViewModel, on
 }
 
 @Composable
-private fun NumberField(label: Int, value: String, onChange: (String) -> Unit) = WithoutSuggestions {
+private fun NumberField(label: Int, value: String, unit: String, onChange: (String) -> Unit) = WithoutSuggestions {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(stringResource(label)) },
+        suffix = if (unit.isEmpty()) null else { { Text(unit) } },
         singleLine = true,
         // Not a decimal keyboard, where the minus sign may be missing.
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),

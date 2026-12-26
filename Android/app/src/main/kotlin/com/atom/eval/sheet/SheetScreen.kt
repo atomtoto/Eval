@@ -74,6 +74,7 @@ import com.atom.eval.sheets.RenameSheetDialog
 import com.atom.eval.sheets.exampleCategories
 import com.atom.eval.ui.BackButton
 import com.atom.eval.ui.EmptyState
+import com.atom.eval.ui.StayAtTop
 import com.atom.eval.ui.SwipeToDelete
 import com.atom.eval.ui.icons.MaterialSymbols as Icons
 import com.atom.eval.ui.icons.MaterialSymbols.AutoMirrored.Outlined.Redo
@@ -132,6 +133,7 @@ fun SheetScreen(
     val subject = stringResource(R.string.sheet_subject)
     // The issue of the whole sheet, when there is one, comes before the lines.
     val firstLineItem = if (state.sheetIssue != null) 1 else 0
+    StayAtTop(listState, state.sheetIssue ?: state.lines.firstOrNull()?.id)
     // As on iOS, the « Nouvelle ligne » row stands in for a blank last line being edited,
     // whose field shows the same placeholder in the same place.
     val lastLine = state.lines.lastOrNull()
@@ -146,7 +148,7 @@ fun SheetScreen(
     // Leaving the sheet validates the line being edited, as on iOS.
     DisposableEffect(viewModel) { onDispose { state.editingLineId?.let(viewModel::endEditing) } }
 
-    // A line just added or edited comes into view if it is not; the focused field
+    // A line just added, moved or edited comes into view if it is not; the focused field
     // then stays above the keyboard by itself.
     LaunchedEffect(state.editingLineId, state.revealRequestId) {
         val lineId = state.editingLineId ?: state.revealLineId ?: return@LaunchedEffect
@@ -157,8 +159,6 @@ fun SheetScreen(
     LaunchedEffect(state.ruler?.lineId) {
         val lineId = state.ruler?.lineId ?: return@LaunchedEffect
         val index = state.lines.indexOfFirst { it.id == lineId }
-        // Once the ruler has taken its room.
-        withFrameNanos {}
         if (index >= 0) listState.reveal(firstLineItem + index)
     }
 
@@ -335,6 +335,7 @@ fun SheetScreen(
 
     if (field.isPicking) {
         SymbolPicker(
+            sheet = viewModel.source,
             onPick = { kind, value ->
                 val math = field.math
                 if (inputMode == FormulaInputMode.Math && math != null) {
@@ -519,6 +520,8 @@ private fun AddLineButton(onAdd: () -> Unit, onScan: () -> Unit) {
 
 /** Scrolls to an item that is not entirely on screen. */
 private suspend fun LazyListState.reveal(index: Int) {
+    // Once the lines have moved, and the ruler has taken its room.
+    withFrameNanos {}
     val shown = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
     if (shown == null || shown.offset < 0 || shown.offset + shown.size > layoutInfo.viewportEndOffset) {
         animateScrollToItem(index)

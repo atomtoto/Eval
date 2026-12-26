@@ -43,6 +43,8 @@ data class SheetRowState(
 data class SheetListState(
     /** False for a moment at launch, while the sheets are read. */
     val isLoaded: Boolean = false,
+    /** The search that the rows answer. */
+    val query: String = "",
     /** The sheets matching the search, most recently modified first. */
     val rows: List<SheetRowState> = emptyList(),
     /** No sheet at all, whatever the search: « Aucune feuille ». */
@@ -98,21 +100,24 @@ class SheetListViewModel(private val store: SheetStore, private val settings: Ap
         } else null
     }
 
-    private val entries: StateFlow<List<Entry>?> =
+    private class Found(val query: String, val entries: List<Entry>)
+
+    private val found: StateFlow<Found?> =
         combine(
             store.library, store.changes, snapshotFlow { query }, settings.significantDigits, AppLanguage.tag,
         ) { library, _, query, significantDigits, language ->
-            library?.sheets(query)?.map { Entry(it, significantDigits, language) }
+            library?.sheets(query)?.let { sheets -> Found(query, sheets.map { Entry(it, significantDigits, language) }) }
         }
-            .onEach { entries -> entries?.forEach(::evaluatePreviewIfNeeded) }
+            .onEach { found -> found?.entries?.forEach(::evaluatePreviewIfNeeded) }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val state: StateFlow<SheetListState> = combine(entries, previews) { entries, previews ->
+    val state: StateFlow<SheetListState> = combine(found, previews) { found, previews ->
         val library = store.library.value
-        if (entries == null || library == null) return@combine SheetListState()
+        if (found == null || library == null) return@combine SheetListState()
         SheetListState(
             isLoaded = true,
-            rows = entries.map { entry ->
+            query = found.query,
+            rows = found.entries.map { entry ->
                 val preview = entry.openPreview ?: previews[entry.id]?.takeIf { it.version == entry.version }
                 SheetRowState(entry.id, entry.title, entry.modifiedAt, preview?.text, preview?.spoken)
             },

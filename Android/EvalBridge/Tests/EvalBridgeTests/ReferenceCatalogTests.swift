@@ -23,6 +23,8 @@ extension BridgeTests {
         }
 
         @Test func aConstantCarriesItsDetail() throws {
+            #expect(ReferenceCatalog.constantName(id: "c", sheet: "m = 80 kg") == "c")
+            #expect(ReferenceCatalog.constantName(id: "c", sheet: "c = 0,1 mol/L") == "c0")
             let light = try #require(ReferenceCatalog.constant(id: "c"))
             #expect(light.name == "Vitesse de la lumière")
             #expect(light.valueText.hasPrefix("299792458 "))

@@ -96,6 +96,7 @@ fun TextSheetEditorDialog(
                         label = { Text(stringResource(R.string.text_editor_field)) },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
                             .weight(1f)
                             .focusRequester(focusRequester)
                             .onFocusChanged { isFocused = it.isFocused },
@@ -129,6 +130,7 @@ fun TextSheetEditorDialog(
 
     if (isPicking) {
         SymbolPicker(
+            sheet = state.value.text,
             onPick = { kind, value ->
                 field.insert(kind, value)
                 isPicking = false

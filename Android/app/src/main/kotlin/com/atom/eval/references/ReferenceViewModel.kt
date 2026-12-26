@@ -54,8 +54,10 @@ data class ConstantDetailState(
 data class ReferenceListState(
     /** False until the first search is done. */
     val isLoaded: Boolean = false,
-    /** The kind these results are for. */
+    /** The kind, the search and the domain these results are for. */
     val kind: ReferenceKind = ReferenceKind.Constants,
+    val query: String = "",
+    val categoryId: String? = null,
     val sections: List<ConstantSectionState> = emptyList(),
     val constantCount: Int = 0,
     val units: List<UnitRowState> = emptyList(),
@@ -102,11 +104,19 @@ class ReferenceViewModel : ViewModel() {
                 val sections = ReferenceCatalog.constantSections(query, categoryId).map { section ->
                     ConstantSectionState(section.categoryId, section.title, section.constants.map(::row))
                 }
-                ReferenceListState(isLoaded = true, kind = kind, sections = sections, constantCount = sections.sumOf { it.constants.size })
+                ReferenceListState(
+                    isLoaded = true,
+                    kind = kind,
+                    query = query,
+                    categoryId = categoryId,
+                    sections = sections,
+                    constantCount = sections.sumOf { it.constants.size },
+                )
             }
             ReferenceKind.Units -> ReferenceListState(
                 isLoaded = true,
                 kind = kind,
+                query = query,
                 units = ReferenceCatalog.units(query).map { UnitRowState(it.symbol, it.name, it.valueText, it.spokenValue) },
             )
         }

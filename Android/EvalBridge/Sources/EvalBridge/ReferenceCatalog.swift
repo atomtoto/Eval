@@ -34,6 +34,12 @@ public final class ReferenceCatalog {
         ConstantCatalog.lookup(id).map(ConstantItem.init)
     }
 
+    /// What to insert for a constant in a sheet: its symbol, or another of its names when the
+    /// sheet declares that one, such as `c0` where `c` is a concentration.
+    public static func constantName(id: String, sheet source: String) -> String {
+        ConstantCatalog.lookup(id).map(SheetNames(source: source).name(of:)) ?? id
+    }
+
     /// What each constant matches in a search, and how its value is written.
     private static var constants: [(item: ConstantItem, haystack: String)] { constantCache.value }
     private static let constantCache = LanguageCache {

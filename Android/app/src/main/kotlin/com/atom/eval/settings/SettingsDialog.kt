@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,6 +43,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.toBitmap
@@ -144,14 +148,23 @@ private fun SettingsContent(
         item { Footer(R.string.formula_input_footer) }
 
         item {
+            val title = stringResource(R.string.significant_digits)
             ListItem(
-                headlineContent = { Text(stringResource(R.string.significant_digits)) },
-                trailingContent = { Text(digits.toString(), style = MaterialTheme.typography.titleMedium) },
+                headlineContent = {
+                    Row {
+                        Text(title, Modifier.weight(1f))
+                        Text(digits.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
                 supportingContent = {
                     // 3 to 12 digits, one step at a time.
                     Slider(
                         value = digits.toFloat(),
                         onValueChange = { settings.setSignificantDigits(it.roundToInt()) },
+                        modifier = Modifier.semantics {
+                            contentDescription = title
+                            stateDescription = digits.toString()
+                        },
                         valueRange = AppSettings.MINIMUM_DIGITS.toFloat()..AppSettings.MAXIMUM_DIGITS.toFloat(),
                         steps = AppSettings.MAXIMUM_DIGITS - AppSettings.MINIMUM_DIGITS - 1,
                     )

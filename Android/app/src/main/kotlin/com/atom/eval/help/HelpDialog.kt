@@ -47,6 +47,7 @@ import com.atom.eval.ui.SectionHeader
 import com.atom.eval.ui.icons.MaterialSymbols as Icons
 import com.atom.eval.ui.icons.MaterialSymbols.AutoMirrored.Outlined.KeyboardArrowRight
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Close
+import com.atom.eval.ui.rememberSearchListState
 import eval.bridge.NumberText
 
 /** « Utiliser Eval », as a full-screen dialog (iOS HelpView): an index to browse or to search, and a page for each topic. */
@@ -57,6 +58,7 @@ fun HelpDialog(onDismiss: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     // Kept while a topic is read.
     val indexState = rememberLazyListState()
+    val resultsState = rememberSearchListState(query)
 
     FullScreenDialog(onDismissRequest = { if (topic == null) onDismiss() else topic = null }) {
         val shown = topic
@@ -93,7 +95,7 @@ fun HelpDialog(onDismiss: () -> Unit) {
                         placeholder = stringResource(R.string.help_search),
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
                     )
-                    if (query.isBlank()) Index(indexState) { topic = it } else Results(query) { topic = it }
+                    if (query.isBlank()) Index(indexState) { topic = it } else Results(query, resultsState) { topic = it }
                 }
             }
         }
@@ -111,14 +113,14 @@ private fun Index(state: LazyListState, onOpen: (HelpTopic) -> Unit) {
 }
 
 @Composable
-private fun Results(query: String, onOpen: (HelpTopic) -> Unit) {
+private fun Results(query: String, state: LazyListState, onOpen: (HelpTopic) -> Unit) {
     val resources = LocalResources.current
     val results = remember(query, resources) { searchHelp(query, resources) }
     if (results.isEmpty()) {
         NoSearchResults(query)
         return
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 16.dp)) {
         items(results, key = { it.topic.name }) { TopicRow(it.topic, it.passage, onOpen) }
     }
 }

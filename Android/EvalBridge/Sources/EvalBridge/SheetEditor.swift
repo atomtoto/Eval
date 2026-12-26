@@ -192,7 +192,8 @@ public final class SheetEditor {
     }
 
     /// Moves lines with the offsets of a list move in `lines()`: `toOffset` is the
-    /// position before the move where they go. Blank lines keep their place.
+    /// position before the move where they go. Blank lines keep their place, and the
+    /// screen follows the lines that move.
     public func moveLines(fromOffsets offsets: [Int], toOffset destination: Int) {
         let lines = session.formulaLines
         let moving = lineIDs(atOffsets: offsets)
@@ -201,6 +202,7 @@ public final class SheetEditor {
         let current = session.formulaLines
         let target = anchor.flatMap { id in current.firstIndex { $0.id == id } } ?? current.count
         session.moveLines(fromOffsets: visibleOffsets(of: moving), toOffset: target)
+        if let first = moving.first { session.reveal(lineID: first) }
     }
 
     /// « Dupliquer »: a copy below the line, which iOS then edits (a declaration's
@@ -238,8 +240,8 @@ public final class SheetEditor {
         session.appendLines(sources)
     }
 
-    /// A constant or a unit from the References tab, added at the end with `=`
-    /// so that it shows its value: « Ajouter une formule ». Returns the new line's id.
+    /// A constant or `1 km/h`, for a unit, from the References tab, added at the end with
+    /// `=` so that it shows its value: « Ajouter une formule ». Returns the new line's id.
     @discardableResult
     public func appendFormula(_ expression: String) -> String? {
         endEditing()

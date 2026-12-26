@@ -282,6 +282,8 @@ private fun EditedLine(line: LineState, viewModel: SheetViewModel, field: Edited
 internal fun LineNotes(notes: List<LineNote>, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val success = if (isSystemInDarkTheme()) Color(0xFF81C995) else Color(0xFF1E8E3E)
+    // The icons grow with the text, beside its first line.
+    val lineHeight = with(LocalDensity.current) { MaterialTheme.typography.bodyMedium.lineHeight.toDp() }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         for (note in notes) {
             val (icon, color) = when (note.style) {
@@ -299,7 +301,7 @@ internal fun LineNotes(notes: List<LineNote>, modifier: Modifier = Modifier) {
                 verticalAlignment = Alignment.Top,
                 modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = note.spoken },
             ) {
-                icon?.let { Icon(it, contentDescription = null, tint = color, modifier = Modifier.size(16.dp).padding(top = 2.dp)) }
+                icon?.let { Icon(it, contentDescription = null, tint = color, modifier = Modifier.size(lineHeight * 0.8f, lineHeight)) }
                 Text(
                     note.text,
                     // Only the icon of a verified equality or of an advice has a color of its own.
