@@ -7,9 +7,14 @@ tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 image="system-images;android-$api;google_apis;x86_64"
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
 sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-# `yes` ends with a broken pipe: only the manager's own status counts.
-yes 2> /dev/null | "$tools/sdkmanager" --install platform-tools emulator "$image" > sdk.log 2>&1
-[ "${PIPESTATUS[1]}" = 0 ] || { tail -20 sdk.log; exit 1; }
+# `yes` ends with a broken pipe: only the manager's own status counts. An archive may arrive damaged.
+for try in 1 2 3; do
+  yes 2> /dev/null | "$tools/sdkmanager" --install platform-tools emulator "$image" > sdk.log 2>&1
+  [ "${PIPESTATUS[1]}" = 0 ] && break
+  tail -5 sdk.log
+  [ $try = 3 ] && exit 1
+  sleep 20
+done
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 # The manager and the emulator look for devices in different folders on these runners.
 export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
