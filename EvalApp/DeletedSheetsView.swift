@@ -27,6 +27,7 @@ struct DeletedSheetsView: View {
                         .contextMenu {
                             Button("Restaurer", systemImage: "arrow.uturn.backward") { restore(sheet) }
                             Button("Supprimer définitivement", systemImage: "trash", role: .destructive) { removal = [sheet.id] }
+                                .tint(.red)
                         }
                     }
                 } footer: {
@@ -53,16 +54,17 @@ struct DeletedSheetsView: View {
                 }
             }
             .toolbar {
-                if !library.deletedSheets.isEmpty {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Tout supprimer", role: .destructive) { removal = Set(library.deletedSheets.map(\.id)) }
-                            .tint(.primary)
-                    }
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Terminé") { dismiss() }
                         .keyboardShortcut(.cancelAction)
                         .tint(.primary)
+                }
+                // At the bottom, which leaves the title its room.
+                if !library.deletedSheets.isEmpty {
+                    ToolbarItem(placement: .bottomBar) {
+                        Button("Tout supprimer", role: .destructive) { removal = Set(library.deletedSheets.map(\.id)) }
+                            .tint(.red)
+                    }
                 }
             }
             .alert("Supprimer définitivement ?", isPresented: Binding { removal != nil } set: { if !$0 { removal = nil } },

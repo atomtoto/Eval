@@ -129,11 +129,14 @@ struct SheetListView: View {
     // MARK: Rows
 
     private func rows(_ sheets: [SheetRecord]) -> some View {
-        ForEach(sheets) { record in
-            SheetRow(record: record, date: order == .created ? record.createdAt : record.modifiedAt)
+        let selected = listSelection.wrappedValue
+        return ForEach(sheets) { record in
+            SheetRow(record: record, date: order == .created ? record.createdAt : record.modifiedAt,
+                     isSelected: selected.contains(record.id))
                 .contextMenu { actions(for: record) }
                 .swipeActions(edge: .trailing) {
                     Button("Supprimer", systemImage: "trash", role: .destructive) { delete([record.id]) }
+                        .tint(.red)
                 }
         }
     }
@@ -152,6 +155,8 @@ struct SheetListView: View {
         }
         Divider()
         Button("Supprimer", systemImage: "trash", role: .destructive) { delete([record.id]) }
+            // The icons of a menu take the accent; this one goes with its title.
+            .tint(.red)
     }
 
     /// Changes in memory only, because their write fails.
@@ -279,12 +284,15 @@ struct SheetListView: View {
                 Menu("Déplacer", systemImage: "folder") {
                     folderChoices(for: chosen, current: selected.first?.folder)
                 }
+                .tint(.primary)
                 .disabled(selected.isEmpty)
                 Spacer()
                 SheetExportLink(title: "Exporter", sheets: selected)
+                    .tint(.primary)
                     .disabled(selected.isEmpty)
                 Spacer()
                 Button("Supprimer", systemImage: "trash", role: .destructive) { delete(chosen) }
+                    .tint(.primary)
                     .disabled(selected.isEmpty)
             }
         } else {
@@ -370,10 +378,9 @@ private struct SheetRow: View {
     @Environment(SheetLibrary.self) private var library
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.significantDigits) private var significantDigits
-    /// Increased on the accent color of the selected row.
-    @Environment(\.backgroundProminence) private var backgroundProminence
     let record: SheetRecord
     let date: Date
+    let isSelected: Bool
     @State private var evaluatedPreview: SheetRecord.ResultPreview?
 
     private var preview: SheetRecord.ResultPreview? {
@@ -417,8 +424,9 @@ private struct SheetRow: View {
                 }
             }
             .font(.subheadline)
-            // The secondary style is hard to read on the accent color.
-            .foregroundStyle(backgroundProminence == .increased ? HierarchicalShapeStyle.primary : .secondary)
+            // The secondary style is hard to read on the accent color of a selected row,
+            // whose `backgroundProminence` stays standard in a sidebar.
+            .foregroundStyle(isSelected ? HierarchicalShapeStyle.primary : .secondary)
         }
         .accessibilityElement(children: .combine)
         .task(id: PreviewKey(modifiedAt: record.modifiedAt, significantDigits: significantDigits)) {

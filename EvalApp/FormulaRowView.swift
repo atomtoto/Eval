@@ -349,6 +349,8 @@ struct FormulaRowView: View {
         Button("Modifier", systemImage: "pencil") { edit(id) }
         Button("Dupliquer", systemImage: "plus.square.on.square", action: duplicate)
         Button("Supprimer", systemImage: "trash", role: .destructive, action: remove)
+            // The icons of a menu take the accent; this one goes with its title.
+            .tint(.red)
     }
 
     /// The menu’s actions for VoiceOver, Switch Control and Voice Control, which
@@ -446,27 +448,22 @@ private struct LineRemedy: Identifiable {
     let perform: () -> Void
 }
 
-/// The buttons under the notes of a line, one below the other when they do not fit side by side.
+/// The buttons under the notes of a line, one below the other: a formula is seldom short
+/// enough to share its row, and a cut one would not say what the button writes.
 private struct LineRemedies: View {
     let remedies: [LineRemedy]
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { buttons(lineLimit: 1) }
-            VStack(alignment: .leading, spacing: 8) { buttons(lineLimit: nil) }
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(remedies) { remedy in
+                Button(remedy.title, systemImage: remedy.systemImage, action: remedy.perform)
+                    .accessibilityLabel(remedy.spokenTitle ?? remedy.title)
+            }
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
         .font(.callout)
         .padding(.top, 2)
-    }
-
-    private func buttons(lineLimit: Int?) -> some View {
-        ForEach(remedies) { remedy in
-            Button(remedy.title, systemImage: remedy.systemImage, action: remedy.perform)
-                .lineLimit(lineLimit)
-                .accessibilityLabel(remedy.spokenTitle ?? remedy.title)
-        }
     }
 }
 
@@ -524,7 +521,7 @@ private struct LineNote: View, Identifiable {
     private var iconStyle: AnyShapeStyle {
         switch style {
         case .verified: AnyShapeStyle(.green)
-        case .advice: AnyShapeStyle(.yellow)
+        case .advice: AnyShapeStyle(.tint)
         default: foreground
         }
     }

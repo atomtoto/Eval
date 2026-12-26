@@ -26,12 +26,16 @@ struct HelpView: View {
                     ForEach(results) { result in
                         NavigationLink(value: result.topic.id) {
                             Label {
-                                Text(result.topic.title)
-                                if let passage = result.passage {
-                                    Text(passage)
-                                        .font(.callout)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(3)
+                                // A list fades the second text of a label by itself: with a style
+                                // of its own, the passage would be too pale to read.
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(result.topic.title)
+                                    if let passage = result.passage {
+                                        Text(passage)
+                                            .font(.callout)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(3)
+                                    }
                                 }
                             } icon: {
                                 Image(systemName: result.topic.symbol)

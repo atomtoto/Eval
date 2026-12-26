@@ -62,10 +62,13 @@ struct FormulaView<Accessory: View>: View {
     }
 
     private func content(_ formula: MathFormula) -> some View {
-        FormulaContent(formula: formula, pointSize: pointSize)
+        let size = pointSize
+        return FormulaContent(formula: formula, pointSize: size)
             .foregroundStyle(.primary)
             .fixedSize(horizontal: true, vertical: true)
             .padding(.vertical, 4)
+            // The number of the line sits on this baseline, not on that of an exponent or a numerator.
+            .alignmentGuide(.firstTextBaseline) { $0[.mathAxis] + size * 0.25 }
     }
 
     /// The accessory in the size of the formula, its baseline on the formula’s.

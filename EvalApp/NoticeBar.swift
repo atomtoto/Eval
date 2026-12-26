@@ -22,8 +22,20 @@ struct NoticeBar: View {
                 .fontWeight(.semibold)
         }
         .padding()
-        .background(.regularMaterial, in: .rect(cornerRadius: 20))
+        .noticeMaterial()
         .padding(.horizontal)
         .padding(.bottom, 8)
+    }
+}
+
+private extension View {
+    /// Liquid Glass from iOS 26, which stands out from any page; a system material before.
+    @ViewBuilder
+    func noticeMaterial() -> some View {
+        if #available(iOS 26, *) {
+            glassEffect(.regular, in: .rect(cornerRadius: 20))
+        } else {
+            background(.regularMaterial, in: .rect(cornerRadius: 20))
+        }
     }
 }

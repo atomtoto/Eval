@@ -1232,18 +1232,18 @@
         }
       }
     },
-    "Au-dessus du clavier, une barre insère =, + − × et des parenthèses à l’endroit du curseur. Son menu Insérer ajoute une fraction, une puissance, une racine, ÷, ², ³, π, deg ou une variable de la feuille, et ouvre Constantes et unités…. Le bouton scanner lit une formule sur papier ; Terminé ferme le clavier." : {
+    "Au-dessus du clavier, une barre insère =, + − × et des parenthèses à l’endroit du curseur. Son menu Insérer ajoute une fraction, une puissance, une racine, ÷, ², ³, π, deg ou une variable de la feuille, et ouvre Constantes et unités. Le bouton scanner lit une formule sur papier ; Terminé ferme le clavier." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Above the keyboard, a bar inserts =, + − × and parentheses at the cursor. Its Insert menu adds a fraction, a power, a root, ÷, ², ³, π, deg or a variable of the sheet, and opens Constants and Units…. The scan button reads a formula on paper; Done closes the keyboard."
+            "value" : "Above the keyboard, a bar inserts =, + − × and parentheses at the cursor. Its Insert menu adds a fraction, a power, a root, ÷, ², ³, π, deg or a variable of the sheet, and opens Constants and Units. The scan button reads a formula on paper; Done closes the keyboard."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Encima del teclado, una barra inserta =, + − × y paréntesis en la posición del cursor. Su menú Insertar añade una fracción, una potencia, una raíz, ÷, ², ³, π, deg o una variable de la hoja, y abre Constantes y unidades…. El botón de escáner lee una fórmula en papel; Listo cierra el teclado."
+            "value" : "Encima del teclado, una barra inserta =, + − × y paréntesis en la posición del cursor. Su menú Insertar añade una fracción, una potencia, una raíz, ÷, ², ³, π, deg o una variable de la hoja, y abre Constantes y unidades. El botón de escáner lee una fórmula en papel; Listo cierra el teclado."
           }
         }
       }

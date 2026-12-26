@@ -527,7 +527,8 @@ struct NotebookView: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
-                Section {
+                // Side by side, so that the end of the menu shows without scrolling.
+                ControlGroup {
                     Button(String(localized: "Annuler (dernière action)", defaultValue: "Annuler"),
                            systemImage: "arrow.uturn.backward", action: undo)
                         .disabled(!canUndo && editing == nil)
@@ -548,17 +549,20 @@ struct NotebookView: View {
                     }
                 }
                 Section {
-                    ShareLink(item: notebook.sharedText(includingResults: true),
-                              subject: Text("Feuille Eval"),
-                              preview: SharePreview("Feuille Eval", image: Image(systemName: "function"))) {
-                        Label("Partager la feuille", systemImage: "square.and.arrow.up")
-                    }
-                    ShareLink(item: notebook.sharedText(includingResults: false), subject: Text("Feuille Eval")) {
-                        Label("Partager sans les résultats", systemImage: "square.and.arrow.up")
+                    Menu("Partager", systemImage: "square.and.arrow.up") {
+                        ShareLink(item: notebook.sharedText(includingResults: true),
+                                  subject: Text("Feuille Eval"),
+                                  preview: SharePreview("Feuille Eval", image: Image(systemName: "function"))) {
+                            Text("Partager la feuille")
+                        }
+                        ShareLink(item: notebook.sharedText(includingResults: false), subject: Text("Feuille Eval")) {
+                            Text("Partager sans les résultats")
+                        }
                     }
                     Button("Effacer la feuille", systemImage: "trash", role: .destructive) {
                         showsClearConfirmation = true
                     }
+                    .tint(.red)
                     .disabled(isEmpty)
                 }
                 Section {

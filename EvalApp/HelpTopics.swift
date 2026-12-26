@@ -39,7 +39,7 @@ extension HelpSection {
         ]),
         HelpTopic(title: "Écrire une formule", symbol: "keyboard", items: [
             .text("Touchez une ligne pour la modifier là où elle se trouve, ou Nouvelle ligne (ou +) pour en ajouter une. Retour valide la ligne et en crée une nouvelle en dessous. La valeur se met à jour pendant la saisie."),
-            .text("Au-dessus du clavier, une barre insère =, + − × et des parenthèses à l’endroit du curseur. Son menu Insérer ajoute une fraction, une puissance, une racine, ÷, ², ³, π, deg ou une variable de la feuille, et ouvre Constantes et unités…. Le bouton scanner lit une formule sur papier ; Terminé ferme le clavier."),
+            .text("Au-dessus du clavier, une barre insère =, + − × et des parenthèses à l’endroit du curseur. Son menu Insérer ajoute une fraction, une puissance, une racine, ÷, ², ³, π, deg ou une variable de la feuille, et ouvre Constantes et unités. Le bouton scanner lit une formule sur papier ; Terminé ferme le clavier."),
             .text("Avant iOS 18, la barre insère en fin de ligne."),
             .text("Une note commence par # (titre) ou // (texte secondaire). Les variables peuvent dépendre d’autres variables, et chaque nom se déclare une seule fois."),
             .text("Modifier en texte, dans le menu Actions de la feuille, ouvre toute la feuille dans un seul champ.")
