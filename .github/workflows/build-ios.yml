@@ -12,6 +12,7 @@ on:
       - 'Sources/**'
       - 'Package.swift'
       - 'Eval.xcodeproj/**'
+      - '.github/ios-checks/**'
       - '.github/workflows/build-ios.yml'
 
 permissions:
@@ -43,3 +44,18 @@ jobs:
       - name: Available simulators
         if: success()
         run: xcrun simctl list devices available | head -60
+
+  translations:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Look for texts without a translation
+        shell: bash
+        run: |
+          set +e
+          xcodebuild -exportLocalizations -project Eval.xcodeproj -localizationPath export \
+            -exportLanguage en -exportLanguage es CODE_SIGNING_ALLOWED=NO > export.log 2>&1
+          echo "export: $?"
+          grep -E "error: " export.log | sort -u | head -40
+          python3 .github/ios-checks/missing_translations.py export EvalApp/Localizable.xcstrings
