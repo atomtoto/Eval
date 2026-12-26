@@ -138,6 +138,26 @@ final class VariableSweepTests: XCTestCase {
         XCTAssertEqual(units, ["m·s⁻¹", "m·s⁻¹", ""])
     }
 
+    func testTheVerticalAxisFitsTheCurves() {
+        func range(_ values: Double...) -> ClosedRange<Double> {
+            VariableSweep.verticalRange(of: values.enumerated().map { SweepPoint(index: $0.offset, x: 0, y: $0.element) })
+        }
+        XCTAssertEqual(range(-1, 40, 119), -7...125)
+        // A curve that starts at zero starts in the corner.
+        XCTAssertEqual(range(0, 100), 0...105)
+        XCTAssertEqual(range(-100, 0), -105...0)
+        XCTAssertEqual(range(1, 101), 0...106)
+        XCTAssertEqual(range(1_000, 1_100), 995...1_105)
+        // A constant, exact or not, is no variation.
+        XCTAssertEqual(range(4, 4), 2...6)
+        XCTAssertEqual(range(1e-19, 1e-19).lowerBound, 5e-20, accuracy: 1e-30)
+        XCTAssertGreaterThan(range(10, 10 + 1e-12).upperBound, 14)
+        XCTAssertEqual(range(0, 0), -1...1)
+        XCTAssertEqual(range(), 0...1)
+        XCTAssertEqual(range(.nan, 1, 3).upperBound, 3.1, accuracy: 1e-12)
+        XCTAssertEqual(range(-1.5e308, 1.5e308), -1.5e308...1.5e308)
+    }
+
     func testDeclaredLinesAreNotFreeVariables() {
         let evaluation = NotebookEngine.evaluate("x = 3\ny = 2 * x\n1 / 0")
         for line in evaluation.lines {

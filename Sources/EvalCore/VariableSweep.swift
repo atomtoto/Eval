@@ -99,6 +99,22 @@ public enum VariableSweep {
         return ""
     }
 
+    /// The values that the vertical axis covers: hardly more than those of the curves, which then fill the
+    /// height. An axis starts at zero when a curve does, and a constant sits in the middle of its own.
+    public static func verticalRange(of points: [SweepPoint]) -> ClosedRange<Double> {
+        let values = points.map(\.y).filter(\.isFinite)
+        guard let lowest = values.min(), let highest = values.max() else { return 0...1 }
+        let span = highest - lowest, size = max(abs(lowest), abs(highest))
+        guard span.isFinite else { return lowest...highest }
+        // Rounding errors are no variation.
+        guard span > size * 1e-9 else {
+            let margin = size > 0 ? size / 2 : 1
+            return lowest - margin...highest + margin
+        }
+        let margin = span * 0.05
+        return (lowest >= 0 ? max(0, lowest - margin) : lowest - margin)...(highest <= 0 ? min(0, highest + margin) : highest + margin)
+    }
+
     /// The runs of consecutive samples: draw each as its own line so that
     /// no segment joins two sides of a gap.
     public static func segments(_ points: [SweepPoint]) -> [[SweepPoint]] {

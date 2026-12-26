@@ -32,6 +32,8 @@ struct MathEditorView: View {
     /// The selection of the hidden field, and the caret position already followed.
     @State private var fieldSelection = FormulaSelectionState()
     @State private var fieldCaret = Self.padding
+    /// How far the axis of the formula is from the top of its scroll view.
+    @State private var axis: CGFloat = 0
     @ScaledMetric(relativeTo: .title3) private var pointSize = 21.0
 
     /// The invisible characters of the hidden field around its caret: deleting one is a
@@ -67,6 +69,10 @@ struct MathEditorView: View {
                 ScrollView(.horizontal) {
                     MathRowView(row: state.root, path: [], pointSize: pointSize,
                                 cursor: isFocused ? state.cursor : nil, place: place)
+                        .overlay(alignment: Alignment(horizontal: .leading, vertical: .mathAxis)) {
+                            Color.clear.frame(width: 0, height: 0)
+                                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).midY } action: { axis = $0 }
+                        }
                         .padding(.vertical, 4)
                         .padding(.horizontal, 2)
                 }
@@ -75,6 +81,8 @@ struct MathEditorView: View {
                 .onChange(of: state.cursor) {
                     proxy.scrollTo(MathCaret.id)
                 }
+                // A scroll view hides the baseline of its content, which the number of the line sits on.
+                .alignmentGuide(.firstTextBaseline) { $0[.top] + axis + pointSize * 0.25 }
             }
             if !state.comment.isEmpty {
                 Text(state.comment)

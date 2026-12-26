@@ -207,15 +207,15 @@ private fun Chart(input: PlotInput, data: PlotData, modifier: Modifier) {
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colors.onSurfaceVariant)
     val segments = remember(data) { data.segments.map { it.xs.zip(it.ys) } }
     val points = remember(segments) { segments.flatten() }
-    val yRange = remember(points) { niceRange(points.minOfOrNull { it.second } ?: 0.0, points.maxOfOrNull { it.second } ?: 1.0) }
+    val yRange = data.lowestResult to data.highestResult
     val xRange = data.lowerBound to data.upperBound
     var selectedX by remember(data) { mutableStateOf<Double?>(null) }
     val xTitle = axisTitle(input.variableName, input.variableUnit)
     val yTitle = axisTitle(input.resultName, data.resultUnit)
     val selected = selectedX?.let { x -> points.minByOrNull { abs(it.first - x) } }
     val description = stringResource(R.string.plot_title, input.resultName, input.variableName)
-    val yTicks = remember(yRange) { ticks(yRange.first, yRange.second).map { it to number(it, "") } }
-    val xTicks = remember(xRange) { ticks(xRange.first, xRange.second).map { it to number(it, "") } }
+    val yTicks = remember(yRange) { ticks(yRange, atMost = 8).map { it to number(it, "") } }
+    val xTicks = remember(xRange) { ticks(xRange, atMost = 5).map { it to number(it, "") } }
     val density = LocalDensity.current
     // Room for the widest value of the vertical axis.
     val margin = remember(yTicks, labelStyle, density) {
@@ -306,22 +306,12 @@ private fun axisTitle(name: String, unit: String) = if (unit.isEmpty()) name els
 /** A value as the sheet writes it, with its unit. */
 private fun number(value: Double, unit: String) = NumberText.format(value, unit, false)
 
-/** A range rounded out to graduations, never empty. */
-private fun niceRange(minimum: Double, maximum: Double): Pair<Double, Double> {
-    if (minimum == maximum) return (minimum - 1) to (maximum + 1)
-    val step = tickStep(minimum, maximum)
-    return floor(minimum / step) * step to ceil(maximum / step) * step
-}
-
-/** About five graduations, at 1, 2 or 5 times a power of ten. */
-private fun tickStep(minimum: Double, maximum: Double): Double {
-    val rough = (maximum - minimum) / 5
+/** The graduations of an axis, at 1, 2 or 5 times a power of ten. */
+private fun ticks(range: Pair<Double, Double>, atMost: Int): List<Double> {
+    val (minimum, maximum) = range
+    val rough = (maximum - minimum) / atMost
     val power = 10.0.pow(floor(log10(rough)))
-    return listOf(1.0, 2.0, 5.0, 10.0).map { it * power }.first { it >= rough }
-}
-
-private fun ticks(minimum: Double, maximum: Double): List<Double> {
-    val step = tickStep(minimum, maximum)
+    val step = listOf(1.0, 2.0, 5.0, 10.0).map { it * power }.first { it >= rough }
     val first = ceil(minimum / step) * step
     return generateSequence(first) { it + step }.takeWhile { it <= maximum + step * 1e-9 }.map { if (abs(it) < step * 1e-9) 0.0 else it }.toList()
 }

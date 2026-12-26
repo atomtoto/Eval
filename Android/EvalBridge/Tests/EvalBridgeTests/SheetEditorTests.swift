@@ -403,6 +403,7 @@ extension BridgeTests {
             #expect(plot.lowerBound == 0 && plot.upperBound == 10)
             #expect(plot.segments.count == 1 && plot.segments[0].xs.count == 161)
             #expect(plot.segments[0].ys.last == 4000)
+            #expect(plot.lowestResult == 0 && plot.highestResult == 4200)
 
             let missing = editor.plotInput(resultLineId: lines[2].id, variableLineId: lines[2].id, undeclaredName: nil,
                                            lowerBound: 0, upperBound: 10)

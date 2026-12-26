@@ -492,7 +492,8 @@ public final class SheetEditor {
         }
         let segments = VariableSweep.segments(points).map { PlotSegment(xs: $0.map(\.x), ys: $0.map(\.y)) }
         return PlotData(failure: segments.isEmpty ? "undefined" : nil, lowerBound: range.lowerBound,
-                        upperBound: range.upperBound, resultUnit: unit, segments: segments)
+                        upperBound: range.upperBound, resultUnit: unit, results: VariableSweep.verticalRange(of: points),
+                        segments: segments)
     }
 
     // MARK: Evaluation
@@ -942,14 +943,19 @@ public struct PlotData: Sendable {
     public let upperBound: Double
     /// The unit of the result's axis, empty without a unit.
     public let resultUnit: String
+    /// The values that the vertical axis covers.
+    public let lowestResult: Double
+    public let highestResult: Double
     public let segments: [PlotSegment]
 
     init(failure: String?, lowerBound: Double = 0, upperBound: Double = 1, resultUnit: String = "",
-         segments: [PlotSegment] = []) {
+         results: ClosedRange<Double> = 0...1, segments: [PlotSegment] = []) {
         self.failure = failure
         self.lowerBound = lowerBound
         self.upperBound = upperBound
         self.resultUnit = resultUnit
+        lowestResult = results.lowerBound
+        highestResult = results.upperBound
         self.segments = segments
     }
 }

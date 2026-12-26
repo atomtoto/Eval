@@ -353,7 +353,8 @@ struct PlotView: View {
         }
         .chartXSelection(value: $selectedX)
         .chartXScale(domain: shown)
-        .chartYScale(domain: .automatic(includesZero: false))
+        // The automatic domain rounds to its graduations, which may leave most of the height empty.
+        .chartYScale(domain: VariableSweep.verticalRange(of: plot.curves.flatMap(\.points)))
         .chartForegroundStyleScale(domain: plot.curves.map(\.name),
                                    range: plot.curves.map { CurveStyle.color($0.place, accent: accent) })
         .chartLineStyleScale(domain: plot.curves.map(\.name), range: plot.curves.map { CurveStyle.stroke($0.place) })
