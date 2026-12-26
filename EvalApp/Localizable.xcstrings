@@ -4496,6 +4496,22 @@
         }
       }
     },
+    "Masquer le clavier" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide Keyboard"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar el teclado"
+          }
+        }
+      }
+    },
     "Maximum" : {
       "localizations" : {
         "en" : {

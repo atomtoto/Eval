@@ -28,6 +28,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
@@ -60,8 +62,9 @@ fun TextSheetEditorDialog(
     val state = rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(source, TextRange(source.length))) }
     field.state = state
     val focusRequester = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
-    var isFocused by rememberSaveable { mutableStateOf(true) }
+    var isFocused by remember { mutableStateOf(true) }
+    // Until its button hides the keyboard, the field takes it back after a turn of the screen or the choice of a symbol.
+    var keepsKeyboard by rememberSaveable { mutableStateOf(true) }
     var isPicking by rememberSaveable { mutableStateOf(false) }
     var confirmsDiscard by rememberSaveable { mutableStateOf(false) }
 
@@ -73,6 +76,17 @@ fun TextSheetEditorDialog(
     val isCramped = isFocused && isLowWindow()
 
     FullScreenDialog(onDismissRequest = ::cancel) {
+        // Those of the dialog, which has its own window.
+        val focusManager = LocalFocusManager.current
+        val keyboard = LocalSoftwareKeyboardController.current
+        val isWindowFocused = LocalWindowInfo.current.isWindowFocused
+        LaunchedEffect(isWindowFocused) {
+            if (isWindowFocused && keepsKeyboard) {
+                focusRequester.requestFocus()
+                keyboard?.show()
+            }
+        }
+
         Scaffold(
             topBar = {
                 if (!isCramped) TopAppBar(
@@ -99,7 +113,10 @@ fun TextSheetEditorDialog(
                             .padding(horizontal = 16.dp)
                             .weight(1f)
                             .focusRequester(focusRequester)
-                            .onFocusChanged { isFocused = it.isFocused },
+                            .onFocusChanged {
+                                isFocused = it.isFocused
+                                if (it.isFocused) keepsKeyboard = true
+                            },
                         textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.None,
@@ -120,8 +137,12 @@ fun TextSheetEditorDialog(
                         onInsert = { kind, value -> field.insert(kind, value) },
                         onShowReferences = { isPicking = true },
                         onScan = null,
-                        onDone = { focusManager.clearFocus() },
+                        onDone = {
+                            keepsKeyboard = false
+                            focusManager.clearFocus()
+                        },
                         modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 10.dp),
+                        onlyHidesKeyboard = true,
                     )
                 }
             }
@@ -153,6 +174,4 @@ fun TextSheetEditorDialog(
             },
         )
     }
-
-    LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
 }

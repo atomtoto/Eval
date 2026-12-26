@@ -61,16 +61,21 @@ struct TextSheetEditor: View {
                         .keyboardShortcut(.return, modifiers: .command)
                         .tint(.primary)
                 }
-                FormulaKeyboardToolbar(insertsSymbols: FormulaSelectionState.tracksCaret,
-                                       variableNames: notebook.declaredNames, insert: insert,
-                                       showReferences: { isFocused = false; showsReferences = true },
-                                       done: { isFocused = false })
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if isFocused { LineKeyboardBar(mode: .text, keyboard: keyboard, onlyHidesKeyboard: true) }
+            }
+            .animation(.snappy, value: isFocused)
             .sheet(isPresented: $showsReferences) {
                 ReferencePickerView(names: SheetNames(source: draft), insert: insert)
             }
         }
         .interactiveDismissDisabled(isModified)
+    }
+
+    private var keyboard: LineKeyboard {
+        LineKeyboard(variableNames: notebook.declaredNames, insert: insert,
+                     showReferences: { isFocused = false; showsReferences = true }, done: { isFocused = false })
     }
 
     private func insert(_ snippet: FormulaInsertion.Snippet) {

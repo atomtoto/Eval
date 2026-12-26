@@ -121,9 +121,9 @@ struct LineTextField: View {
 /// The keys of the bar for a formula typed as text: a menu of names and structures, then
 /// the operators within reach. Only the most common keys: more would push « Terminé » out.
 struct FormulaKeys: View {
-    var variableNames: [String] = []
-    var insert: (FormulaInsertion.Snippet) -> Void = { _ in }
-    var showReferences: (() -> Void)?
+    let variableNames: [String]
+    let insert: (FormulaInsertion.Snippet) -> Void
+    let showReferences: () -> Void
 
     var body: some View {
         Menu("Insérer", systemImage: "plus.circle") {
@@ -151,9 +151,7 @@ struct FormulaKeys: View {
                     }
                 }
             }
-            if let showReferences {
-                Button("Constantes et unités…", systemImage: "books.vertical", action: showReferences)
-            }
+            Button("Constantes et unités…", systemImage: "books.vertical", action: showReferences)
         }
         .labelStyle(.iconOnly)
         key("=", .operator("="), label: "Égal")
@@ -169,38 +167,15 @@ struct FormulaKeys: View {
     }
 }
 
-/// The keyboard bar of every field that takes a formula outside a sheet’s lines
-/// (the text editor of a whole sheet): the keys, and the way out of the keyboard.
-struct FormulaKeyboardToolbar: ToolbarContent {
-    /// False where the caret is unknown, which leaves only the way out.
-    var insertsSymbols = true
-    var variableNames: [String] = []
-    var insert: (FormulaInsertion.Snippet) -> Void = { _ in }
-    var showReferences: (() -> Void)?
-    let done: () -> Void
-
-    var body: some ToolbarContent {
-        if insertsSymbols {
-            ToolbarItemGroup(placement: .keyboard) {
-                FormulaKeys(variableNames: variableNames, insert: insert, showReferences: showReferences)
-                    .tint(.primary)
-            }
-        }
-        // Apart from the symbols, so that « Terminé » never goes into the overflow of the bar.
-        ToolbarItem(placement: .keyboard) {
-            Button("Terminé", action: done)
-                .tint(.primary)
-        }
-    }
-}
-
-/// The bar of a sheet’s line being edited. The system bar of the keyboard sits against
-/// the keyboard and cannot be moved, so the sheet shows its own above it, in a safe-area
-/// inset: it floats a little over the keyboard, which keeps avoiding the list. It holds
-/// the same keys as the keyboard toolbar, after the scanner, and « Terminé » is always visible.
+/// The bar of a sheet’s line being edited, and of the whole sheet edited as text. The system bar
+/// of the keyboard sits against the keyboard, cannot be moved, and hides its last keys in a menu
+/// on an iPhone, so the app shows its own above it, in a safe-area inset: it floats a little over
+/// the keyboard, which keeps avoiding the list, and every key stays visible.
 struct LineKeyboardBar: View {
     let mode: FormulaInputMode
     let keyboard: LineKeyboard
+    /// Beside the « Terminé » of a screen, which ends the editing, the bar only hides the keyboard.
+    var onlyHidesKeyboard = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -223,11 +198,17 @@ struct LineKeyboardBar: View {
                          showReferences: keyboard.showReferences)
                     .frame(maxWidth: .infinity)
             }
-            Button("Terminé", action: keyboard.done)
-                .fontWeight(.semibold)
-                .lineLimit(1)
-                .fixedSize()
-                .padding(.leading, 12)
+            if onlyHidesKeyboard {
+                Button("Masquer le clavier", systemImage: "keyboard.chevron.compact.down", action: keyboard.done)
+                    .labelStyle(.iconOnly)
+                    .frame(maxWidth: .infinity)
+            } else {
+                Button("Terminé", action: keyboard.done)
+                    .fontWeight(.semibold)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.leading, 12)
+            }
         }
         .buttonStyle(.borderless)
         // The keys of the bar are system controls, not accented content.

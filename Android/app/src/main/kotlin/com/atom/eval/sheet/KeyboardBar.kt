@@ -16,6 +16,7 @@ import com.atom.eval.ui.icons.MaterialSymbols as Icons
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.AddCircleOutline
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Check
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.DocumentScanner
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.KeyboardArrowDown
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.LibraryBooks
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -89,6 +90,8 @@ fun KeyboardBar(
     onScan: (() -> Unit)?,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Beside another « Terminé », which ends the editing, [onDone] only hides the keyboard. */
+    onlyHidesKeyboard: Boolean = false,
 ) {
     // A floating capsule, like the toolbars of Material 3 and the bar of iOS.
     Surface(
@@ -120,7 +123,11 @@ fun KeyboardBar(
                 Key("( )", stringResource(R.string.key_parentheses)) { onInsert("parentheses", "") }
             }
             FilledTonalIconButton(onClick = onDone) {
-                Icon(Icons.Outlined.Check, contentDescription = stringResource(R.string.done))
+                if (onlyHidesKeyboard) {
+                    Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = stringResource(R.string.hide_keyboard))
+                } else {
+                    Icon(Icons.Outlined.Check, contentDescription = stringResource(R.string.done))
+                }
             }
         }
     }
