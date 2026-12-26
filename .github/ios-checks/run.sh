@@ -24,33 +24,16 @@ xcrun simctl install "$udid" build/Build/Products/Debug-iphonesimulator/Eval.app
 xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 || true
 [ -f "$here/formule.png" ] && xcrun simctl addmedia "$udid" "$here/formule.png"
 export TEST_RUNNER_EVAL_DATA="$(xcrun simctl get_app_container "$udid" atom.Eval data)"
+python3 "$here/watch.py" 2> watch.log &
+watcher=$!
 xcodebuild test-without-building -project "$here/Checks.xcodeproj" -scheme Checks -destination "id=$udid" \
-  -derivedDataPath checks -resultBundlePath result.xcresult "${only[@]}" > test.log 2>&1
-status=$?
-grep -E "Test [Cc]ase|error: |^CHECK|\*\* " test.log | sed "s|$PWD/||" | head -200
+  -derivedDataPath checks -resultBundlePath result.xcresult "${only[@]}" 2>&1 \
+  | python3 -u -c 'import sys, time
+for line in sys.stdin.buffer:
+    sys.stdout.buffer.write(b"%.1f\t%s" % (time.time(), line)); sys.stdout.flush()' > test.log
+status=${PIPESTATUS[0]}
+kill $watcher
+cut -f2- test.log | grep -E "Test [Cc]ase|error: |^CHECK|\*\* " | sed "s|$PWD/||" | head -200
 xcrun xcresulttool export attachments --path result.xcresult --output-path attachments > /dev/null
-python3 - <<'PY'
-import json, os, re, subprocess
-# The steps that took long: the app was busy, or the simulator slow.
-last = None
-for line in open("test.log", errors="replace"):
-    step = re.match(r"\s*t =\s*([\d.]+)s (.*)", line)
-    if not step: continue
-    time = float(step.group(1))
-    if last and time - last[0] > 6: print(f"SLOW {time - last[0]:5.0f} s  {last[1].strip()}  [then {step.group(2).strip()}]")
-    last = (time, step.group(2))
-os.makedirs("shots", exist_ok=True)
-for test in json.load(open("attachments/manifest.json")):
-    for a in test["attachments"]:
-        name = re.sub(r"_\d+_[0-9A-F-]{36}(?=\.)", "", a["suggestedHumanReadableName"])
-        # Artifacts refuse these characters in names.
-        name = re.sub(r'["<>|*?:/\\]', "-", name)
-        source = "attachments/" + a["exportedFileName"]
-        if name.endswith(".png"):
-            subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "70", "-Z", "1500", source,
-                            "--out", "shots/" + name.replace(".png", ".jpg")], stdout=subprocess.DEVNULL)
-        elif "tree" in name:
-            os.replace(source, "shots/" + name)
-print(len(os.listdir("shots")), "files in shots/")
-PY
+python3 "$here/report.py"
 exit $status

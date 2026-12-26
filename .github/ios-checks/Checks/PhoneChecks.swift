@@ -130,6 +130,14 @@ final class PhoneChecks: Checks {
     func test06Help() throws {
         try install([.energy])
         launch()
+        tap(button("Actions de la feuille"), "Actions de la feuille")
+        shot("47 menu of the sheet")
+        tap(button("Partager"), "Partager")
+        shot("48 ways to share")
+        tap(button("Partager sans les résultats"), "Partager sans les résultats")
+        Thread.sleep(forTimeInterval: 2)
+        shot("49 sharing")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
         sheetMenu("Aide")
         appears(app.navigationBars["Utiliser Eval"], "the help")
         shot("50 help")
@@ -171,12 +179,21 @@ final class PhoneChecks: Checks {
         button("Annuler").tap()
         appears(containing("Abandonner"), "the question before discarding")
         shot("71 discard?")
-        tap(button("Continuer la modification"), "Continuer la modification")
+        // The question shows as a popover, which a tap outside closes.
+        let outside = app.otherElements["PopoverDismissRegion"].firstMatch
+        if outside.exists { outside.tap() } else { button("Continuer la modification").tap() }
+        check(containing("Abandonner").waitForNonExistence(timeout: 5), "the question is gone")
+        check((editor.value as? String)?.contains("x = 2") == true, "nothing was lost")
         shot("72 still editing")
+        button("Annuler").tap()
+        let discard = containing("Abandonner", in: app.buttons)
+        tap(discard, "Abandonner")
+        check(editor.waitForNonExistence(timeout: 5), "the editor closes")
+        check(!savedSources().contains { $0.contains("x = 2") }, "the sheet did not change")
     }
 
     func test09Scanner() throws {
-        try install([.energy])
+        try install([Checks.Sheet(title: "Mesures", source: "d = 12 m")])
         launch()
         sheetMenu("Scanner une formule")
         shot("80 before the scanner")
@@ -196,11 +213,24 @@ final class PhoneChecks: Checks {
         appears(button("Lire la formule"), "the photo in the scanner", timeout: 12)
         shot("82 the photo under the frame")
         button("Lire la formule").tap()
-        appears(app.navigationBars["Vérifier la lecture"], "the review", timeout: 25)
+        appears(app.navigationBars["Vérifier"], "the review", timeout: 25)
         shot("83 review")
+        let lines = app.textViews.allElementsBoundByIndex + app.textFields.allElementsBoundByIndex
+        let read = lines.map { $0.value as? String ?? "" }
+        print("CHECK read", read)
+        check(read.contains("v = 5 m/s"), "a speed keeps its unit")
+        // The square is often read as an apostrophe: corrected here, as a person would.
+        if let last = lines.last, !read.last!.hasSuffix("²") {
+            last.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+            last.typeText(XCUIKeyboardKey.delete.rawValue + "²")
+            shot("84 a line corrected")
+        }
         button("Ajouter").tap()
-        appears(app.navigationBars["Énergie cinétique"], "the sheet again")
-        shot("84 lines added")
+        appears(app.navigationBars["Mesures"], "the sheet again")
+        shot("85 lines added")
+        Thread.sleep(forTimeInterval: 2)
+        print("CHECK saved", savedSources())
+        check(savedSources().contains { $0.contains("\nv = 5 m/s\n") && $0.contains("0,5 * m * v²") }, "the product has its signs")
     }
 
     func test10Languages() throws {
@@ -219,6 +249,22 @@ final class PhoneChecks: Checks {
         shot("94 es menu")
         tap(button("Ayuda"), "Ayuda")
         shot("95 es help")
+    }
+
+    func test14Landscape() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        try install([.energy])
+        launch()
+        shot("D0 landscape")
+        line(1).tap()
+        Thread.sleep(forTimeInterval: 1)
+        let field = [app.textViews.firstMatch, app.textFields.firstMatch].first { $0.exists } ?? app.textViews.firstMatch
+        let keyboard = app.keyboards.firstMatch
+        appears(keyboard, "the keyboard")
+        shot("D1 landscape, editing")
+        check(field.frame.minY > 0 && field.frame.maxY <= keyboard.frame.minY,
+              "the edited line \(field.frame) shows above the keyboard \(keyboard.frame)")
     }
 
     func test11LargeText() throws {

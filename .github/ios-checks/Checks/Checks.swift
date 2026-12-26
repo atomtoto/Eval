@@ -41,6 +41,16 @@ class Checks: XCTestCase {
         }
     }
 
+    /// The text of the sheets as they are on disk.
+    func savedSources() -> [String] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: sheetFolder, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "json" }.compactMap { file in
+            guard let data = try? Data(contentsOf: file),
+                  let record = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+            return record["source"] as? String
+        }
+    }
+
     func launch(_ language: String = "fr", _ arguments: [String] = [], tips: Bool = false) {
         let region = ["fr": "fr_FR", "en": "en_US", "es": "es_ES"][language] ?? language
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", region,

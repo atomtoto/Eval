@@ -90,6 +90,7 @@ def first_launch():
     tap_at(*lines()[1].center)
     appears(L("key_equal"), "the = key is in the bar")
     check(keyboard_is_shown(), "the keyboard is up", stops=False)
+    quiet("editing a line")
     shot("a02 keyboard bar")
     tap(L("done"))
     scroll()
@@ -139,7 +140,7 @@ def swipe_a_sheet():
     tap(L("list_options"))
     shot("a22 options of the list")
     tap(L("recently_deleted"))
-    appears(containing="30", what="the days left")
+    appears(L("days_left", 30), what="the days left")
     shot("a23 recently deleted")
     tap("Lectures", "the deleted sheet")
     shot("a24 a deleted sheet")
@@ -199,6 +200,8 @@ def text_editor():
     rotate(1)
     editor = appears(kind="EditText", what="the editor after turning")
     check("x = 2 kg" in editor.text, "the text typed is still there")
+    top, bottom = editor.bounds[1], editor.bounds[3]
+    check(bottom - top > 100, f"the text keeps {bottom - top} pixels above the keyboard", stops=False)
     shot("b11 text editor, turned")
     rotate(0)
     if keyboard_is_shown(): back()
@@ -312,6 +315,8 @@ def add_button():
     appears(L("key_equal"), "a tap adds a line")
     type_text("Ec = 0,5 * m")
     shot("c21 a new line")
+    tap(L("done"))
+    saved("the keyboard corrects nothing", lambda s: s["Énergie cinétique"].endswith("\nEc = 0,5 * m"))
 
 
 def empty_sheet():
@@ -327,7 +332,8 @@ def empty_sheet():
 
 
 def scanner():
-    start([ENERGY])
+    add_picture()
+    start([{"title": "Mesures", "source": "d = 12 m"}])
     sheet_menu("scan_formula")
     appears(L("scan_warning_title"), "the warning")
     shot("c40 before the scanner")
@@ -344,6 +350,30 @@ def scanner():
     time.sleep(3)
     shot("c42 permission given in the settings")
     absent(L("open_settings"), "the permission is noticed on return")
+    tap(L("scan_choose_photo"))
+    time.sleep(3)
+    shot("c43 photos")
+    width, height = size()
+    picture = next((n for n in screen() if re.match("(Photo|Média|Image)[^s]", n.description) and n.bounds[2] - n.bounds[0] > width // 5), None)
+    print("   the picture:", picture)
+    tap_at(*(picture.center if picture else (width // 6, height * 2 // 5)))
+    appears(L("scan_read"), "the photo under the frame", timeout=12)
+    shot("c44 the photo")
+    tap(L("scan_read"))
+    appears(L("sheet_more_actions"), "the sheet again", timeout=20)
+    time.sleep(1.5)
+    shot("c45 lines read")
+    saved("a speed keeps its unit, a product takes its signs",
+          lambda s: "\nv = 5 m/s\n" in s["Mesures"] and "0,5 * m * v" in s["Mesures"])
+    print("   read:", saved_sources())
+
+
+def add_picture():
+    """A photo of formulas in the library of the emulator."""
+    folder = os.path.dirname(os.path.abspath(__file__))
+    shell("mkdir -p /sdcard/Pictures")
+    adb("push", os.path.join(folder, "../ios-checks/formule.png"), "/sdcard/Pictures/formule.png", check=True)
+    shell("content call --uri content://media --method scan_volume --arg external_primary")
 
 
 def math_input():
@@ -353,7 +383,7 @@ def math_input():
     shot("c50 line numbers")
     tap_at(*lines()[2].center)
     appears(L("key_equal"), "the = key of the mathematical bar")
-    time.sleep(0.5)
+    quiet("in mathematical input")
     shot("c51 mathematical input")
     tap(L("done"))
     tap(L("add_line"))
@@ -391,12 +421,15 @@ def settings():
     shot("d10 settings")
     scroll()
     shot("d11 settings, below")
-    tap(L("send_feedback"), index=-1)
+    tap_at(*check_there(scroll_to(L("send_feedback")), "the row of the feedback").center)
     time.sleep(0.6)
     shot("d12 feedback")
     back()
+    scroll_to(L("send_feedback"))
     scroll()
-    tap(L("about"), index=-1) if find(L("about"), timeout=2) else scroll()
+    # The last row opens About Me.
+    rows = [n for n in screen() if n.text and n.bounds[1] > size()[1] // 2]
+    tap_at(*rows[-1].center)
     time.sleep(0.8)
     shot("d13 about")
 
@@ -497,8 +530,12 @@ def landscape():
     shot("e20 landscape")
     tap_at(*lines()[1].center)
     time.sleep(1.5)
+    field = appears(kind="EditText", what="the field of the line")
+    top, bottom = field.bounds[1], field.bounds[3]
+    check(bottom - top > 100, f"the edited line keeps {bottom - top} pixels above the keyboard", stops=False)
     shot("e21 landscape, editing")
-    key("ESCAPE")
+    tap(L("done"))
+    shot("e22 landscape, done")
 
 
 def tablet():

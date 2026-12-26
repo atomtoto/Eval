@@ -1,5 +1,5 @@
 """Drives the app on an emulator through adb: what it shows, taps, screenshots."""
-import json, os, re, subprocess, sys, time, traceback, uuid
+import collections, json, os, re, subprocess, sys, time, traceback, uuid
 import xml.etree.ElementTree as ET
 
 PACKAGE = "com.atom.Eval"
@@ -52,8 +52,29 @@ def screen():
         if start >= 0 and end > start:
             return [Node(e) for e in ET.fromstring(out[start:end + 12]).iter("node")]
         time.sleep(0.5)
-    print("NO TREE", out[:200])
+    # The tree is only read once the screen is quiet: what keeps sending events?
+    print("NO TREE", out[:200], events())
     return []
+
+
+def events(seconds=4):
+    """The accessibility events sent meanwhile, by type and app."""
+    process = subprocess.Popen(["adb", "shell", "uiautomator", "events"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    try:
+        out, _ = process.communicate(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        out, _ = process.communicate()
+    found = re.findall(r"EventType: (\w+).*?PackageName: ([\w.]+)", out.decode(errors="replace"))
+    return dict(collections.Counter(found))
+
+
+def quiet(what, limit=30, seconds=4):
+    """Counts the frames drawn while nothing happens: a caret blinks, and nothing else moves."""
+    shell(f"dumpsys gfxinfo {PACKAGE} reset")
+    time.sleep(seconds)
+    frames = sum(map(int, re.findall(r"Total frames rendered: (\d+)", shell(f"dumpsys gfxinfo {PACKAGE}"))))
+    check(frames <= limit, f"{frames} frames in {seconds} s at rest, {what}", stops=False)
 
 
 def matching(nodes, label=None, containing=None, kind=None):
@@ -79,6 +100,8 @@ def shot(name):
     time.sleep(0.5)
     data = adb("exec-out", "screencap", "-p", binary=True)
     os.makedirs(SHOTS, exist_ok=True)
+    # Artifacts refuse these characters in names.
+    name = re.sub(r'["<>|*?:/\\]', "-", name)
     with open(f"{SHOTS}/{name}.png", "wb") as file: file.write(data)
     print("CHECK shot", name, flush=True)
 
@@ -91,7 +114,7 @@ def check(condition, what, stops=True):
     print("CHECK", "ok" if condition else "FAILED", what, flush=True)
     if condition: return
     failures.append(what)
-    shot("FAILED " + re.sub(r'["<>|*?:/\\]', "-", what))
+    shot("FAILED " + what)
     for node in screen():
         if node.label or node.kind == "EditText": print("   ", node)
     if stops: raise CheckFailed(what)
@@ -100,6 +123,11 @@ def check(condition, what, stops=True):
 def appears(label=None, what=None, timeout=8, stops=True, **query):
     node = find(label, timeout=timeout, **query)
     check(node is not None, what or f"« {label or query} » is shown", stops)
+    return node
+
+
+def check_there(node, what):
+    check(node is not None, what)
     return node
 
 
@@ -138,6 +166,16 @@ def scroll(down=True):
     width, height = size()
     a, b = int(height * 0.75), int(height * 0.35)
     swipe(width // 2, a if down else b, width // 2, b if down else a, 300)
+
+
+def scroll_to(label, tries=6):
+    """Scrolls down to an element."""
+    for _ in range(tries):
+        node = find(label, timeout=1, index=-1)
+        # Not under the bar at the bottom of the screen.
+        if node and node.bounds[3] < size()[1] * 0.93: return node
+        scroll()
+    return find(label, timeout=1, index=-1)
 
 
 def type_text(text):

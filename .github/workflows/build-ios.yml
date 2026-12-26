@@ -46,7 +46,7 @@ jobs:
       matrix:
         include:
           - { name: iPhone-1, device: 'iPhone 17e', checks: 'PhoneChecks/test01FirstLaunch PhoneChecks/test02ListOpensAndDeletes PhoneChecks/test03Folders PhoneChecks/test04Readings PhoneChecks/test13Empty' }
-          - { name: iPhone-2, device: 'iPhone 17e', checks: 'PhoneChecks/test05Plot PhoneChecks/test06Help PhoneChecks/test07References PhoneChecks/test12Math' }
+          - { name: iPhone-2, device: 'iPhone 17e', checks: 'PhoneChecks/test05Plot PhoneChecks/test06Help PhoneChecks/test07References PhoneChecks/test12Math PhoneChecks/test14Landscape' }
           - { name: iPhone-3, device: 'iPhone 17e', checks: 'PhoneChecks/test08TextEditor PhoneChecks/test09Scanner PhoneChecks/test10Languages PhoneChecks/test11LargeText' }
           - { name: iPad, device: 'iPad (A16)', checks: 'PadChecks' }
     steps:
