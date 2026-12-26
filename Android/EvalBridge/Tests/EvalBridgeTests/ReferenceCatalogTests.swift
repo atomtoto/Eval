@@ -41,6 +41,7 @@ extension BridgeTests {
             let kilometre = ReferenceCatalog.units(matching: "kilometre")
             #expect(kilometre.map(\.symbol) == ["km"])
             #expect(kilometre.first?.valueText == "1000 m")
+            #expect(ReferenceCatalog.units(matching: "celsius").first?.valueText == "0 °C = 273,15 K")
             #expect(ReferenceCatalog.units(matching: "Ω").map(\.symbol).contains("Ω"))
         }
     }

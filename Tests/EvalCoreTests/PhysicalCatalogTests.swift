@@ -198,6 +198,15 @@ final class PhysicalCatalogTests: XCTestCase {
         XCTAssertFalse(evaluation.constants.contains { $0.id == "F_const" })
     }
 
+    func testTheReferencesTellWhatAUnitIsWorth() throws {
+        for (symbol, text) in [("km", "1000 m"), ("mph", "0,44704 m·s⁻¹"), ("°C", "0 °C = 273,15 K"), ("°F", "32 °F = 273,15 K")] {
+            XCTAssertEqual(try XCTUnwrap(UnitCatalog.lookup(symbol)).valueText, text)
+        }
+        XCTAssertEqual(NotebookEngine.evaluate("T = 32 °F → °C").lines[0].formattedValue, "0 °C")
+        XCTAssertEqual(UnitCatalog.lookup("km")?.spokenValue, "1000 mètres")
+        XCTAssertEqual(UnitCatalog.lookup("°C")?.spokenValue, "0 degré celsius égale 273,15 kelvins")
+    }
+
     func testNonSIUnitReferenceValues() throws {
         typealias Dim = EvalCore.Dimension
         let pressure = Dim(length: -1, mass: 1, time: -2)

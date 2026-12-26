@@ -134,15 +134,15 @@ public struct ConstantItem: Hashable, Sendable {
 public struct UnitItem: Hashable, Sendable {
     public let symbol: String
     public let name: String
-    /// Its size in SI, with ten significant digits: « 1000 m » for km.
+    /// Its size in the SI, with ten significant digits: « 1000 m » for km.
     public let valueText: String
     public let spokenValue: String
 
     init(_ unit: UnitDefinition) {
         symbol = unit.symbol
         name = unit.name
-        valueText = QuantityFormatter.string(unit.quantity, significantDigits: QuantityFormatter.preciseDigits)
-        spokenValue = QuantityFormatter.spokenString(unit.quantity)
+        valueText = unit.valueText
+        spokenValue = unit.spokenValue
     }
 }
 

@@ -16,6 +16,9 @@ enum Temperature {
         }
     }
 
+    /// Where water freezes on a scale: what 273.15 K is in its degrees.
+    static func freezingPoint(of unit: UnitDefinition) -> Int? { ["°C": 0, "°F": 32][unit.id] }
+
     /// What the value of an expression stands for, from its place in the line.
     enum Role {
         /// The value of a name such as T.

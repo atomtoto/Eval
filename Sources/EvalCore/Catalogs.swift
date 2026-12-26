@@ -25,6 +25,21 @@ public struct UnitDefinition: Identifiable, Hashable, Sendable {
         return prefix == nil ? names.singular : prefixName + names.singular.lowercased()
     }
 
+    /// What the unit is worth in the SI, for the references: `1000 m` for km. A degree of temperature
+    /// shows where its scale starts instead, `0 °C = 273,15 K`, since 1 °C is no 1 K.
+    public var valueText: String {
+        guard let freezing = Temperature.freezingPoint(of: self) else {
+            return QuantityFormatter.string(quantity, significantDigits: QuantityFormatter.preciseDigits)
+        }
+        return "\(freezing) \(symbol) = \(QuantityFormatter.string(Quantity(value: 273.15, dimension: .temperature)))"
+    }
+
+    /// `valueText` in words.
+    public var spokenValue: String {
+        guard Temperature.freezingPoint(of: self) != nil else { return QuantityFormatter.spokenString(quantity) }
+        return MathSpeech.description(valueText) ?? valueText
+    }
+
     /// The name for two units or more, outside French, whose plurals follow rules.
     var plural: String {
         guard let names = UnitCatalog.names[base] else { return name }

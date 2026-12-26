@@ -477,9 +477,9 @@ struct NotebookView: View {
                             Text(unit.symbol).font(.body.monospaced())
                             Text(unit.name).foregroundStyle(.secondary)
                         }
-                        Text(QuantityFormatter.string(unit.quantity, significantDigits: QuantityFormatter.preciseDigits))
+                        Text(unit.valueText)
                             .font(.callout.monospacedDigit())
-                            .accessibilityLabel(QuantityFormatter.spokenString(unit.quantity))
+                            .accessibilityLabel(unit.spokenValue)
                     }
                     .accessibilityElement(children: .combine)
                 }

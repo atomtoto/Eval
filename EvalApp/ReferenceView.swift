@@ -170,7 +170,8 @@ struct ReferenceCatalogView: View {
         }
         .navigationTitle(picks ? "Insérer" : "Références")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $search, prompt: "Nom, symbole ou domaine")
+        // Always there: changing the list would scroll the field out of sight.
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Nom, symbole ou domaine")
         .focusesSearch(on: searchRequest)
         .navigationDestination(for: ConstantDefinition.self) { constant in
             ConstantDetailView(constant: constant, mode: mode)
@@ -261,10 +262,10 @@ struct ReferenceCatalogView: View {
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(unit.name)
-                Text(QuantityFormatter.string(unit.quantity, significantDigits: QuantityFormatter.preciseDigits))
+                Text(unit.valueText)
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
-                    .accessibilityLabel(QuantityFormatter.spokenString(unit.quantity))
+                    .accessibilityLabel(unit.spokenValue)
             }
         }
         switch mode {
