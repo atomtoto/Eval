@@ -920,10 +920,29 @@ final class Resolver {
         }
         for name in Self.references(in: body) where !function.parameters.contains(name) {
             guard definitions[name] == nil, !implicitUnknowns.contains(name) else { continue }
+            if let missing = missingArgument(of: name) { throw missing }
             if ConstantCatalog.lookup(name) == nil, UnitCatalog.lookup(name) == nil {
                 throw CalculationError.invalid(Diagnostics.unknownSymbol(name))
             }
         }
+    }
+
+    /// The first line that defines each function.
+    private lazy var functionLines = Dictionary(
+        lines.compactMap { line in line.function.map { ($0.name, (line: line, function: $0)) } },
+        uniquingKeysWith: { first, _ in first })
+
+    /// What is wrong with a function of the sheet that is read without its argument.
+    @inline(never)
+    private func missingArgument(of name: String) -> CalculationError? {
+        guard let (line, function) = functionLines[name] else { return nil }
+        let example = "\(name)(\(function.parameters.indices.map { String($0 + 2) }.joined(separator: "; ")))"
+        let isPlural = function.parameters.count > 1
+        return .invalid(localized(
+            "\(name) est une fonction, définie ligne \(line.number). Donnez \(isPlural ? "ses arguments" : "son argument") entre parenthèses, par exemple \(example).",
+            en: "\(name) is a function, defined on line \(line.number). Give its argument\(isPlural ? "s" : "") in parentheses, for example \(example).",
+            es: "\(name) es una función, definida en la línea \(line.number). Escribe \(isPlural ? "sus argumentos" : "su argumento") entre paréntesis, por ejemplo \(example)."),
+            lines: [line.id])
     }
 
     // MARK: - Temperatures
@@ -1051,6 +1070,7 @@ final class Resolver {
         let dependents = dependents(of: name)
         let relations = relations(of: name, dependents: dependents)
         if spec == nil, relations.isEmpty {
+            if let missing = missingArgument(of: name) { throw missing }
             throw CalculationError.invalid(localized(
                 "Aucune équation ne contient « \(name) ». Donnez sa valeur, par exemple \(name) = 5, ou écrivez une équation, par exemple 2\(name) + 1 = 0.",
                 en: "No equation contains “\(name)”. Give its value, for example \(name) = 5, or write an equation, for example 2\(name) + 1 = 0.",
@@ -1569,6 +1589,8 @@ final class Resolver {
     }()
 
     private func catalogValue(_ name: String) throws -> Measured {
+        // `g` alone is not the gravity in a sheet that defines g(x).
+        if let missing = missingArgument(of: name) { throw missing }
         if let constant = ConstantCatalog.lookup(name) {
             note([Used(constant)])
             return Measured(constant.quantity)

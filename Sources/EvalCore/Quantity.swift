@@ -32,6 +32,9 @@ public struct DisplayUnit: Hashable, Sendable {
 
     /// The number written before the symbol for a value in SI.
     public func number(of value: Double) -> Double { (value - offset) / scale }
+
+    /// The value in SI of a number written before the symbol.
+    public func value(of number: Double) -> Double { number * scale + offset }
 }
 
 public enum QuantityFormatter: Sendable {

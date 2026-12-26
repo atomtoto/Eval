@@ -47,6 +47,13 @@ public final class SheetSession {
         return trimmed.isEmpty || (record.customTitle == nil && trimmed == automaticTitle) ? nil : trimmed
     }
 
+    /// Puts the sheet in a folder, or out of any (nil). The modification date does not change.
+    public func move(toFolder folder: String?) {
+        guard folder != self.folder else { return }
+        self.folder = folder
+        recordDidChange(updatesModificationDate: false)
+    }
+
     /// Ends the automatic naming of the sheet: it takes `title` if it is still
     /// called « Nouvelle feuille » and was not named meanwhile. A nil title only
     /// records the attempt. The modification date does not change.
@@ -94,11 +101,15 @@ public final class SheetSession {
     public private(set) var declaredNames: [String] = []
     /// What the names of the sheet stand for, to draw and to read its formulas.
     public private(set) var names = SheetNames()
-    /// Asks the sheet view to scroll to a line that was just added.
+    /// True while a message shown in the sheet names another line by its number: the lines show theirs.
+    public private(set) var citesLines = false
+    /// Asks the sheet view to scroll to a line.
     public private(set) var revealRequest: RevealRequest?
 
     private var text: String
     private var storedTitle: String?
+    /// The folder of the sheet list that holds the sheet.
+    public private(set) var folder: String?
     private var automaticTitleAttempted: Bool
     private var lineIndexByID: [UUID: Int] = [:]
     /// The line identities `formulaLines` and `lineIndexByID` describe.
@@ -124,6 +135,7 @@ public final class SheetSession {
         text = record.source
         storedTitle = record.customTitle
         automaticTitleAttempted = record.automaticTitleAttempted
+        folder = record.folder
         createdAt = record.createdAt
         modifiedAt = record.modifiedAt
         displayTitle = record.displayTitle
@@ -136,7 +148,7 @@ public final class SheetSession {
 
     public var record: SheetRecord {
         SheetRecord(id: id, customTitle: storedTitle, automaticTitleAttempted: automaticTitleAttempted,
-                    source: text, resultSelection: resultSelection,
+                    folder: folder, source: text, resultSelection: resultSelection,
                     adjustmentRanges: adjustmentRanges, manualStepIDs: manualStepIDs,
                     createdAt: createdAt, modifiedAt: modifiedAt)
     }
@@ -452,16 +464,18 @@ public final class SheetSession {
         return simpler
     }
 
-    /// Writes a line as its advice suggests, as one undo step. Does nothing once the line
-    /// has changed.
+    /// Writes a line as its advice suggests, as one undo step, or as part of the editing of
+    /// that line. Does nothing once the line has changed.
     public func correctLine(id: UUID, with correction: LineCorrection) {
         guard let index = lineIndexByID[id], let line = resultsByLineID[id],
               line.source == resultSelection.entries[index].source,
               line.advice?.corrections.contains(correction) == true else { return }
-        recording(localized("Corriger la ligne", en: "Correct Line", es: "Corregir la línea")) {
-            resultSelection.updateSource(correction.source, at: index)
-            source = joinedSource
-        }
+        let isEditing = editingLineIDs.contains(id)
+        let before = state
+        resultSelection.updateSource(correction.source, at: index)
+        setSource(joinedSource, evaluatesImmediately: true)
+        guard !isEditing else { return }
+        registerUndo(restoring: before, named: localized("Corriger la ligne", en: "Correct Line", es: "Corregir la línea"))
     }
 
     /// The lines that the message or the advice of a line names, to go to them.
@@ -472,6 +486,11 @@ public final class SheetSession {
             let id = request.lineIDs[index]
             return lineIndexByID[id] == nil ? nil : id
         }
+    }
+
+    /// The number of a line, as the sheet shows it: blank lines do not count.
+    public func lineNumber(of lineID: UUID) -> Int? {
+        formulaLines.first { $0.id == lineID }?.number
     }
 
     /// Asks the sheet view to scroll to a line.
@@ -715,6 +734,7 @@ public final class SheetSession {
         }
         hasEvaluation = true
         shownRequest = request
+        refreshCitations()
         refreshPreview()
         // An evaluation that a newer edit already supersedes stays silent.
         if announcesNextEvaluation && isCurrent {
@@ -799,12 +819,16 @@ public final class SheetSession {
         var cache: [String: AdjustableVariable?] = [:]
         var indices: [UUID: Int] = [:]
         var formulas: [FormulaLine] = []
+        var number = 0
         var variables: [Variable] = []
         var variablesByID: [UUID: AdjustableVariable] = [:]
         for (index, entry) in resultSelection.entries.enumerated() {
             indices[entry.id] = index
-            if editingLineIDs.contains(entry.id) || !entry.source.trimmingCharacters(in: .whitespaces).isEmpty {
-                formulas.append(FormulaLine(index: index, entry: entry))
+            if !entry.source.trimmingCharacters(in: .whitespaces).isEmpty {
+                number += 1
+                formulas.append(FormulaLine(index: index, number: number, entry: entry))
+            } else if editingLineIDs.contains(entry.id) {
+                formulas.append(FormulaLine(index: index, number: nil, entry: entry))
             }
             let variable: AdjustableVariable?
             if let cached = cache[entry.source] ?? variableCache[entry.source] {
@@ -825,7 +849,16 @@ public final class SheetSession {
         adjustableVariables = variables
         variablesByLineID = variablesByID
         if let ruler = activeRulerLineID, variablesByID[ruler] == nil { activeRulerLineID = nil }
+        refreshCitations()
         refreshPreview()
+    }
+
+    /// The messages of a line being edited wait, and so do the numbers they name.
+    private func refreshCitations() {
+        citesLines = formulaLines.contains { line in
+            guard !editingLineIDs.contains(line.id), let result = resultsByLineID[line.id] else { return false }
+            return !result.citedLines.isEmpty && (result.status == .error || result.source == line.entry.source)
+        }
     }
 
     /// The preview of the sheet list: the first line that asks for its value and has a current one.
@@ -848,6 +881,8 @@ extension SheetSession {
     public struct FormulaLine: Identifiable, Equatable, Sendable {
         public var id: UUID { entry.id }
         public let index: Int
+        /// The number the messages give this line; nil while it is blank.
+        public let number: Int?
         public let entry: ResultSelection.Entry
     }
 

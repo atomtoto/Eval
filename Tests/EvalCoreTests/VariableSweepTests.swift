@@ -128,6 +128,16 @@ final class VariableSweepTests: XCTestCase {
         XCTAssertNil(VariableSweep.parameter(in: NotebookEngine.evaluate("f(x; y) = x * y").lines[0]))
     }
 
+    func testTheUnitOfAFunctionIsThatOfItsValues() throws {
+        let source = "v0 = 4 m/s\nv(t) = v0 * t²\nw(t) = v0 * √(t - 5)\nn(t) = 2t"
+        let range = try range(0, 10, 1)
+        let units = try NotebookEngine.evaluate(source).lines.dropFirst().map {
+            VariableSweep.unit(source: source, function: try XCTUnwrap($0.function), range: range)
+        }
+        // w has no value before t = 5.
+        XCTAssertEqual(units, ["m·s⁻¹", "m·s⁻¹", ""])
+    }
+
     func testDeclaredLinesAreNotFreeVariables() {
         let evaluation = NotebookEngine.evaluate("x = 3\ny = 2 * x\n1 / 0")
         for line in evaluation.lines {

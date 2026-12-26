@@ -42,6 +42,40 @@ final class SheetSessionTests: XCTestCase {
         XCTAssertEqual(sheet.lineSource(of: id), "E = 0,5 m v² =")
     }
 
+    func testACorrectionWhileEditingBelongsToTheEditing() throws {
+        let source = "m = 80 kg\nv = 5 m/s\nE = 0,5 m v² ="
+        let sheet = makeSession(source)
+        evaluate(sheet)
+        let id = lineID(sheet, 2)
+        let editing = try XCTUnwrap(sheet.beginEditing(lineID: id))
+        sheet.correctLine(id: id, with: try XCTUnwrap(sheet.result(for: id)?.advice?.corrections.first))
+        XCTAssertFalse(sheet.canUndo)
+        sheet.endEditing(editing)
+        XCTAssertEqual(sheet.undoActionName, "Modifier la ligne")
+        XCTAssertTrue(sheet.undo())
+        XCTAssertEqual(sheet.source, source)
+        XCTAssertFalse(sheet.canUndo)
+    }
+
+    func testLinesShowTheNumbersThatMessagesName() throws {
+        let sheet = makeSession("m = 80 kg\n\nv = 5 m/s\nE = 0,5 m v² =")
+        evaluate(sheet)
+        XCTAssertEqual(sheet.formulaLines.map(\.number), [1, 2, 3])
+        XCTAssertEqual(sheet.lineNumber(of: lineID(sheet, 3)), 3)
+        XCTAssertNil(sheet.lineNumber(of: lineID(sheet, 1)))
+        XCTAssertTrue(sheet.citesLines)
+        // The message waits while its line is edited, and so do the numbers.
+        let editing = try XCTUnwrap(sheet.beginEditing(lineID: lineID(sheet, 3)))
+        sheet.updateLine("E = 0,5 * m * v² =", lineID: lineID(sheet, 3))
+        XCTAssertFalse(sheet.citesLines)
+        evaluate(sheet)
+        sheet.endEditing(editing)
+        XCTAssertFalse(sheet.citesLines)
+        // A new blank line has no number yet.
+        _ = sheet.insertLines(after: lineID(sheet, 0))
+        XCTAssertEqual(sheet.formulaLines.map(\.number), [1, nil, 2, 3])
+    }
+
     func testChoosingSIOverTheUnitOfADeclaration() {
         let sheet = makeSession("v = 90 km/h\nv =")
         evaluate(sheet)

@@ -145,6 +145,17 @@ final class NotationTests: XCTestCase {
         XCTAssertEqual(evaluate("sin(0) = 0").lines[0].message, "Égalité vérifiée.")
     }
 
+    func testAFunctionWithoutItsArgumentIsExplained() {
+        for line in ["f =", "f", "2f + 1 =", "h(y) = f + y"] {
+            XCTAssertEqual(message("f(x) = x² + 1", line),
+                           "f est une fonction, définie ligne 1. Donnez son argument entre parenthèses, par exemple f(2).", line)
+        }
+        XCTAssertEqual(evaluate("f(x) = x² + 1", "f =").lines[1].citedLines, [0])
+        // g is not the gravity in a sheet that defines a function g.
+        XCTAssertTrue(message("g(a; b) = a * b", "g =")?.contains("ses arguments entre parenthèses, par exemple g(2; 3)") == true)
+        XCTAssertEqual(value("f(x) = x²", "g ="), "9,80665 m·s⁻²")
+    }
+
     func testNewNotationsAreReadAloud() {
         let names = evaluate("f(x) = x² + 1").names
         XCTAssertEqual(MathSpeech.description("f(3)", names: names), "f de 3")

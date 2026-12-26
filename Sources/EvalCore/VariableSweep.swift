@@ -87,6 +87,18 @@ public enum VariableSweep {
                       resultLineIndex: lines.count - 1, range: range, count: count)
     }
 
+    /// The unit of the values of a function: that of its first value in the range.
+    public static func unit(source: String, function: SheetFunction, range: VariableAdjustmentRange) -> String {
+        for index in 0...8 {
+            let x = range.lowerBound + (range.upperBound - range.lowerBound) * (Double(index) + 0.37) / 9
+            let lines = source + "\n\(function.name)(\(QuantityFormatter.number(x, significantDigits: QuantityFormatter.preciseDigits)))"
+            if let quantity = NotebookEngine().evaluate(lines, advises: false).lines.last?.quantity {
+                return QuantityFormatter.unitSymbol(for: quantity.dimension, in: nil)
+            }
+        }
+        return ""
+    }
+
     /// The runs of consecutive samples: draw each as its own line so that
     /// no segment joins two sides of a gap.
     public static func segments(_ points: [SweepPoint]) -> [[SweepPoint]] {

@@ -17,6 +17,8 @@ public struct SheetRecord: Identifiable, Codable, Sendable, Equatable {
     /// Set once the sheet has been offered an automatic title, or the user named it,
     /// so that an automatic title is requested at most once.
     public var automaticTitleAttempted: Bool
+    /// The folder of the sheet list that holds it, by name. A folder exists as long as it holds a sheet.
+    public var folder: String?
     public var source: String
     public var resultSelection: ResultSelection
     /// Ruler bounds and steps, keyed by the line identities of `resultSelection`.
@@ -33,6 +35,7 @@ public struct SheetRecord: Identifiable, Codable, Sendable, Equatable {
         id: UUID = UUID(),
         customTitle: String? = nil,
         automaticTitleAttempted: Bool = false,
+        folder: String? = nil,
         source: String,
         resultSelection: ResultSelection? = nil,
         adjustmentRanges: [UUID: VariableAdjustmentRange] = [:],
@@ -44,6 +47,7 @@ public struct SheetRecord: Identifiable, Codable, Sendable, Equatable {
         self.id = id
         self.customTitle = customTitle
         self.automaticTitleAttempted = automaticTitleAttempted
+        self.folder = folder
         self.source = source
         self.resultSelection = resultSelection ?? ResultSelection(source: source)
         self.adjustmentRanges = adjustmentRanges
@@ -124,9 +128,22 @@ public struct SheetRecord: Identifiable, Codable, Sendable, Equatable {
 
     /// A copy with its own identity, titled « Titre – copie ».
     public func duplicate(id: UUID = UUID(), now: Date = Date()) -> SheetRecord {
-        SheetRecord(id: id, customTitle: displayTitle + localized(" – copie", en: " – copy", es: " – copia"), source: source,
+        SheetRecord(id: id, customTitle: displayTitle + localized(" – copie", en: " – copy", es: " – copia"),
+                    folder: folder, source: source,
                     resultSelection: resultSelection, adjustmentRanges: adjustmentRanges,
                     manualStepIDs: manualStepIDs, createdAt: now)
+    }
+
+    /// True for a new sheet left as it was created: empty, without a title, never edited.
+    public var isUntouched: Bool {
+        source.isEmpty && customTitle == nil && modifiedAt == createdAt
+    }
+
+    /// The sheet as it is, under another identity: what is kept of a sheet before it is cleared.
+    public func snapshot(id: UUID = UUID()) -> SheetRecord {
+        SheetRecord(id: id, customTitle: customTitle ?? displayTitle, automaticTitleAttempted: true, folder: folder,
+                    source: source, resultSelection: resultSelection, adjustmentRanges: adjustmentRanges,
+                    manualStepIDs: manualStepIDs, createdAt: createdAt, modifiedAt: modifiedAt)
     }
 
     // MARK: Library preview
@@ -197,7 +214,7 @@ public struct SheetRecord: Identifiable, Codable, Sendable, Equatable {
     // MARK: Coding
 
     private enum CodingKeys: String, CodingKey {
-        case id, customTitle, automaticTitleAttempted, source, resultSelection, adjustmentRanges, manualStepIDs
+        case id, customTitle, automaticTitleAttempted, folder, source, resultSelection, adjustmentRanges, manualStepIDs
         case createdAt, modifiedAt, schemaVersion
     }
 
@@ -209,6 +226,7 @@ public struct SheetRecord: Identifiable, Codable, Sendable, Equatable {
         customTitle = try values.decodeIfPresent(String.self, forKey: .customTitle)
         // Absent from files written before automatic titles.
         automaticTitleAttempted = (try? values.decodeIfPresent(Bool.self, forKey: .automaticTitleAttempted)) ?? false
+        folder = (try? values.decodeIfPresent(String.self, forKey: .folder)) ?? nil
         source = try values.decode(String.self, forKey: .source)
         createdAt = try values.decode(Date.self, forKey: .createdAt)
         modifiedAt = try values.decodeIfPresent(Date.self, forKey: .modifiedAt) ?? createdAt
@@ -240,6 +258,7 @@ public struct SheetRecord: Identifiable, Codable, Sendable, Equatable {
         if automaticTitleAttempted {
             try values.encode(true, forKey: .automaticTitleAttempted)
         }
+        try values.encodeIfPresent(folder, forKey: .folder)
         try values.encode(source, forKey: .source)
         try values.encode(resultSelection, forKey: .resultSelection)
         try values.encode(Dictionary(uniqueKeysWithValues: adjustmentRanges.map { ($0.key.uuidString, $0.value) }),
