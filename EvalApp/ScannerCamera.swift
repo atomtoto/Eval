@@ -30,7 +30,7 @@ final class ScannerCamera {
     @ObservationIgnored private var rotationObservation: NSKeyValueObservation?
     /// The delegate of the photo being taken, which the output holds only weakly.
     @ObservationIgnored private var pendingCapture: PhotoCapture?
-    @ObservationIgnored private var watch: Task<Void, Never>?
+    @ObservationIgnored private var observers: [any NSObjectProtocol] = []
 
     /// Asks for the camera if needed, then starts the session. Without a camera, nothing is asked.
     func start() async {
@@ -90,17 +90,14 @@ final class ScannerCamera {
 
     /// Follows the interruptions and the errors of the session, until the scanner closes.
     private func watchSession() {
-        watch = Task { [weak self, session] in
-            await withTaskGroup(of: Void.self) { group in
-                for (name, state) in [(AVCaptureSession.wasInterruptedNotification, State.interrupted),
-                                      (AVCaptureSession.interruptionEndedNotification, .running),
-                                      (AVCaptureSession.runtimeErrorNotification, .failed)] {
-                    let center = NotificationCenter.default
-                    let events = center.notifications(named: name, object: session).map { _ in }
-                    group.addTask { @MainActor in
-                        for await _ in events { self?.sessionChanged(to: state) }
-                    }
-                }
+        let events: [(Notification.Name, State)] = [
+            (AVCaptureSession.wasInterruptedNotification, .interrupted),
+            (AVCaptureSession.interruptionEndedNotification, .running),
+            (AVCaptureSession.runtimeErrorNotification, .failed)
+        ]
+        observers = events.map { name, state in
+            NotificationCenter.default.addObserver(forName: name, object: session, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.sessionChanged(to: state) }
             }
         }
     }
@@ -113,8 +110,8 @@ final class ScannerCamera {
     }
 
     func stop() {
-        watch?.cancel()
-        watch = nil
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
         if isTorchOn { toggleTorch() }
         let running = SessionHandle(session)
         Task.detached { running.session.stopRunning() }

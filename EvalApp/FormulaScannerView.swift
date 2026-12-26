@@ -139,7 +139,8 @@ struct FormulaScannerView: View {
                 frozenPicture(frozen)
             }
             if hasPicture {
-                ReadingFrame(rect: $frame, limits: photo == nil ? limits : photoRect, zoom: usesCamera ? zoom : nil) {
+                ReadingFrame(rect: $frame, limits: photo == nil ? limits : photoRect,
+                             zoom: usesCamera ? { zoom(by: $0) } : nil) {
                     frameAdjusted(limits: limits)
                 }
                 .allowsHitTesting(!isReading)
@@ -174,9 +175,9 @@ struct FormulaScannerView: View {
             .accessibilityHidden(true)
     }
 
-    /// VoiceOver's zoom, which has no pinch over the camera: by half or twice.
-    private func zoom(_ direction: AccessibilityZoomGestureAction.Direction) {
-        camera.zoom(to: camera.zoomFactor * (direction == .zoomIn ? 1.5 : 1 / 1.5))
+    /// The zoom of VoiceOver, which has no pinch over the camera.
+    private func zoom(by factor: CGFloat) {
+        camera.zoom(to: camera.zoomFactor * factor)
         VoiceOverAnnouncement.post(String(localized: "Zoom \(Double(camera.zoomFactor).formatted(.number.precision(.fractionLength(1))))"))
     }
 
@@ -551,7 +552,7 @@ private struct ReadingFrame: View {
     /// Where the frame may go; it stays centered in it.
     let limits: CGRect
     /// Zooms the camera for VoiceOver; nil over a photo, which does not zoom.
-    var zoom: ((AccessibilityZoomGestureAction.Direction) -> Void)?
+    var zoom: ((CGFloat) -> Void)?
     /// Called when a corner or an edge is let go.
     let adjusted: () -> Void
     @State private var startSize: CGSize?
@@ -621,8 +622,8 @@ private struct ReadingFrame: View {
         }
         .accessibilityActions {
             if let zoom {
-                Button("Zoom avant") { zoom(.zoomIn) }
-                Button("Zoom arrière") { zoom(.zoomOut) }
+                Button("Zoom avant") { zoom(1.5) }
+                Button("Zoom arrière") { zoom(1 / 1.5) }
             }
         }
     }
