@@ -40,4 +40,16 @@ final class PadChecks: Checks {
         row("Courbes").tap()
         shot("P7 one chosen")
     }
+
+    func test04References() throws {
+        XCUIDevice.shared.orientation = .portrait
+        try install([.energy])
+        launch()
+        button("Références").tap()
+        appears(app.searchFields.firstMatch, "the search field of the constants")
+        shot("P8 references")
+        tap(button("Unités"), "Unités")
+        appears(app.searchFields.firstMatch, "the search field of the units")
+        shot("P9 units")
+    }
 }
