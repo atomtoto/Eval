@@ -53,21 +53,7 @@ public final class MathLineEditor {
     public func deleteBackward() { state.deleteBackward() }
 
     /// A name never fuses with its neighbours: after an operand it is multiplied.
-    public func insertName(_ name: String) {
-        let items = state.cursorRow.items, offset = state.cursor.offset
-        var text = name
-        if offset > 0 {
-            if case .symbol(let character) = items[offset - 1] {
-                if character.isLetter || character.isNumber || character == "_" || character == ")" { text = " * " + text }
-            } else {
-                text = " * " + text
-            }
-        }
-        if offset < items.count, case .symbol(let character) = items[offset], character.isLetter || character.isNumber {
-            text += " "
-        }
-        state.insert(text)
-    }
+    public func insertName(_ name: String) { state.insertName(name) }
 
     /// A key of the bar or the keyboard: `fraction`, `power`, `radical`, `root`,
     /// `left`, `right`, `up`, `down`, `start` or `end`. Returns false when it did nothing.

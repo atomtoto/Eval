@@ -73,6 +73,9 @@ final class MathSpeechTests: XCTestCase {
             "sin(x) + 1": "sinus de x plus 1",
             "sin(x + 1)": "sinus de parenthèse x plus 1 fin de parenthèse",
             "sin(2 * theta)": "sinus de parenthèse 2 fois theta fin de parenthèse",
+            "OA' / 2": "OA prime sur 2",
+            "x'' * 2": "x prime prime fois 2",
+            "2 tonnes + 3 semaines": "2 tonnes plus 3 semaines",
             "sin(30 deg)": "sinus de 30 degrés",
             "sqrt(sqrt(x))": "racine carrée de racine carrée de x",
             "sqrt(G * M / r)":

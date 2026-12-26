@@ -202,6 +202,16 @@ final class NotationTests: XCTestCase {
         }
     }
 
+    func testANameMayEndWithAPrime() {
+        XCTAssertEqual(value("f' = 10 cm", "OA = -30 cm", "OA' = 1/(1/f' + 1/OA)", "OA'/OA"), "−0,5")
+        // Every keyboard has its own prime.
+        XCTAssertEqual(value("x' = 2", "x’ + x′"), "4")
+        XCTAssertEqual(value("x = 1", "x' = 2", "x'' = 3", "x + 10 x' + 100 x''"), "321")
+        XCTAssertEqual(value("f(x) = x²", "f'(x) = 2x", "f'(3)"), "6")
+        XCTAssertEqual(value("l'énergie = 5 J", "l’énergie * 2"), "10 J")
+        XCTAssertNotNil(message("' = 2"))
+    }
+
     func testAConstantTakesANameThatTheSheetLeavesFree() throws {
         func name(_ id: String, _ source: String) throws -> String {
             SheetNames(source: source).name(of: try XCTUnwrap(ConstantCatalog.lookup(id)))

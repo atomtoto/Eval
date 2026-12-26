@@ -264,28 +264,10 @@ struct MathEditorView: View {
         case .up: state.moveUp()
         case .down: state.moveDown()
         case .text(let text): state.insert(text)
-        case .name(let name): insertName(name)
+        case .name(let name): state.insertName(name)
         }
         clearField()
         write()
-    }
-
-    /// A name never fuses with its neighbours: after an operand it is multiplied.
-    private func insertName(_ name: String) {
-        let items = state.cursorRow.items, offset = state.cursor.offset
-        var text = name
-        if offset > 0 {
-            switch items[offset - 1] {
-            case .symbol(let character):
-                if character.isLetter || character.isNumber || character == "_" || character == ")" { text = " * " + text }
-            default:
-                text = " * " + text
-            }
-        }
-        if offset < items.count, case .symbol(let character) = items[offset], character.isLetter || character.isNumber {
-            text += " "
-        }
-        state.insert(text)
     }
 
     // MARK: Accessibility

@@ -209,6 +209,22 @@ final class MathEditingTests: XCTestCase {
         XCTAssertEqual(state.source, "√(2) m")
     }
 
+    func testAnInsertedNameIsAFactor() {
+        func inserting(_ name: String, after typed: String, before next: String = "") -> String {
+            var state = MathEditorState(source: "")
+            state.insert(typed)
+            state.insert(next)
+            for _ in next { state.moveLeft() }
+            state.insertName(name)
+            return state.source
+        }
+        XCTAssertEqual(inserting("m", after: ""), "m")
+        XCTAssertEqual(inserting("m", after: "v"), "v * m")
+        XCTAssertEqual(inserting("m", after: "f'"), "f' * m")
+        XCTAssertEqual(inserting("m", after: "2 + "), "2 + m")
+        XCTAssertEqual(inserting("m", after: "", before: "v"), "m v")
+    }
+
     func testFractionCapturesTheOperandBeforeTheCursor() {
         var state = typed("a+")
         state.insertFraction()

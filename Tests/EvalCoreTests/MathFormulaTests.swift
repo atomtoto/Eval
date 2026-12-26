@@ -86,6 +86,8 @@ final class MathFormulaTests: XCTestCase {
         XCTAssertEqual(MathNotation.formula("sin(theta)"), .row([
             .atom("sin"), .parentheses(.atom("θ"))
         ]))
+        for source in ["OA'", "OA’", "OA′"] { XCTAssertEqual(MathNotation.formula(source), .atom("OA′")) }
+        XCTAssertEqual(MathNotation.formula("theta'"), .atom("θ′"))
         XCTAssertEqual(MathNotation.formula("log10(x)"), .row([
             .atom("log₁₀"), .parentheses(.atom("x"))
         ]))

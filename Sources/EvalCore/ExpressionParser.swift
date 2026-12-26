@@ -803,11 +803,14 @@ struct ExpressionParser {
             || character == "π" || character == "√" || character == "∆"
     }
 
-    /// √ and ° end a name: a√2 is a·√2 and θ° is θ·°. ∞ only follows, as in R_∞.
+    /// √ and ° end a name: a√2 is a·√2 and θ° is θ·°. ∞ only follows, as in R_∞, and so do primes.
     private static func isIdentifierContinuation(_ character: Character) -> Bool {
         (isIdentifierStart(character) && character != "√" && character != "°")
-            || "0123456789₀₁₂₃₄₅₆₇₈₉∞".contains(character)
+            || "0123456789₀₁₂₃₄₅₆₇₈₉∞".contains(character) || isPrime(character)
     }
+
+    /// The prime of f′ or OA′, which keyboards write as an apostrophe.
+    static func isPrime(_ character: Character) -> Bool { character == "'" || character == "’" || character == "′" }
 
     private static let superscriptDigits: [Character: Character] = [
         "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4",
@@ -925,6 +928,11 @@ struct ExpressionParser {
                 } else {
                     result.append(Token(kind: .identifier(names.spelling(of: name)), column: column, hasLeadingWhitespace: isSpaced))
                 }
+            } else if character.isCurrencySymbol {
+                throw failure(localized(
+                    "Eval ne connaît pas les monnaies : écrivez le nombre sans « \(character) ».",
+                    en: "Eval does not know currencies: write the number without “\(character)”.",
+                    es: "Eval no conoce las monedas: escribe el número sin «\(character)»."), at: column - 1)
             } else {
                 throw failure(localized(
                     "Caractère « \(character) » non reconnu.",

@@ -91,8 +91,9 @@ public enum MathSpeech {
         for part in identifier.split(separator: "_", omittingEmptySubsequences: false) {
             var spoken = ""
             for character in part {
-                if let greek = localGreekNames[character] ?? greekNames[character] {
-                    spoken += (spoken.isEmpty || spoken.hasSuffix(" ") ? "" : " ") + greek + " "
+                let prime = ExpressionParser.isPrime(character) ? localized("prime", en: "prime", es: "prima") : nil
+                if let word = prime ?? localGreekNames[character] ?? greekNames[character] {
+                    spoken += (spoken.isEmpty || spoken.hasSuffix(" ") ? "" : " ") + word + " "
                 } else if let digit = subscripts[character] {
                     spoken.append(digit)
                 } else {
@@ -172,7 +173,7 @@ public enum MathSpeech {
 
     private static let feminineUnits: Set<String> = [
         "seconde", "minute", "heure", "année", "année-lumière", "calorie", "atmosphère normale",
-        "livre", "livre-force", "mole", "candela", "partie par million"
+        "livre", "livre-force", "mole", "candela", "partie par million", "semaine", "tonne", "once"
     ]
 
     /// The catalogue name of a unit symbol, lowercase, in the plural when asked.

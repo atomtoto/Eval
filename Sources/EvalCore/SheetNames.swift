@@ -32,8 +32,8 @@ public struct SheetNames: Hashable, Sendable {
     var functions: [String: SheetFunction] = [:]
     /// The names asked for alone, as in `x =`.
     private var requested: Set<String> = []
-    /// The names above that hold Greek letters, by what they look like: the first one written.
-    private var greekNames: [String: String] = [:]
+    /// The names above that can be typed in several ways, by what they look like: the first one written.
+    private var spellings: [String: String] = [:]
 
     public init() {}
 
@@ -57,15 +57,15 @@ public struct SheetNames: Hashable, Sendable {
         }
         requested = Set(asked)
         for name in declared + functions.keys.sorted() + asked {
-            guard let appearance = MathNotation.greekAppearance(of: name), greekNames[appearance] == nil else { continue }
-            greekNames[appearance] = name
+            guard let appearance = MathNotation.appearance(of: name), spellings[appearance] == nil else { continue }
+            spellings[appearance] = name
         }
     }
 
     /// The name that a word stands for. `theta` and `θ` look alike on the sheet, so they are one
     /// name, written as the sheet first does, even when it is also the name of a constant.
     func spelling(of word: String) -> String {
-        guard !greekNames.isEmpty, let name = MathNotation.greekAppearance(of: word).flatMap({ greekNames[$0] }) else { return word }
+        guard !spellings.isEmpty, let name = MathNotation.appearance(of: word).flatMap({ spellings[$0] }) else { return word }
         // 5 Ω stays a resistance where Omega is declared.
         return variables.contains(word) || UnitCatalog.lookup(word) == nil ? name : word
     }
@@ -74,8 +74,8 @@ public struct SheetNames: Hashable, Sendable {
     func inside(_ function: SheetFunction) -> SheetNames {
         var names = self
         for parameter in function.parameters {
-            guard let appearance = MathNotation.greekAppearance(of: parameter) else { continue }
-            names.greekNames[appearance] = parameter
+            guard let appearance = MathNotation.appearance(of: parameter) else { continue }
+            names.spellings[appearance] = parameter
         }
         return names
     }

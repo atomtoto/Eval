@@ -194,6 +194,21 @@ extension MathEditorState {
         }
     }
 
+    /// Types a name, which never fuses with its neighbours: after an operand it is multiplied.
+    public mutating func insertName(_ name: String) {
+        let items = cursorRow.items, offset = cursor.offset
+        var text = name
+        if offset > 0 {
+            if case .symbol(let character) = items[offset - 1] {
+                if MathSerialization.isNameCharacter(character) || character == ")" { text = " * " + text }
+            } else {
+                text = " * " + text
+            }
+        }
+        if offset < items.count, case .symbol(let character) = items[offset], MathSerialization.isNameCharacter(character) { text += " " }
+        insert(text)
+    }
+
     /// Makes a fraction whose numerator is the operand just before the cursor
     /// (a name or number, a parenthesized group with its function name, a
     /// structure, each with its exponents), then edits the denominator; with no
@@ -619,7 +634,7 @@ enum MathSerialization {
     private static let operators: Set<Character> = ["+", "-", "−", "–", "*", "×", "·", "⋅", "/", "÷", ";", "=", "→", ">", "<"]
 
     static func isNameCharacter(_ character: Character) -> Bool {
-        character.isLetter || character.isNumber || "_°µΩℏπ∞".contains(character)
+        character.isLetter || character.isNumber || "_°µΩℏπ∞".contains(character) || ExpressionParser.isPrime(character)
     }
 
     /// A character of a name or a number, including its decimal separator.

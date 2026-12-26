@@ -118,8 +118,8 @@ public enum FormulaInsertion {
         return false
     }
 
-    /// Letters, digits, underscores and decimal points continue a name or number.
+    /// Letters, digits, underscores, primes and decimal points continue a name or number.
     private static func joinsNames(_ character: Character) -> Bool {
-        character.isLetter || character.isNumber || character == "_" || character == "."
+        character.isLetter || character.isNumber || character == "_" || character == "." || ExpressionParser.isPrime(character)
     }
 }

@@ -116,7 +116,17 @@ public enum UnitCatalog: Sendable {
         unit("ft", "Pied", .length, scale: 0.3048),
         unit("mi", "Mille", .length, scale: 1_609.344),
         unit("lb", "Livre", .mass, scale: 0.453_592_37),
-        unit("lbf", "Livre-force", force, scale: 4.448_221_615_260_5)
+        unit("lbf", "Livre-force", force, scale: 4.448_221_615_260_5),
+        // Everyday units. A word stands for those whose symbol is left to variables: t, in, kn.
+        unit("semaine", "Semaine", .time, scale: 604_800),
+        unit("tonne", "Tonne", .mass, scale: 1_000),
+        unit("oz", "Once", .mass, scale: 0.028_349_523_125),
+        unit("pouce", "Pouce", .length, scale: 0.0254),
+        unit("yd", "Yard", .length, scale: 0.9144),
+        unit("ha", "Hectare", .length.scaled(by: 2), scale: 1e4),
+        unit("acre", "Acre", .length.scaled(by: 2), scale: 4_046.856_422_4),
+        unit("mph", "Mille par heure", .length - .time, scale: 0.447_04),
+        unit("nœud", "Nœud", .length - .time, scale: 1_852.0 / 3_600)
     ]
 
     /// Prefixes a unit accepts; a unit that is absent accepts every SI prefix.
@@ -129,7 +139,8 @@ public enum UnitCatalog: Sendable {
         "Wh": ["m", "k", "M", "G", "T"], "Ah": ["m"],
         "Å": [], "ly": [], "pc": ["k", "M", "G"], "Da": ["k", "M"],
         "jour": [], "an": [], "tr": [], "rpm": [], "%": [], "ppm": [],
-        "ft": [], "mi": [], "lb": [], "lbf": []
+        "ft": [], "mi": [], "lb": [], "lbf": [], "semaine": [], "tonne": [], "oz": [], "pouce": [], "yd": [],
+        "ha": [], "acre": [], "mph": [], "nœud": []
     ]
 
     /// The symbol of the current language for a unit or a unit expression of the catalog.
@@ -174,6 +185,12 @@ public enum UnitCatalog: Sendable {
         "minute": "min", "°": "deg", "degree": "deg", "angstrom": "Å", "day": "jour",
         "yr": "an", "year": "an", "rev": "tr", "día": "jour", "año": "an",
         "degC": "°C", "celsius": "°C", "Celsius": "°C", "degF": "°F", "fahrenheit": "°F", "Fahrenheit": "°F",
+        // Units written as words take their plural.
+        "jours": "jour", "days": "jour", "días": "jour", "ans": "an", "years": "an", "años": "an",
+        "semaines": "semaine", "week": "semaine", "weeks": "semaine", "semana": "semaine", "semanas": "semaine",
+        "tonnes": "tonne", "tonelada": "tonne", "toneladas": "tonne", "acres": "acre",
+        "pouces": "pouce", "inch": "pouce", "inches": "pouce", "pulgada": "pouce", "pulgadas": "pouce",
+        "nœuds": "nœud", "noeud": "nœud", "noeuds": "nœud", "knot": "nœud", "knots": "nœud", "nudo": "nœud", "nudos": "nœud",
         "kl": "kL", "hl": "hL", "dl": "dL", "cl": "cL", "ml": "mL",
         "µl": "µL", "μl": "µL", "ul": "µL"
     ]
@@ -208,8 +225,9 @@ public enum UnitCatalog: Sendable {
 
     /// Unit expressions offered by an "Afficher en" menu, in presentation order.
     private static let displaySuggestionSymbols = [
-        "km/h", "m/s", "km", "m", "cm", "mm", "µm", "nm", "Å", "au", "ly", "pc", "ft", "mi",
-        "kg", "g", "mg", "lb", "Da", "s", "min", "h", "jour", "an", "ms", "µs", "K", "°C", "°F",
+        "km/h", "m/s", "mph", "nœud", "km", "m", "cm", "mm", "µm", "nm", "Å", "au", "ly", "pc", "ft", "pouce", "yd", "mi",
+        "km²", "ha", "m²", "cm²", "mm²",
+        "kg", "g", "mg", "tonne", "lb", "oz", "Da", "s", "min", "h", "jour", "semaine", "an", "ms", "µs", "K", "°C", "°F",
         "J", "kJ", "MJ", "Wh", "kWh", "cal", "kcal", "eV", "keV", "MeV", "W", "kW", "MW",
         "N", "kN", "lbf", "Pa", "kPa", "hPa", "bar", "mbar", "atm", "mmHg",
         "L", "mL", "g/cm³", "kg/m³", "mol/L", "Hz", "kHz", "MHz", "rad/s", "tr/min", "Bq",
@@ -221,6 +239,9 @@ public enum UnitCatalog: Sendable {
         displaySuggestionSymbols.compactMap { symbol in
             NotebookEngine.unitQuantity(of: symbol).map { (symbol, $0.dimension) }
         }
+
+    /// Whether a unit is common: mg, but not Gm.
+    static func isEveryday(_ symbol: String) -> Bool { displaySuggestionSymbols.contains(symbol) }
 
     /// Curated units for displaying a result of this dimension with `->`.
     /// Dimensionally identical units (Hz, rad/s, Bq) are all offered: only the

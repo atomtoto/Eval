@@ -242,18 +242,22 @@ public enum MathNotation {
     /// Signs that look like letters of `greek`, such as ∆, which Mac keyboards type for Δ.
     private static let lookalikes: [Character: Character] = ["∆": "Δ", "µ": "μ", "ϵ": "ε", "ϑ": "θ", "ϕ": "φ", "ħ": "ℏ"]
 
-    /// What a name with a Greek letter looks like on the sheet: the same for `theta` and `θ`, or for
-    /// `mu_0`, `μ_0` and `μ₀`. Nil for any other name.
-    static func greekAppearance(of name: String) -> String? {
+    /// What a name that can be typed in several ways looks like on the sheet: the same for `theta` and
+    /// `θ`, for `mu_0`, `μ_0` and `μ₀`, or for `f'` and `f’`. Nil for any other name.
+    static func appearance(of name: String) -> String? {
         let isASCII = name.utf8.allSatisfy { $0 < 0x80 }
         let drawn = symbol(isASCII ? name : String(name.map { lookalikes[$0] ?? $0 }))
         // Only `symbol` turns an ASCII name into something else.
         if isASCII { return drawn == name ? nil : drawn }
-        return drawn.contains { greekLetters.contains(String($0)) } ? drawn : nil
+        return drawn.contains { $0 == "′" || greekLetters.contains(String($0)) } ? drawn : nil
     }
 
     private static func symbol(_ identifier: String) -> String {
         if let exact = greek[identifier] { return exact }
+        if let prime = identifier.firstIndex(where: ExpressionParser.isPrime) {
+            // θ′, and A′B′ whose letters are two points.
+            return symbol(String(identifier[..<prime])) + identifier[prime...].map { ExpressionParser.isPrime($0) ? "′" : $0 }
+        }
         let pieces = identifier.split(separator: "_", omittingEmptySubsequences: false).map(String.init)
         if pieces.count == 2, let base = greek[pieces[0]] ?? (greekLetters.contains(pieces[0]) ? pieces[0] : nil),
            !pieces[1].isEmpty, pieces[1].allSatisfy({ "0123456789".contains($0) }) {

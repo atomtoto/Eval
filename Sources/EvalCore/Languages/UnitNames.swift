@@ -10,8 +10,13 @@ struct UnitName: Sendable {
 }
 
 extension UnitCatalog {
-    static let englishSymbols = ["jour": "day", "an": "yr", "tr": "rev", "tr/min": "rpm"]
-    static let spanishSymbols = ["jour": "día", "an": "año", "tr": "rev", "tr/min": "rpm"]
+    static let englishSymbols = [
+        "jour": "day", "an": "yr", "tr": "rev", "tr/min": "rpm", "semaine": "week", "pouce": "inch", "nœud": "knot"
+    ]
+    static let spanishSymbols = [
+        "jour": "día", "an": "año", "tr": "rev", "tr/min": "rpm", "semaine": "semana", "pouce": "pulgada", "nœud": "nudo",
+        "tonne": "tonelada"
+    ]
 
     static let englishPrefixes = [
         "da": "deca", "Q": "quetta", "R": "ronna", "Y": "yotta", "Z": "zetta", "E": "exa", "P": "peta", "T": "tera",
@@ -49,7 +54,11 @@ extension UnitCatalog {
         "an": UnitName("Year", "Years"), "tr": UnitName("Revolution", "Revolutions"),
         "rpm": UnitName("Revolution per minute", "Revolutions per minute"), "%": UnitName("Percent", "Percent"),
         "ppm": UnitName("Part per million", "Parts per million"), "ft": UnitName("Foot", "Feet"),
-        "mi": UnitName("Mile", "Miles"), "lb": UnitName("Pound", "Pounds"), "lbf": UnitName("Pound-force", "Pounds-force")
+        "mi": UnitName("Mile", "Miles"), "lb": UnitName("Pound", "Pounds"), "lbf": UnitName("Pound-force", "Pounds-force"),
+        "semaine": UnitName("Week", "Weeks"), "tonne": UnitName("Metric ton", "Metric tons"),
+        "oz": UnitName("Ounce", "Ounces"), "pouce": UnitName("Inch", "Inches"), "yd": UnitName("Yard", "Yards"),
+        "ha": UnitName("Hectare", "Hectares"), "acre": UnitName("Acre", "Acres"),
+        "mph": UnitName("Mile per hour", "Miles per hour"), "nœud": UnitName("Knot", "Knots")
     ]
 
     static let spanishNames: [String: UnitName] = [
@@ -75,6 +84,10 @@ extension UnitCatalog {
         "rpm": UnitName("Revolución por minuto", "Revoluciones por minuto"), "%": UnitName("Por ciento", "Por ciento"),
         "ppm": UnitName("Parte por millón", "Partes por millón"), "ft": UnitName("Pie", "Pies"),
         "mi": UnitName("Milla", "Millas"), "lb": UnitName("Libra", "Libras"),
-        "lbf": UnitName("Libra-fuerza", "Libras-fuerza")
+        "lbf": UnitName("Libra-fuerza", "Libras-fuerza"), "semaine": UnitName("Semana", "Semanas"),
+        "tonne": UnitName("Tonelada", "Toneladas"), "oz": UnitName("Onza", "Onzas"),
+        "pouce": UnitName("Pulgada", "Pulgadas"), "yd": UnitName("Yarda", "Yardas"),
+        "ha": UnitName("Hectárea", "Hectáreas"), "acre": UnitName("Acre", "Acres"),
+        "mph": UnitName("Milla por hora", "Millas por hora"), "nœud": UnitName("Nudo", "Nudos")
     ]
 }

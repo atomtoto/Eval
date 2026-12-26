@@ -211,14 +211,20 @@ final class PhysicalCatalogTests: XCTestCase {
             ("Da", 1.660_539_068_92e-27, .mass), ("jour", 86_400, .time), ("an", 31_557_600, .time),
             ("tr", 2 * Double.pi, .dimensionless), ("rpm", 2 * Double.pi / 60, Dim(time: -1)),
             ("%", 0.01, .dimensionless), ("ppm", 1e-6, .dimensionless), ("ft", 0.3048, .length),
-            ("mi", 1_609.344, .length), ("lb", 0.453_592_37, .mass), ("lbf", 4.448_221_615_260_5, force)
+            ("mi", 1_609.344, .length), ("lb", 0.453_592_37, .mass), ("lbf", 4.448_221_615_260_5, force),
+            ("pouce", 0.0254, .length), ("yd", 0.9144, .length), ("oz", 0.028_349_523_125, .mass), ("tonne", 1_000, .mass),
+            ("semaine", 604_800, .time), ("ha", 10_000, Dim(length: 2)), ("acre", 4_046.856_422_4, Dim(length: 2)),
+            ("mph", 0.447_04, Dim(length: 1, time: -1)), ("nœud", 1_852.0 / 3_600, Dim(length: 1, time: -1))
         ]
         for (symbol, value, dimension) in expected {
             let unit = try XCTUnwrap(UnitCatalog.lookup(symbol), symbol)
             XCTAssertEqual(unit.quantity.value, value, accuracy: abs(value) * 1e-15, symbol)
             XCTAssertTrue(unit.quantity.dimension.isEquivalent(to: dimension), symbol)
         }
-        for (alias, symbol) in [("angstrom", "Å"), ("day", "jour"), ("yr", "an"), ("year", "an")] {
+        for (alias, symbol) in [("angstrom", "Å"), ("day", "jour"), ("yr", "an"), ("year", "an"), ("jours", "jour"), ("days", "jour"),
+                                ("días", "jour"), ("años", "an"), ("weeks", "semaine"), ("semanas", "semaine"), ("inch", "pouce"),
+                                ("inches", "pouce"), ("pulgadas", "pouce"), ("tonnes", "tonne"), ("toneladas", "tonne"), ("knots", "nœud"),
+                                ("noeuds", "nœud"), ("nudos", "nœud")] {
             XCTAssertEqual(UnitCatalog.lookup(alias)?.quantity, UnitCatalog.lookup(symbol)?.quantity, alias)
         }
         XCTAssertEqual(try XCTUnwrap(UnitCatalog.lookup("Da")).quantity.value,
@@ -233,7 +239,8 @@ final class PhysicalCatalogTests: XCTestCase {
         for symbol in ["kpc", "Mpc", "kDa", "mTorr", "hPa", "kbar", "MWh"] {
             XCTAssertNotNil(UnitCatalog.lookup(symbol), symbol)
         }
-        for symbol in ["kmi", "Min", "kft", "kan", "Matm", "hbar", "Mbar", "mcal", "kly", "mmmHg", "kjour", "k%", "mrpm"] {
+        for symbol in ["kmi", "Min", "kft", "kan", "Matm", "hbar", "Mbar", "mcal", "kly", "mmmHg", "kjour", "k%", "mrpm",
+                       "ktonne", "kha", "moz", "kpouce", "kmph"] {
             XCTAssertNil(UnitCatalog.lookup(symbol), symbol)
         }
         for symbol in ["mbar", "hPa", "kWh", "MWh", "mAh", "kcal", "kpc", "Mpc", "kDa", "mTorr"] {
