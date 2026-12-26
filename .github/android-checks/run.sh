@@ -7,7 +7,9 @@ tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 image="system-images;android-$api;google_apis;x86_64"
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
 sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-yes 2> /dev/null | "$tools/sdkmanager" --install platform-tools emulator "$image" > sdk.log 2>&1 || { tail -20 sdk.log; exit 1; }
+# `yes` ends with a broken pipe: only the manager's own status counts.
+yes 2> /dev/null | "$tools/sdkmanager" --install platform-tools emulator "$image" > sdk.log 2>&1
+[ "${PIPESTATUS[1]}" = 0 ] || { tail -20 sdk.log; exit 1; }
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 echo no | "$tools/avdmanager" create avd -n checks -k "$image" -d pixel_6 --force > avd.log 2>&1 || { cat avd.log; exit 1; }
 emulator -avd checks -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 \
