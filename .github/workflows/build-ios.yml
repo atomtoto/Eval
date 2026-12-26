@@ -28,14 +28,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Build for the simulator
+        shell: bash
         run: |
-          set -o pipefail
+          set +e
           xcodebuild -version
           xcodebuild build -project Eval.xcodeproj -scheme Eval -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES > build.log 2>&1 || status=$?
-          # Each distinct problem of the app's own files becomes an annotation.
-          grep -E "^/.*: (error|warning): " build.log | sort -u | grep -v "/SourcePackages/" | head -50 \
-            | sed -E "s|^$GITHUB_WORKSPACE/||; s|^([^:]+):([0-9]+):([0-9]+): (error\|warning): (.*)$|::\4 file=\1,line=\2,col=\3::\5|"
-          grep -E "error:|BUILD (SUCCEEDED|FAILED)" build.log | sort -u | head -40
-          exit ${status:-0}
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES > build.log 2>&1
+          status=$?
+          echo "xcodebuild: $status"
+          grep -E ": (error|warning): |^error: |BUILD (SUCCEEDED|FAILED)" build.log | sort -u | grep -v "/SourcePackages/" \
+            | sed "s|$GITHUB_WORKSPACE/||" | head -120
+          exit $status
+      - name: Available simulators
+        if: success()
+        run: xcrun simctl list devices available | head -60
