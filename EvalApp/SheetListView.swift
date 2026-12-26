@@ -11,11 +11,12 @@ enum SheetListSetting {
 /// The sheets of this device, in the chosen order, those of each folder under its name.
 struct SheetListView: View {
     @Environment(SheetLibrary.self) private var library
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.undoManager) private var undoManager
     @AppStorage(SheetListSetting.orderKey) private var order = SheetOrder.modified
     @AppStorage(SheetListSetting.closedFoldersKey) private var closedFolders = ""
     @Binding var selection: UUID?
+    /// The list is the sidebar of a wide window, whose own size class is compact.
+    let isBesideSheet: Bool
     var searchRequest = 0
     let open: (UUID) -> Void
     @State private var search = ""
@@ -69,12 +70,12 @@ struct SheetListView: View {
             }
         }
         .navigationTitle("Feuilles")
-        .sidebarTitleFitsToolbar(horizontalSizeClass)
+        .sidebarTitle(isShown: !isBesideSheet || editMode.isEditing)
         .searchable(text: $search, prompt: "Rechercher dans les feuilles")
         .focusesSearch(on: searchRequest)
         .toolbar { toolbarContent(sheets) }
         // The bar of the chosen sheets takes the place of the tabs.
-        .toolbar(editMode.isEditing && horizontalSizeClass == .compact ? .hidden : .automatic, for: .tabBar)
+        .toolbar(editMode.isEditing && !isBesideSheet ? .hidden : .automatic, for: .tabBar)
         .sheet(isPresented: $showsSettings) { SettingsView() }
         .sheet(isPresented: $showsDeletedSheets) { DeletedSheetsView() }
         .sheet(isPresented: $showsUnreadableFiles) { UnreadableFilesView(files: library.unreadableFiles) }
@@ -352,12 +353,12 @@ extension SheetOrder {
 
 private extension View {
     /// Beside a sheet, the iPadOS 26 sidebar shows its title inline between the
-    /// toolbar buttons, where it is reduced to an ellipsis. The Calcul tab
-    /// already names the list there; compact width keeps the large title.
+    /// toolbar buttons, where only one letter of it fits. The Calcul tab already
+    /// names the list there; compact width keeps the large title.
     @ViewBuilder
-    func sidebarTitleFitsToolbar(_ horizontalSizeClass: UserInterfaceSizeClass?) -> some View {
-        if #available(iOS 26, *), horizontalSizeClass == .regular {
-            toolbar(removing: .title)
+    func sidebarTitle(isShown: Bool) -> some View {
+        if #available(iOS 26, *) {
+            toolbar(removing: isShown ? nil : .title)
         } else {
             self
         }
@@ -369,6 +370,8 @@ private struct SheetRow: View {
     @Environment(SheetLibrary.self) private var library
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.significantDigits) private var significantDigits
+    /// Increased on the accent color of the selected row.
+    @Environment(\.backgroundProminence) private var backgroundProminence
     let record: SheetRecord
     let date: Date
     @State private var evaluatedPreview: SheetRecord.ResultPreview?
@@ -414,7 +417,8 @@ private struct SheetRow: View {
                 }
             }
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            // The secondary style is hard to read on the accent color.
+            .foregroundStyle(backgroundProminence == .increased ? HierarchicalShapeStyle.primary : .secondary)
         }
         .accessibilityElement(children: .combine)
         .task(id: PreviewKey(modifiedAt: record.modifiedAt, significantDigits: significantDigits)) {

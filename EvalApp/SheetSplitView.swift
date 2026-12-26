@@ -15,7 +15,8 @@ struct SheetSplitView: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $column) {
-            SheetListView(selection: $selection, searchRequest: searchRequest, open: open)
+            SheetListView(selection: $selection, isBesideSheet: horizontalSizeClass == .regular,
+                          searchRequest: searchRequest, open: open)
         } detail: {
             if let id = selection, let notebook = library.session(for: id) {
                 NotebookView(notebook: notebook, open: open)
