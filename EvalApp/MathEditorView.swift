@@ -17,6 +17,8 @@ struct MathEditorView: View {
     let lineID: UUID
     let focus: FocusState<UUID?>.Binding
     let keyboard: LineKeyboard
+    /// What the names of the sheet stand for, to read `f(3)` as a call.
+    let names: SheetNames
 
     @State private var state: MathEditorState
     /// The text last read from or written to the line: another value comes from
@@ -39,18 +41,20 @@ struct MathEditorView: View {
     private static let padding = 48
     private static let filler = String(repeating: sentinel, count: 2 * padding)
 
-    init(source: Binding<String>, lineID: UUID, focus: FocusState<UUID?>.Binding, keyboard: LineKeyboard) {
+    init(source: Binding<String>, lineID: UUID, focus: FocusState<UUID?>.Binding, keyboard: LineKeyboard,
+         names: SheetNames) {
         _source = source
         self.lineID = lineID
         self.focus = focus
         self.keyboard = keyboard
-        _state = State(initialValue: Self.editingState(source.wrappedValue))
+        self.names = names
+        _state = State(initialValue: Self.editingState(source.wrappedValue, names: names))
         _syncedSource = State(initialValue: source.wrappedValue)
     }
 
     /// A note alone on its line is edited as plain symbols, like the rest of a line.
-    private static func editingState(_ text: String) -> MathEditorState {
-        let state = MathEditorState(source: text)
+    private static func editingState(_ text: String, names: SheetNames) -> MathEditorState {
+        let state = MathEditorState(source: text, names: names)
         guard state.root.isEmpty, !state.comment.isEmpty else { return state }
         return MathEditorState(root: MathRow(text: state.comment))
     }
@@ -229,7 +233,7 @@ struct MathEditorView: View {
             state.insert(String(text.dropFirst(syncedSource.count)))
             write()
         } else {
-            state = Self.editingState(text)
+            state = Self.editingState(text, names: names)
             syncedSource = text
         }
     }
@@ -289,7 +293,7 @@ struct MathEditorView: View {
     private var accessibilityLabel: String {
         let text = state.source
         if text.trimmingCharacters(in: .whitespaces).isEmpty { return String(localized: "Ligne vide") }
-        return MathSpeech.description(text) ?? text
+        return MathSpeech.description(text, names: names) ?? text
     }
 
     /// Where the caret is, simply: in which part of a structure, or where on the line.
@@ -362,7 +366,6 @@ struct MathKeys: View {
                 Button("Descendre", systemImage: "arrow.down") { apply(.down) }
             }
             Section {
-                Button("Égal =") { apply(.text(" = ")) }
                 Button("Multiplier ×") { apply(.text(" * ")) }
                 Button("π") { apply(.name("π")) }
                 Button("Degrés (deg)") { apply(.text(" deg")) }
@@ -377,6 +380,8 @@ struct MathKeys: View {
             Button("Constantes et unités…", systemImage: "books.vertical", action: showReferences)
         }
         .labelStyle(.iconOnly)
+        Button("=") { apply(.text(" = ")) }
+            .accessibilityLabel("Égal")
         // The fraction is in the menu: the / of the keyboard makes one too.
         key(.power, systemImage: "textformat.superscript")
         key(.radical, systemImage: "x.squareroot")

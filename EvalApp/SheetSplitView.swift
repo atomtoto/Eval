@@ -9,6 +9,7 @@ struct SheetSplitView: View {
     @Binding var selection: UUID?
     @Binding var columnVisibility: NavigationSplitViewVisibility
     @Binding var column: NavigationSplitViewColumn
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// Each change asks the search field of the list to take focus.
     var searchRequest = 0
 
@@ -37,6 +38,11 @@ struct SheetSplitView: View {
             library.openSession(for: previous)?.removeUndoSteps(from: undoManager)
             // Leaving a sheet, back to the list or for another one, may name it.
             library.suggestTitleIfNeeded(for: previous)
+            library.discardIfUntouched(previous)
+        }
+        .onChange(of: column) { _, column in
+            // Back to the list on iPhone: no sheet is open, so a tap on any of them opens it.
+            if column == .sidebar, horizontalSizeClass == .compact { selection = nil }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background, let selection { library.suggestTitleIfNeeded(for: selection) }

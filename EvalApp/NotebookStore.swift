@@ -31,6 +31,13 @@ final class NotebookStore {
         }
     }
 
+    /// Puts the sheet in a folder, or out of any (nil). The modification date does not change.
+    func move(toFolder folder: String?) {
+        guard folder != self.folder else { return }
+        self.folder = folder
+        recordDidChange(updatesModificationDate: false)
+    }
+
     /// Ends the automatic naming of the sheet: it takes `title` if it is still
     /// called « Nouvelle feuille » and was not named meanwhile. A nil title only
     /// records the attempt. The modification date does not change.
@@ -73,15 +80,27 @@ final class NotebookStore {
     private(set) var spokenResultPreview: String?
     /// Names declared in the sheet, from the latest evaluation, for the insertion menu.
     private(set) var declaredNames: [String] = []
-    /// Asks the sheet view to scroll to a line that was just added.
+    /// What the names of the sheet stand for, to draw and to read its formulas.
+    private(set) var names = SheetNames()
+    /// True while a message shown in the sheet names another line by its number.
+    private(set) var citesLines = false
+    /// Asks the sheet view to scroll to a line.
     private(set) var revealRequest: RevealRequest?
+    /// The line that a message led to, set apart for a moment.
+    private(set) var highlightedLineID: UUID?
+    /// Set when an undo step was refused, for the window that asked for it.
+    private(set) var undoRefusal: UndoRefusal?
 
     private var text: String
     private var storedTitle: String?
+    @ObservationIgnored private var folder: String?
     @ObservationIgnored private var automaticTitleAttempted: Bool
     private var resultsByLineID: [UUID: EvaluatedLine] = [:]
     @ObservationIgnored private let createdAt: Date
     @ObservationIgnored private var lineIndexByID: [UUID: Int] = [:]
+    /// The lines of the text last evaluated, which the numbers of its messages count.
+    @ObservationIgnored private var evaluatedLineIDs: [UUID] = []
+    @ObservationIgnored private var highlightTask: Task<Void, Never>?
     /// Parsing a declaration evaluates it; unchanged lines reuse the previous parse.
     @ObservationIgnored private var variableCache: [String: AdjustableVariable?] = [:]
     /// The simpler form of each line text met, nil when it is as simple as it gets.
@@ -105,6 +124,7 @@ final class NotebookStore {
         text = record.source
         storedTitle = record.customTitle
         automaticTitleAttempted = record.automaticTitleAttempted
+        folder = record.folder
         createdAt = record.createdAt
         modifiedAt = record.modifiedAt
         displayTitle = record.displayTitle
@@ -118,7 +138,7 @@ final class NotebookStore {
 
     var record: SheetRecord {
         SheetRecord(id: id, customTitle: storedTitle, automaticTitleAttempted: automaticTitleAttempted,
-                    source: text, resultSelection: resultSelection,
+                    folder: folder, source: text, resultSelection: resultSelection,
                     adjustmentRanges: adjustmentRanges, manualStepIDs: manualStepIDs,
                     createdAt: createdAt, modifiedAt: modifiedAt)
     }
@@ -324,7 +344,7 @@ final class NotebookStore {
     func setDisplayUnit(_ symbol: String?, lineID: UUID, undoManager: UndoManager? = nil) {
         guard let index = lineIndexByID[lineID] else { return }
         let current = resultSelection.entries[index].source
-        let updated = LineSyntax(current).replacingConversion(symbol)
+        let updated = LineSyntax(current).replacingConversion(symbol ?? resultsByLineID[lineID]?.explicitSIUnit)
         guard updated != current else { return }
         recording("Changer l’unité d’affichage", undoManager: undoManager) {
             resultSelection.updateSource(updated, at: index)
@@ -337,7 +357,7 @@ final class NotebookStore {
     func simplification(of lineID: UUID) -> String? {
         guard let source = lineSource(of: lineID) else { return nil }
         if let cached = simplificationCache[source] { return cached }
-        let simpler = FormulaSimplifier.simplifiedLine(source)
+        let simpler = FormulaSimplifier.simplifiedLine(source, names: names)
         if simplificationCache.count >= 1_000 { simplificationCache.removeAll() }
         simplificationCache[source] = .some(simpler)
         return simpler
@@ -349,6 +369,41 @@ final class NotebookStore {
         recording("Simplifier la ligne", undoManager: undoManager) {
             resultSelection.updateSource(simpler, at: index)
             source = joinedSource
+        }
+    }
+
+    // MARK: Advice
+
+    /// Writes a line as its advice suggests, as one undo step, or as part of the editing
+    /// of that line. Does nothing once the line has changed.
+    func correctLine(id: UUID, with correction: LineCorrection, undoManager: UndoManager? = nil) {
+        guard let index = lineIndexByID[id], let line = resultsByLineID[id],
+              line.source == resultSelection.entries[index].source,
+              line.advice?.corrections.contains(correction) == true else { return }
+        recording("Corriger la ligne", undoManager: editingLineIDs.contains(id) ? nil : undoManager) {
+            resultSelection.updateSource(correction.source, at: index)
+            setSource(joinedSource, evaluatesImmediately: true)
+        }
+    }
+
+    /// The lines that the message or the advice of a line names, to go to them.
+    func citedLines(for lineID: UUID) -> [IndexedFormulaLine] {
+        guard let cited = resultsByLineID[lineID]?.citedLines, !cited.isEmpty else { return [] }
+        return cited.compactMap { index in
+            guard evaluatedLineIDs.indices.contains(index) else { return nil }
+            return formulaLines.first { $0.id == evaluatedLineIDs[index] }
+        }
+    }
+
+    /// Scrolls to a line that a message names, and sets it apart for a moment.
+    func reveal(lineID: UUID) {
+        guard lineIndexByID[lineID] != nil else { return }
+        revealRequest = RevealRequest(lineID: lineID)
+        highlightedLineID = lineID
+        highlightTask?.cancel()
+        highlightTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled { self?.highlightedLineID = nil }
         }
     }
 
@@ -377,6 +432,11 @@ final class NotebookStore {
     /// The position of a line in the sheet, if it still exists.
     func lineIndex(of lineID: UUID) -> Int? {
         lineIndexByID[lineID]
+    }
+
+    /// The number of a line, as the sheet shows it: blank lines do not count.
+    func lineNumber(of lineID: UUID) -> Int? {
+        formulaLines.first { $0.id == lineID }?.number
     }
 
     /// The text of a line, if it still exists.
@@ -457,9 +517,7 @@ final class NotebookStore {
     private func restore(_ earlier: SheetState, ifCurrentIs expected: SheetState, named name: LocalizedStringResource,
                          undoManager: UndoManager) {
         guard !isClosed, state == expected else {
-            if !isClosed {
-                VoiceOverAnnouncement.post(String(localized: "Action impossible : la feuille a été modifiée dans une autre fenêtre."))
-            }
+            if !isClosed { undoRefusal = UndoRefusal(undoManager: ObjectIdentifier(undoManager)) }
             return
         }
         let current = state
@@ -527,12 +585,16 @@ final class NotebookStore {
         var cache: [String: AdjustableVariable?] = [:]
         var indices: [UUID: Int] = [:]
         var formulas: [IndexedFormulaLine] = []
+        var number = 0
         var variables: [NotebookVariable] = []
         var variablesByID: [UUID: AdjustableVariable] = [:]
         for (index, entry) in resultSelection.entries.enumerated() {
             indices[entry.id] = index
-            if editingLineIDs.contains(entry.id) || !entry.source.trimmingCharacters(in: .whitespaces).isEmpty {
-                formulas.append(IndexedFormulaLine(index: index, entry: entry))
+            if !entry.source.trimmingCharacters(in: .whitespaces).isEmpty {
+                number += 1
+                formulas.append(IndexedFormulaLine(index: index, number: number, entry: entry))
+            } else if editingLineIDs.contains(entry.id) {
+                formulas.append(IndexedFormulaLine(index: index, number: nil, entry: entry))
             }
             let variable: AdjustableVariable?
             if let cached = cache[entry.source] ?? variableCache[entry.source] {
@@ -552,7 +614,17 @@ final class NotebookStore {
         adjustableVariables = variables
         variablesByLineID = variablesByID
         if let ruler = activeRulerLineID, variablesByID[ruler] == nil { activeRulerLineID = nil }
+        refreshCitations()
         refreshPreview()
+    }
+
+    /// The messages of a line being edited wait, and so do the numbers they name.
+    private func refreshCitations() {
+        let cites = formulaLines.contains { line in
+            guard !editingLineIDs.contains(line.id), let result = resultsByLineID[line.id] else { return false }
+            return !result.citedLines.isEmpty && (result.status == .error || result.source == line.entry.source)
+        }
+        if citesLines != cites { citesLines = cites }
     }
 
     /// The preview of the sheet list: the first line that asks for its value and has a current one.
@@ -561,7 +633,7 @@ final class NotebookStore {
         for entry in resultSelection.entries {
             guard let line = resultsByLineID[entry.id], line.source == entry.source,
                   line.requestsValue, line.kind != .equation,
-                  let found = SheetRecord.previewWithSpeech(of: line) else { continue }
+                  let found = SheetRecord.previewWithSpeech(of: line, names: names) else { continue }
             preview = found
             break
         }
@@ -638,11 +710,17 @@ final class NotebookStore {
             resultsByLineID = [:]
             sheetIssue = evaluation.lines.first?.message
         }
+        evaluatedLineIDs = snapshot.lineIDs
         constants = evaluation.constants
         symbolUnits = evaluation.symbolUnits
-        let names = evaluation.variables.map(\.name).sorted()
-        if declaredNames != names { declaredNames = names }
+        let declared = evaluation.variables.map(\.name).sorted()
+        if declaredNames != declared { declaredNames = declared }
+        if names != evaluation.names {
+            names = evaluation.names
+            simplificationCache.removeAll()
+        }
         hasEvaluation = true
+        refreshCitations()
         refreshPreview()
         // An evaluation that a newer edit already supersedes stays silent.
         if announcesNextEvaluation && pendingSnapshot == nil {
@@ -654,12 +732,12 @@ final class NotebookStore {
     /// What a VoiceOver user cannot see change: the first requested results and
     /// errors, at most three. A ruler’s own line is left out, since its new value was just read.
     private func announceResults() {
-        let phrases = resultSelection.entries.enumerated().compactMap { index, entry -> String? in
+        let phrases = resultSelection.entries.compactMap { entry -> String? in
             guard let line = resultsByLineID[entry.id], line.source == entry.source,
                   variablesByLineID[entry.id] == nil else { return nil }
-            if line.status == .error { return String(localized: "Erreur à la ligne \(index + 1)") }
+            if line.status == .error, let number = line.number { return String(localized: "Erreur à la ligne \(number)") }
             guard line.requestsValue, line.kind != .equation, let spoken = line.spokenResult else { return nil }
-            return ResultText.spokenLine(source: entry.source, spokenValue: spoken)
+            return ResultText.spokenLine(source: entry.source, spokenValue: spoken, names: names)
         }
         guard !phrases.isEmpty else { return }
         VoiceOverAnnouncement.post(phrases.prefix(3).joined(separator: ". "))
@@ -692,6 +770,21 @@ final class NotebookStore {
 struct RevealRequest: Equatable {
     let id = UUID()
     let lineID: UUID
+    private let date = Date()
+
+    init(lineID: UUID) {
+        self.lineID = lineID
+    }
+
+    /// A sheet that opens shows the line it was opened for, not the last one added long ago.
+    var isRecent: Bool { Date().timeIntervalSince(date) < 2 }
+}
+
+/// An undo or redo refused because the sheet changed in another window since that step.
+struct UndoRefusal: Equatable {
+    let id = UUID()
+    /// The undo manager of the window that asked for it.
+    let undoManager: ObjectIdentifier
 }
 
 struct NotebookVariable: Identifiable {
@@ -702,5 +795,7 @@ struct NotebookVariable: Identifiable {
 struct IndexedFormulaLine: Identifiable, Equatable {
     var id: UUID { entry.id }
     let index: Int
+    /// The number the messages give this line; nil while it is blank.
+    let number: Int?
     let entry: ResultSelection.Entry
 }

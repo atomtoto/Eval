@@ -77,13 +77,15 @@ extension DisplayUnitMenu {
     }
 }
 
-/// A request to plot one result against one ruler variable, or against a name
-/// that the sheet does not declare (`freeVariable`, then there is no variable line).
+/// A request to plot one result against one ruler variable, against a name that the sheet
+/// does not declare (`freeVariable`), or the function that a line defines against its
+/// `parameter`. Only the first has a variable line.
 struct PlotRequest: Identifiable {
     let id = UUID()
     let resultLineID: UUID
     var variableLineID: UUID?
     var freeVariable: String?
+    var parameter: String?
 }
 
 /// « Tracer en fonction de »: the adjustable variables a computed line can be plotted against.
@@ -99,6 +101,10 @@ struct PlotMenu: View {
         if let line, line.source == source, let name = VariableSweep.freeVariable(in: line) {
             Button("Tracer en fonction de \(name)", systemImage: "chart.xyaxis.line") {
                 plot(PlotRequest(resultLineID: lineID, freeVariable: name))
+            }
+        } else if let line, line.source == source, let parameter = VariableSweep.parameter(in: line) {
+            Button("Tracer en fonction de \(parameter)", systemImage: "chart.xyaxis.line") {
+                plot(PlotRequest(resultLineID: lineID, parameter: parameter))
             }
         } else if let line, line.source == source, line.status == .success, line.quantity != nil,
            line.kind == .expression || line.kind == .definition, !variables.isEmpty {

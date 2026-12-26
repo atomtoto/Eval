@@ -10,6 +10,7 @@ struct TextSheetEditor: View {
     @State private var draft: String
     @State private var selection = FormulaSelectionState()
     @State private var showsReferences = false
+    @State private var confirmsCancelling = false
     @FocusState private var isFocused: Bool
 
     init(notebook: NotebookStore, undoManager: UndoManager?) {
@@ -17,6 +18,8 @@ struct TextSheetEditor: View {
         self.undoManager = undoManager
         _draft = State(initialValue: notebook.source)
     }
+
+    private var isModified: Bool { draft != notebook.source }
 
     var body: some View {
         NavigationStack {
@@ -39,9 +42,16 @@ struct TextSheetEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler") { dismiss() }
-                        .keyboardShortcut(.cancelAction)
-                        .tint(.primary)
+                    Button("Annuler") {
+                        if isModified { confirmsCancelling = true } else { dismiss() }
+                    }
+                    .keyboardShortcut(.cancelAction)
+                    .tint(.primary)
+                    .confirmationDialog("Abandonner les modifications ?", isPresented: $confirmsCancelling,
+                                        titleVisibility: .visible) {
+                        Button("Abandonner les modifications", role: .destructive) { dismiss() }
+                        Button("Continuer la modification", role: .cancel) {}
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Terminé", action: apply)
@@ -57,7 +67,7 @@ struct TextSheetEditor: View {
                 ReferencePickerView(insert: insert)
             }
         }
-        .interactiveDismissDisabled(draft != notebook.source)
+        .interactiveDismissDisabled(isModified)
     }
 
     private func insert(_ snippet: FormulaInsertion.Snippet) {

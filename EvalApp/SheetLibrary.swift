@@ -17,12 +17,18 @@ final class SheetLibrary {
     /// The sheet a new window opens: the most recent one at launch, then the
     /// latest created. Edits do not change it, unlike the order of `sheets`.
     private(set) var mostRecentSheetID: UUID?
+    /// The sheets deleted in the last 30 days, latest first, and what the cleared ones held.
+    private(set) var deletedSheets: [DeletedSheet] = []
+    /// The files that this version of Eval cannot open. They stay where they are.
+    private(set) var unreadableFiles: [SheetRepository.UnreadableFile] = []
 
-    /// Set when sheets cannot be saved on this device: they live in memory only.
+    /// Set when sheets cannot be saved on this device, to tell it once.
     private(set) var storageProblem: String?
+    /// True as long as some changes are in memory only because their write failed.
+    private(set) var hasUnsavedChanges = false
 
     @ObservationIgnored private var sessions: [UUID: NotebookStore] = [:]
-    @ObservationIgnored private var pendingWrites: [UUID: SheetRecord] = [:]
+    @ObservationIgnored private var pendingWrites = SheetWriteQueue()
     @ObservationIgnored private var writeTask: Task<Void, Never>?
     @ObservationIgnored private let storage: SheetStorage
     /// Sheets whose automatic title is being generated.
@@ -37,16 +43,17 @@ final class SheetLibrary {
             // The earlier sheet is read, not moved: the next launch can still migrate it.
             replaceSheets(with: [LegacyNotebookMigration.legacyRecord(in: defaults) ?? Self.firstLaunchRecord()])
             storageProblem = Self.unavailableStorageMessage
+            hasUnsavedChanges = true
             return
         }
         do {
             _ = try LegacyNotebookMigration.run(defaults: defaults, repository: repository) {
                 Self.firstLaunchRecord()
             }
-            replaceSheets(with: repository.loadAll())
+            load(from: repository)
         } catch {
             SheetStorage.logger.error("Sheet migration failed: \(error.localizedDescription, privacy: .public)")
-            replaceSheets(with: repository.loadAll())
+            load(from: repository)
             if sheets.isEmpty {
                 // Keep working in memory; the next write retries, and the next
                 // launch completes the migration once a sheet file exists.
@@ -58,7 +65,15 @@ final class SheetLibrary {
         }
     }
 
+    private func load(from repository: SheetRepository) {
+        let contents = repository.load()
+        replaceSheets(with: contents.sheets)
+        unreadableFiles = contents.unreadableFiles
+        deletedSheets = repository.loadDeleted().filter { !contains($0.id) }
+    }
+
     private static let unavailableStorageMessage = String(localized: "Eval ne peut pas enregistrer vos feuilles sur cet appareil. Elles seront perdues à la fermeture de l’app. Libérez de l’espace de stockage, puis relancez Eval.")
+    private static let failedWriteMessage = String(localized: "Vos dernières modifications n’ont pas pu être enregistrées. Elles restent dans Eval tant que l’app est ouverte, et l’enregistrement est réessayé automatiquement. Libérez de l’espace de stockage sur l’appareil.")
 
     func dismissStorageProblem() {
         storageProblem = nil
@@ -163,43 +178,128 @@ final class SheetLibrary {
         }
     }
 
-    /// Deletes the sheet at once and returns it as it was, so that
-    /// `restoreSheet(_:)` can bring it back.
+    // MARK: Folders
+
+    /// The folders in use, by name: one exists as long as it holds a sheet.
+    var folders: [String] {
+        Set(sheets.compactMap(\.folder)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    /// Puts sheets in a folder, or out of any (nil). Their modification date does not change.
+    func moveSheets(_ ids: Set<UUID>, toFolder folder: String?) {
+        let trimmed = folder?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let folder = trimmed?.isEmpty == false ? trimmed : nil
+        for id in ids {
+            if let session = sessions[id] {
+                session.move(toFolder: folder)
+            } else if var record = record(for: id), record.folder != folder {
+                record.folder = folder
+                update(record)
+            }
+        }
+    }
+
+    /// Renames a folder, or takes its sheets out of it (nil).
+    func renameFolder(_ folder: String, to name: String?) {
+        moveSheets(Set(sheets.filter { $0.folder == folder }.map(\.id)), toFolder: name)
+    }
+
+    // MARK: Deleted sheets
+
+    /// Moves sheets to the recently deleted ones and returns them, so that
+    /// `restoreSheets(_:)` can bring them back.
     @discardableResult
-    func deleteSheet(id: UUID) -> SheetRecord? {
-        let removed = sessions[id]?.record ?? record(for: id)
-        sessions.removeValue(forKey: id)?.close()
-        pendingWrites[id] = nil
-        sheets.removeAll { $0.id == id }
-        sheetIDs.remove(id)
-        if mostRecentSheetID == id { mostRecentSheetID = sheets.first?.id }
-        storage.delete(id: id)
+    func deleteSheets(_ ids: Set<UUID>) -> [DeletedSheet] {
+        let now = Date()
+        let removed = sheets.filter { ids.contains($0.id) }.map {
+            DeletedSheet(record: sessions[$0.id]?.record ?? $0, deletedAt: now)
+        }
+        for sheet in removed {
+            forget(sheet.id)
+            storage.moveToDeleted(sheet)
+        }
+        deletedSheets = removed + deletedSheets.filter { !ids.contains($0.id) }
         return removed
     }
 
-    /// Brings back a deleted sheet, at the place its modification date gives it.
-    func restoreSheet(_ record: SheetRecord) {
-        guard !contains(record.id) else { return }
-        var updated = sheets
-        updated.insert(record, at: insertionIndex(for: record, in: updated))
-        sheets = updated
-        sheetIDs.insert(record.id)
-        if mostRecentSheetID == nil { mostRecentSheetID = record.id }
-        storage.save(record)
+    /// Brings back deleted sheets, at the place their modification date gives them.
+    func restoreSheets(_ deleted: [DeletedSheet]) {
+        for sheet in deleted where !contains(sheet.id) {
+            insert(sheet.record)
+            if mostRecentSheetID == nil { mostRecentSheetID = sheet.id }
+            write(sheet.record, restoring: true)
+        }
+        let restored = Set(deleted.map(\.id))
+        deletedSheets.removeAll { restored.contains($0.id) }
     }
+
+    /// Removes sheets for good from the recently deleted ones.
+    func removeDeletedSheets(_ ids: Set<UUID>) {
+        deletedSheets.removeAll { ids.contains($0.id) }
+        for id in ids { storage.removeDeleted(id: id) }
+    }
+
+    /// Keeps what a sheet holds among the recently deleted ones, before it is cleared.
+    func keepCopy(of record: SheetRecord) {
+        guard !record.source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let copy = DeletedSheet(record: record.snapshot(), deletedAt: Date())
+        deletedSheets.insert(copy, at: 0)
+        storage.keepDeleted(copy)
+    }
+
+    /// A new sheet that is left as it was created goes away, as an empty note does.
+    func discardIfUntouched(_ id: UUID) {
+        guard let record = sessions[id]?.record ?? record(for: id), record.isUntouched else { return }
+        forget(id)
+        storage.delete(id: id)
+    }
+
+    /// Takes a sheet out of the library, without touching its file.
+    private func forget(_ id: UUID) {
+        sessions.removeValue(forKey: id)?.close()
+        pendingWrites.remove(id: id)
+        sheets.removeAll { $0.id == id }
+        sheetIDs.remove(id)
+        if mostRecentSheetID == id { mostRecentSheetID = sheets.first?.id }
+    }
+
+    // MARK: Files
+
+    /// Adds the sheets read in files. The ones already here are left out, and none is replaced.
+    func importSheets(_ imported: [SheetRecord]) -> [UUID] {
+        let added = SheetArchive.additions(from: imported, to: sheets)
+        for record in added { _ = add(record) }
+        return added.map(\.id)
+    }
+
+    // MARK: Writing
 
     /// Writes pending edits now. Waiting guarantees that they reach the disk
     /// before the app is suspended.
     func flush(waitUntilWritten: Bool = false) {
         writeTask?.cancel()
         writeTask = nil
-        for record in pendingWrites.values {
-            storage.save(record)
-        }
-        pendingWrites.removeAll()
+        for record in pendingWrites.takeAll() { write(record) }
         if waitUntilWritten {
             storage.waitUntilFinished()
         }
+    }
+
+    private func write(_ record: SheetRecord, restoring: Bool = false) {
+        storage.save(record, restoring: restoring) { [weak self] succeeded in
+            self?.didWrite(record, succeeded: succeeded)
+        }
+    }
+
+    /// A sheet that could not be written waits for another attempt, and the first failure is told.
+    private func didWrite(_ record: SheetRecord, succeeded: Bool) {
+        if succeeded {
+            pendingWrites.didWrite(id: record.id)
+        } else if contains(record.id) {
+            if pendingWrites.didFail(record) { storageProblem = Self.failedWriteMessage }
+            scheduleFlush(after: .seconds(pendingWrites.retryDelay))
+        }
+        if hasUnsavedChanges != pendingWrites.hasFailures { hasUnsavedChanges = pendingWrites.hasFailures }
     }
 
     // MARK: Private
@@ -220,13 +320,17 @@ final class SheetLibrary {
     }
 
     private func add(_ record: SheetRecord) -> UUID {
+        insert(record)
+        mostRecentSheetID = record.id
+        write(record)
+        return record.id
+    }
+
+    private func insert(_ record: SheetRecord) {
         var updated = sheets
         updated.insert(record, at: insertionIndex(for: record, in: updated))
         sheets = updated
         sheetIDs.insert(record.id)
-        mostRecentSheetID = record.id
-        storage.save(record)
-        return record.id
     }
 
     private func update(_ record: SheetRecord) {
@@ -243,11 +347,15 @@ final class SheetLibrary {
     }
 
     private func scheduleWrite(_ record: SheetRecord) {
-        pendingWrites[record.id] = record
+        pendingWrites.add(record)
+        scheduleFlush(after: .milliseconds(500))
+    }
+
+    private func scheduleFlush(after delay: Duration) {
         writeTask?.cancel()
         writeTask = Task { [weak self] in
             do {
-                try await Task.sleep(for: .milliseconds(500))
+                try await Task.sleep(for: delay)
             } catch {
                 return
             }
@@ -256,7 +364,7 @@ final class SheetLibrary {
     }
 }
 
-/// Writes sheet files on a serial background queue, in the order requested,
+/// Changes sheet files on a serial background queue, in the order requested,
 /// so a deletion always follows the writes that preceded it.
 final class SheetStorage: Sendable {
     static let logger = Logger(subsystem: "com.atom.Eval", category: "Sheets")
@@ -267,24 +375,46 @@ final class SheetStorage: Sendable {
         self.repository = repository
     }
 
-    func save(_ record: SheetRecord) {
+    /// Writes a sheet, then tells whether it could. A restored sheet leaves the deleted
+    /// ones once its file is written.
+    func save(_ record: SheetRecord, restoring: Bool = false, completion: @escaping @MainActor @Sendable (Bool) -> Void) {
         guard let repository else { return }
         queue.async {
             do {
                 try repository.save(record)
+                if restoring { try repository.removeDeleted(id: record.id) }
+                Task { @MainActor in completion(true) }
             } catch {
                 Self.logger.error("Sheet write failed: \(error.localizedDescription, privacy: .public)")
+                Task { @MainActor in completion(false) }
             }
         }
     }
 
     func delete(id: UUID) {
+        perform("deletion") { try $0.delete(id: id) }
+    }
+
+    func moveToDeleted(_ sheet: DeletedSheet) {
+        perform("deletion") { try $0.moveToDeleted(sheet) }
+    }
+
+    func keepDeleted(_ sheet: DeletedSheet) {
+        perform("copy") { try $0.keepDeleted(sheet) }
+    }
+
+    func removeDeleted(id: UUID) {
+        perform("removal") { try $0.removeDeleted(id: id) }
+    }
+
+    /// A change that fails here loses nothing: at worst a deleted sheet comes back.
+    private func perform(_ name: String, _ change: @escaping @Sendable (SheetRepository) throws -> Void) {
         guard let repository else { return }
         queue.async {
             do {
-                try repository.delete(id: id)
+                try change(repository)
             } catch {
-                Self.logger.error("Sheet deletion failed: \(error.localizedDescription, privacy: .public)")
+                Self.logger.error("Sheet \(name, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
             }
         }
     }

@@ -134,7 +134,6 @@ struct FormulaKeys: View {
                 Button("Racine", systemImage: "x.squareroot") { insert(.function("sqrt")) }
             }
             Section {
-                Button("Égal =") { insert(.operator("=")) }
                 Button("Diviser ÷") { insert(.operator("/")) }
                 Button("Exposant ^") { insert(.literal("^")) }
                 Button("Au carré ²") { insert(.literal("²")) }
@@ -157,6 +156,7 @@ struct FormulaKeys: View {
             }
         }
         .labelStyle(.iconOnly)
+        key("=", .operator("="), label: "Égal")
         key("+", .operator("+"), label: "Plus")
         key("−", .operator("-"), label: "Moins")
         key("×", .operator("*"), label: "Multiplier")

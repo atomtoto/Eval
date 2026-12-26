@@ -81,6 +81,15 @@ struct FormulaRowView: View {
             }
         }
         .padding(.vertical, 4)
+        .background {
+            // The line that a message just led to.
+            if notebook.highlightedLineID == id {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(.tint.opacity(0.18))
+                    .padding(.horizontal, -8)
+            }
+        }
+        .animation(.easeInOut, value: notebook.highlightedLineID == id)
         // The separator starts with the line, not with the text of a note under it.
         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         .sensoryFeedback(.success, trigger: copies)
@@ -97,7 +106,7 @@ struct FormulaRowView: View {
                 note
             }
         } else {
-            numbered(notes: notes(for: line)) {
+            numbered(notes: notes(for: line), remedies: remedies(for: line)) {
                 FormulaView(source: source) {
                     inlineResult(line: line)
                 }
@@ -105,19 +114,25 @@ struct FormulaRowView: View {
         }
     }
 
-    /// The line edited in place, with its value kept up to date under the field.
-    /// Errors wait for the end of the editing: the line is often incomplete while typed.
+    /// The line edited in place, with its value kept up to date under the field, and what
+    /// may be wrong with that value. Errors wait for the end of the editing: the line is
+    /// often incomplete while typed.
     private func editingContent(line: EvaluatedLine?) -> some View {
         var notes: [LineNote] = []
+        var remedies: [LineRemedy] = []
         if let line, LineSyntax(source).requestsValue, line.kind != .equation, let value = line.formattedValue {
             notes.append(LineNote(text: "= \(value)", style: line.source == source ? .value : .staleValue,
                                   spoken: String(localized: "Résultat : \(line.spokenResult ?? value)")))
+            if line.source == source, line.status == .success {
+                notes += advice(of: line)
+                remedies = corrections(of: line)
+            }
         } else if let line, line.kind == .equation, line.source == source, line.status == .success {
             notes += self.notes(for: line).prefix(1)
         }
-        return numbered(notes: notes) {
+        return numbered(notes: notes, remedies: remedies) {
             LineEditorSlot(mode: inputMode, lineID: id, text: text, selection: selection, focus: focus,
-                           keyboard: keyboard)
+                           keyboard: keyboard, names: notebook.names)
         }
     }
 
@@ -134,28 +149,31 @@ struct FormulaRowView: View {
         }
     }
 
-    /// The line and its notes under it in the line’s column, with the line’s number beside it when shown.
+    /// The line and its notes under it in the line’s column, with the line’s number beside it
+    /// when shown: always with the setting, else while a message names a line by its number.
     @ViewBuilder
-    private func numbered<Line: View>(notes: [LineNote], @ViewBuilder _ line: () -> Line) -> some View {
+    private func numbered<Line: View>(notes: [LineNote], remedies: [LineRemedy] = [],
+                                      @ViewBuilder _ line: () -> Line) -> some View {
         let column = VStack(alignment: .leading, spacing: 8) {
             line()
                 .frame(maxWidth: .infinity, alignment: .leading)
             if !notes.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(notes) { $0 }
+                    if !remedies.isEmpty { LineRemedies(remedies: remedies) }
                 }
             }
         }
-        if !showsLineNumbers {
+        if !showsLineNumbers && !notebook.citesLines {
             column
         } else if stacksNumber {
             VStack(alignment: .leading, spacing: 4) {
-                LineNumberLabel(number: item.index + 1)
+                LineNumberLabel(number: item.number)
                 column
             }
         } else {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                LineNumberLabel(number: item.index + 1)
+                LineNumberLabel(number: item.number)
                 column
             }
         }
@@ -203,7 +221,37 @@ struct FormulaRowView: View {
             notes.append(LineNote(text: dimension, systemImage: "checkmark.circle", style: .caption,
                                   spoken: line.spokenDimensionMessage))
         }
+        if isCurrent { notes += advice(of: line) }
         return notes
+    }
+
+    /// How the line was read, when that may not be what was meant.
+    private func advice(of line: EvaluatedLine) -> [LineNote] {
+        guard let text = line.advice?.text else { return [] }
+        return [LineNote(text: text, systemImage: "lightbulb", style: .advice)]
+    }
+
+    /// What the notes of a line lead to: writing it another way, going to a line they name.
+    private func remedies(for line: EvaluatedLine?) -> [LineRemedy] {
+        guard let line, line.source == source else { return [] }
+        return corrections(of: line) + notebook.citedLines(for: id).compactMap { cited in
+            guard let number = cited.number else { return nil }
+            return LineRemedy(id: "line \(number)", title: String(localized: "Voir la ligne \(number)"),
+                              systemImage: cited.index < item.index ? "arrow.up" : "arrow.down") {
+                notebook.reveal(lineID: cited.id)
+            }
+        }
+    }
+
+    private func corrections(of line: EvaluatedLine) -> [LineRemedy] {
+        (line.advice?.corrections ?? []).map { correction in
+            LineRemedy(id: correction.id, title: correction.title, spokenTitle: correction.spokenTitle,
+                       systemImage: "wand.and.sparkles") {
+                notebook.correctLine(id: id, with: correction, undoManager: undoManager)
+                // The caret of a line being edited follows its new text.
+                if isEditing { selection.placeCaretAtEnd(of: correction.source) }
+            }
+        }
     }
 
     /// A note reads as a heading when it is short, else as secondary text. The marker stays in the source.
@@ -255,12 +303,12 @@ struct FormulaRowView: View {
 
     /// The formula and its value as one phrase; a declared number is read as its value.
     private func accessibilityLabel(line: EvaluatedLine?, variable: AdjustableVariable?) -> String {
-        if isComment { return String(localized: "Ligne \(item.index + 1), note : \(trimmedSource)") }
+        if isComment { return String(localized: "Ligne \(item.number ?? item.index + 1), note : \(trimmedSource)") }
         var parts: [String] = []
         if let variable {
             parts.append(String(localized: "Valeur de \(variable.name)"))
         } else {
-            parts.append(MathSpeech.description(source) ?? source)
+            parts.append(MathSpeech.description(source, names: notebook.names) ?? source)
             let syntax = LineSyntax(source)
             if syntax.requestsValue, let line, line.kind != .equation, line.source == source,
                let spoken = line.spokenResult {
@@ -270,6 +318,7 @@ struct FormulaRowView: View {
         if let line, let message = line.message, line.status == .error || line.source == source {
             parts.append(line.status == .error ? String(localized: "Erreur : \(message)") : message)
         }
+        if let line, line.source == source, let advice = line.advice?.text { parts.append(advice) }
         return parts.joined(separator: ". ")
     }
 
@@ -305,11 +354,15 @@ struct FormulaRowView: View {
     @ViewBuilder
     private func accessibilityActions(line: EvaluatedLine?, variable: AdjustableVariable?) -> some View {
         if !isComment {
+            ForEach(remedies(for: line)) { remedy in
+                Button(remedy.spokenTitle ?? remedy.title, action: remedy.perform)
+            }
             if variable != nil {
                 Button("Afficher la réglette", action: showRuler)
             }
             if let simpler = notebook.simplification(of: id) {
-                Button(String(localized: "Simplifier en \(MathSpeech.description(simpler) ?? simpler)"), action: simplify)
+                Button(String(localized: "Simplifier en \(MathSpeech.description(simpler, names: notebook.names) ?? simpler)"),
+                       action: simplify)
             }
             if line?.source == source, LineSyntax(source).requestsValue {
                 ResultCopyButtons(source: source, line: line, copies: $copies)
@@ -377,11 +430,44 @@ private struct SimplificationPreview: View {
     }
 }
 
+/// Something to do about the notes of a line, as a button under them.
+private struct LineRemedy: Identifiable {
+    let id: String
+    let title: String
+    var spokenTitle: String?
+    let systemImage: String
+    let perform: () -> Void
+}
+
+/// The buttons under the notes of a line, one below the other when they do not fit side by side.
+private struct LineRemedies: View {
+    let remedies: [LineRemedy]
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { buttons(lineLimit: 1) }
+            VStack(alignment: .leading, spacing: 8) { buttons(lineLimit: nil) }
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .font(.callout)
+        .padding(.top, 2)
+    }
+
+    private func buttons(lineLimit: Int?) -> some View {
+        ForEach(remedies) { remedy in
+            Button(remedy.title, systemImage: remedy.systemImage, action: remedy.perform)
+                .lineLimit(lineLimit)
+                .accessibilityLabel(remedy.spokenTitle ?? remedy.title)
+        }
+    }
+}
+
 /// A line of text under a formula: its value while it is edited, an error, a
 /// verdict or a remark.
 private struct LineNote: View, Identifiable {
     enum Style {
-        case value, staleValue, error, verified, info, caption
+        case value, staleValue, error, verified, info, advice, caption
     }
 
     let text: String
@@ -398,7 +484,7 @@ private struct LineNote: View, Identifiable {
                     Text(text)
                 } icon: {
                     Image(systemName: systemImage)
-                        .foregroundStyle(style == .verified ? AnyShapeStyle(.green) : AnyShapeStyle(foreground))
+                        .foregroundStyle(iconStyle)
                 }
             } else {
                 Text(text)
@@ -414,7 +500,7 @@ private struct LineNote: View, Identifiable {
     private var font: Font {
         switch style {
         case .value, .staleValue: .body.monospacedDigit().weight(.semibold)
-        case .error, .verified, .info: .callout
+        case .error, .verified, .info, .advice: .callout
         case .caption: .caption
         }
     }
@@ -423,7 +509,16 @@ private struct LineNote: View, Identifiable {
         switch style {
         case .value: AnyShapeStyle(.tint)
         case .error: AnyShapeStyle(.red)
+        case .advice: AnyShapeStyle(.primary)
         case .staleValue, .verified, .info, .caption: AnyShapeStyle(.secondary)
+        }
+    }
+
+    private var iconStyle: AnyShapeStyle {
+        switch style {
+        case .verified: AnyShapeStyle(.green)
+        case .advice: AnyShapeStyle(.yellow)
+        default: foreground
         }
     }
 }
@@ -456,6 +551,7 @@ struct LineEditorSlot: View {
     let selection: FormulaSelectionState
     let focus: FocusState<UUID?>.Binding
     let keyboard: LineKeyboard
+    let names: SheetNames
 
     var body: some View {
         switch mode {
@@ -464,7 +560,7 @@ struct LineEditorSlot: View {
         case .math:
             // Writes the line on every change; a Return writes a line break, which the
             // sheet turns into a new line, exactly as from the text field.
-            MathEditorView(source: $text, lineID: lineID, focus: focus, keyboard: keyboard)
+            MathEditorView(source: $text, lineID: lineID, focus: focus, keyboard: keyboard, names: names)
         }
     }
 }

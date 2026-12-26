@@ -33,6 +33,7 @@ struct NotebookView: View {
     @AppStorage(ReadingWarningSetting.storageKey) private var hidesReadingWarning = false
     @State private var plotRequest: PlotRequest?
     @State private var showsClearConfirmation = false
+    @State private var showsUndoRefusal = false
     @State private var renaming: SheetRecord?
     @State private var canUndo = false
     @State private var canRedo = false
@@ -78,8 +79,17 @@ struct NotebookView: View {
             .overlay {
                 if isEmpty { emptyState }
             }
+            .onChange(of: notebook.activeRulerLineID) { _, ruler in
+                if ruler != nil { RulerTip().invalidate(reason: .actionPerformed) }
+            }
             .onChange(of: notebook.revealRequest) { _, request in
                 guard let request else { return }
+                withAnimation { proxy.scrollTo(request.lineID, anchor: .center) }
+            }
+            .task {
+                // A sheet opened for one of its lines shows it, once the list is there.
+                guard let request = notebook.revealRequest, request.isRecent else { return }
+                do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
                 withAnimation { proxy.scrollTo(request.lineID, anchor: .center) }
             }
             .task(id: focusedLineID) {
@@ -104,6 +114,7 @@ struct NotebookView: View {
         }
         .toolbar { toolbarContent }
         .environment(\.editMode, $editMode)
+        .environment(\.sheetNames, notebook.names)
         .focusedSceneValue(\.notebookActions, commandActions)
         .sheet(isPresented: $showsHelp) { HelpView() }
         .sheet(isPresented: $showsSettings) { SettingsView() }
@@ -115,7 +126,7 @@ struct NotebookView: View {
             ReferencePickerView { snippet in insertIntoLine(snippet) }
         }
         .sheet(item: $plotRequest) { request in
-            PlotView(notebook: notebook, request: request)
+            PlotView(notebook: notebook, request: request, undoManager: undoManager)
         }
         .sheet(isPresented: $showsReadingWarning, onDismiss: {
             if opensScannerAfterWarning {
@@ -141,7 +152,22 @@ struct NotebookView: View {
             }
         }
         .confirmationDialog("Effacer la feuille ?", isPresented: $showsClearConfirmation, titleVisibility: .visible) {
-            Button("Effacer", role: .destructive) { notebook.clear(undoManager: undoManager) }
+            Button("Effacer", role: .destructive) {
+                library.keepCopy(of: notebook.record)
+                notebook.clear(undoManager: undoManager)
+            }
+        } message: {
+            Text("Son contenu reste 30 jours dans Supprimées récemment.")
+        }
+        .alert("Annulation impossible", isPresented: $showsUndoRefusal) {
+            Button("OK") {}
+        } message: {
+            Text("La feuille a été modifiée dans une autre fenêtre depuis cette action : l’annuler effacerait ces modifications.")
+        }
+        .onChange(of: notebook.undoRefusal) { _, refusal in
+            // Only the window that asked for it tells it.
+            guard let undoManager, refusal?.undoManager == ObjectIdentifier(undoManager) else { return }
+            showsUndoRefusal = true
         }
         .sheetRenameAlert($renaming)
         .onAppear {
@@ -367,6 +393,9 @@ struct NotebookView: View {
             }
             .onDelete { offsets in
                 notebook.removeLines(atOffsets: offsets, undoManager: undoManager)
+            }
+            if editing == nil && !editMode.isEditing {
+                SheetTipView(hasRuler: !notebook.adjustableVariables.isEmpty)
             }
             if showsNewLineRow {
                 Button(action: newLine) {

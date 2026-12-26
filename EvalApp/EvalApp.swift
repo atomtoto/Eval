@@ -12,6 +12,7 @@ struct EvalApp: App {
         EvalLanguage.use(localization: Bundle.main.preferredLocalizations.first)
         _library = State(initialValue: SheetLibrary())
         SignificantDigitsSetting.apply()
+        EvalTips.configure()
         // The bars keep the system look, black or white: the accent stays on the content.
         UINavigationBar.appearance().tintColor = .label
         UIToolbar.appearance().tintColor = .label
@@ -23,9 +24,8 @@ struct EvalApp: App {
                 .environment(library)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active {
-                library.flush(waitUntilWritten: phase == .background)
-            }
+            // Also on the way back, for the sheets that could not be written.
+            library.flush(waitUntilWritten: phase == .background)
         }
         .commands { EvalCommands() }
     }
@@ -52,6 +52,8 @@ private struct EvalRootView: View {
     /// window shows its last sheet, else the most recent one.
     @State private var chosenSheet: UUID??
     @State private var chosenColumnVisibility: NavigationSplitViewVisibility?
+    /// The line added from Références, told there with a way to see it.
+    @State private var addition: SheetAddition?
 
     var body: some View {
         TabView(selection: $tab) {
@@ -60,9 +62,8 @@ private struct EvalRootView: View {
                 .tabItem { Label("Calcul", systemImage: "function") }
                 .tag(EvalTab.calculation)
 
-            ReferenceView(searchRequest: referenceSearchRequest) { symbol, name in
-                insert(symbol, named: name)
-            }
+            ReferenceView(searchRequest: referenceSearchRequest, addition: addition, insert: insert,
+                          showAddition: showAddition)
             .tabItem { Label("Références", systemImage: "book.pages") }
             .tag(EvalTab.references)
         }
@@ -139,8 +140,8 @@ private struct EvalRootView: View {
         UUID(uuidString: storedSheetID).flatMap { library.contains($0) ? $0 : nil }
     }
 
-    /// Inserts into the sheet of this window, creating one when there is none.
-    /// Focus moves to the Calcul tab, so the line added is announced there.
+    /// Inserts into the sheet of this window, creating one when there is none. The
+    /// catalogs stay in front, to add several things in a row.
     private func insert(_ symbol: String, named name: String) {
         let target = selection.wrappedValue.flatMap { library.contains($0) ? $0 : nil }
             ?? lastSheetID
@@ -151,12 +152,29 @@ private struct EvalRootView: View {
         session?.recording("Ajouter une formule", undoManager: undoManager) {
             lineID = session?.append(symbol)
         }
-        selection.wrappedValue = target
-        column = .detail
-        tab = .calculation
-        if let lineID, let number = session?.lineIndex(of: lineID).map({ $0 + 1 }) {
-            VoiceOverAnnouncement.post(String(localized: "Ajouté à la feuille, ligne \(number) : \(name)"),
-                                       after: .milliseconds(600))
+        guard let session, let lineID else { return }
+        addition = SheetAddition(name: name, sheetTitle: session.displayTitle, sheetID: target, lineID: lineID)
+        if let number = session.lineNumber(of: lineID) {
+            VoiceOverAnnouncement.post(String(localized: "Ajouté à la feuille, ligne \(number) : \(name)"))
         }
     }
+
+    /// Shows the line added last in its sheet.
+    private func showAddition(_ addition: SheetAddition) {
+        self.addition = nil
+        guard library.contains(addition.sheetID) else { return }
+        selection.wrappedValue = addition.sheetID
+        column = .detail
+        tab = .calculation
+        library.session(for: addition.sheetID)?.reveal(lineID: addition.lineID)
+    }
+}
+
+/// A constant or a unit added to a sheet from Références.
+struct SheetAddition: Identifiable, Equatable {
+    let id = UUID()
+    let name: String
+    let sheetTitle: String
+    let sheetID: UUID
+    let lineID: UUID
 }

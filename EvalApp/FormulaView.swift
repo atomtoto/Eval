@@ -9,6 +9,7 @@ struct FormulaView<Accessory: View>: View {
     @ViewBuilder let accessory: Accessory
     @ScaledMetric(relativeTo: .title3) private var pointSize = 21.0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.sheetNames) private var names
 
     init(source: String, @ViewBuilder accessory: () -> Accessory) {
         self.source = source
@@ -16,7 +17,7 @@ struct FormulaView<Accessory: View>: View {
     }
 
     var body: some View {
-        if let formula = MathNotation.formula(source) {
+        if let formula = MathNotation.formula(source, names: names) {
             VStack(alignment: .leading, spacing: 4) {
                 // The formula scrolls only when it is wider than the row, so the
                 // row’s swipe actions stay available for ordinary formulas. Only
@@ -49,7 +50,7 @@ struct FormulaView<Accessory: View>: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(MathSpeech.description(source) ?? source)
+            .accessibilityLabel(MathSpeech.description(source, names: names) ?? source)
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 Text(source)
@@ -101,6 +102,8 @@ struct FormulaValueInteraction {
 }
 
 extension EnvironmentValues {
+    /// What the names of the sheet stand for: whether `f(3)` is a call or a product.
+    @Entry var sheetNames = SheetNames()
     @Entry var formulaValueInteraction: FormulaValueInteraction?
     /// Set on the value of a declaration: its digits keep the same width while they change,
     /// so the popover of its ruler, anchored to the value, does not move with each step.
