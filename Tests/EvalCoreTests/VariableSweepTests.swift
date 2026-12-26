@@ -116,6 +116,18 @@ final class VariableSweepTests: XCTestCase {
         XCTAssertEqual(points.map(\.y), [-20, -10, 0, 10, 20])
     }
 
+    func testAFunctionIsSweptOverItsParameter() throws {
+        let source = "x = 100\na = 2\nf(x) = a * x² + 1"
+        let line = NotebookEngine.evaluate(source).lines[2]
+        XCTAssertEqual(VariableSweep.parameter(in: line), "x")
+        XCTAssertNil(VariableSweep.freeVariable(in: line))
+        let range = try XCTUnwrap(VariableAdjustmentRange(lowerBound: 0, upperBound: 2, step: 1))
+        let points = VariableSweep.sample(source: source, function: try XCTUnwrap(line.function), range: range, count: 3)
+        XCTAssertEqual(points.map(\.x), [0, 1, 2])
+        XCTAssertEqual(points.map(\.y), [1, 3, 9])
+        XCTAssertNil(VariableSweep.parameter(in: NotebookEngine.evaluate("f(x; y) = x * y").lines[0]))
+    }
+
     func testDeclaredLinesAreNotFreeVariables() {
         let evaluation = NotebookEngine.evaluate("x = 3\ny = 2 * x\n1 / 0")
         for line in evaluation.lines {

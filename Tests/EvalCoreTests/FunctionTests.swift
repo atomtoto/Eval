@@ -61,7 +61,7 @@ final class FunctionTests: XCTestCase {
                        "Virgule inattendue : la virgule est le séparateur décimal (2,5). Séparez les arguments d’une fonction par « ; ». (colonne 3)")
         // Existing diagnostics are unchanged.
         XCTAssertTrue(message("1,2,3").hasPrefix("Un nombre ne peut contenir qu’un seul séparateur décimal"))
-        XCTAssertTrue(message("1 000 m").hasPrefix("Deux nombres consécutifs"))
+        XCTAssertTrue(message("10 00 m").hasPrefix("Deux nombres consécutifs"))
         XCTAssertEqual(try quantity("2,5 + ,5").value, 3)
     }
 

@@ -92,6 +92,8 @@ public final class SheetSession {
     public private(set) var spokenResultPreview: String?
     /// Names declared in the sheet, from the latest evaluation, for the insertion menu.
     public private(set) var declaredNames: [String] = []
+    /// What the names of the sheet stand for, to draw and to read its formulas.
+    public private(set) var names = SheetNames()
     /// Asks the sheet view to scroll to a line that was just added.
     public private(set) var revealRequest: RevealRequest?
 
@@ -428,7 +430,7 @@ public final class SheetSession {
     public func setDisplayUnit(_ symbol: String?, lineID: UUID) {
         guard let index = lineIndexByID[lineID] else { return }
         let current = resultSelection.entries[index].source
-        let updated = LineSyntax(current).replacingConversion(symbol)
+        let updated = LineSyntax(current).replacingConversion(symbol ?? resultsByLineID[lineID]?.explicitSIUnit)
         guard updated != current else { return }
         recording(localized(
             "Changer l’unité d’affichage",
@@ -444,10 +446,38 @@ public final class SheetSession {
     public func simplification(of lineID: UUID) -> String? {
         guard let source = lineSource(of: lineID) else { return nil }
         if let cached = simplificationCache[source] { return cached }
-        let simpler = FormulaSimplifier.simplifiedLine(source)
+        let simpler = FormulaSimplifier.simplifiedLine(source, names: names)
         if simplificationCache.count >= 1_000 { simplificationCache.removeAll() }
         simplificationCache[source] = .some(simpler)
         return simpler
+    }
+
+    /// Writes a line as its advice suggests, as one undo step. Does nothing once the line
+    /// has changed.
+    public func correctLine(id: UUID, with correction: LineCorrection) {
+        guard let index = lineIndexByID[id], let line = resultsByLineID[id],
+              line.source == resultSelection.entries[index].source,
+              line.advice?.corrections.contains(correction) == true else { return }
+        recording(localized("Corriger la ligne", en: "Correct Line", es: "Corregir la línea")) {
+            resultSelection.updateSource(correction.source, at: index)
+            source = joinedSource
+        }
+    }
+
+    /// The lines that the message or the advice of a line names, to go to them.
+    public func citedLineIDs(for lineID: UUID) -> [UUID] {
+        guard let line = resultsByLineID[lineID], let request = shownRequest else { return [] }
+        return line.citedLines.compactMap { index in
+            guard request.lineIDs.indices.contains(index) else { return nil }
+            let id = request.lineIDs[index]
+            return lineIndexByID[id] == nil ? nil : id
+        }
+    }
+
+    /// Asks the sheet view to scroll to a line.
+    public func reveal(lineID: UUID) {
+        guard lineIndexByID[lineID] != nil else { return }
+        revealRequest = RevealRequest(lineID: lineID)
     }
 
     /// Rewrites a line in its simpler form, as one undo step.
@@ -679,6 +709,10 @@ public final class SheetSession {
         constants = result.constants
         symbolUnits = result.symbolUnits
         declaredNames = result.variables.map(\.name).sorted()
+        if names != result.names {
+            names = result.names
+            simplificationCache.removeAll()
+        }
         hasEvaluation = true
         shownRequest = request
         refreshPreview()
@@ -710,15 +744,15 @@ public final class SheetSession {
     /// The first requested results and errors, at most three. A ruler’s own line
     /// is left out, since its new value was just read.
     private func announcement() -> String? {
-        let phrases = resultSelection.entries.enumerated().compactMap { index, entry -> String? in
+        let phrases = resultSelection.entries.compactMap { entry -> String? in
             guard let line = resultsByLineID[entry.id], line.source == entry.source,
                   variablesByLineID[entry.id] == nil else { return nil }
-            if line.status == .error { return localized(
-                "Erreur à la ligne \(index + 1)",
-                en: "Error on line \(index + 1)",
-                es: "Error en la línea \(index + 1)") }
+            if line.status == .error, let number = line.number { return localized(
+                "Erreur à la ligne \(number)",
+                en: "Error on line \(number)",
+                es: "Error en la línea \(number)") }
             guard line.requestsValue, line.kind != .equation, let spoken = line.spokenResult else { return nil }
-            return ResultText.spokenLine(source: entry.source, spokenValue: spoken)
+            return ResultText.spokenLine(source: entry.source, spokenValue: spoken, names: names)
         }
         return phrases.isEmpty ? nil : phrases.prefix(3).joined(separator: ". ")
     }
@@ -800,7 +834,7 @@ public final class SheetSession {
         for entry in resultSelection.entries {
             guard let line = resultsByLineID[entry.id], line.source == entry.source,
                   line.requestsValue, line.kind != .equation,
-                  let found = SheetRecord.previewWithSpeech(of: line) else { continue }
+                  let found = SheetRecord.previewWithSpeech(of: line, names: names) else { continue }
             preview = found
             break
         }

@@ -307,14 +307,43 @@ extension MathEditorState {
                 index -= 1
             }
             return index
+        case .symbol("|"):
+            // Every other bar closes an absolute value: |x|.
+            let bars = items[..<(start - 1)].indices.filter { items[$0] == .symbol("|") }
+            guard let opening = bars.last, !bars.count.isMultiple(of: 2) else { return end }
+            return opening
         case .symbol(let character) where MathSerialization.isOperandCharacter(character):
             var index = start - 1
             while index > 0, case .symbol(let previous) = items[index - 1], MathSerialization.isOperandCharacter(previous) {
                 index -= 1
             }
-            return index
+            return groupedNumberStart(in: items, from: index, before: start) ?? index
         default:
             return end
+        }
+    }
+
+    /// The start of a number written in groups of digits, `2 500`, when the characters
+    /// from `start` to `end` are its last groups.
+    private static func groupedNumberStart(in items: [MathItem], from start: Int, before end: Int) -> Int? {
+        func character(_ index: Int) -> Character? {
+            guard items.indices.contains(index), case .symbol(let character) = items[index] else { return nil }
+            return character
+        }
+        guard let first = character(start), NumberLiteral.isDigit(first) else { return nil }
+        var candidates: [Int] = []
+        var index = start
+        while let separator = character(index - 1), NumberLiteral.isNeutralSeparator(separator),
+              let digit = character(index - 2), NumberLiteral.isDigit(digit) {
+            index -= 2
+            while let digit = character(index - 1), NumberLiteral.isDigit(digit) { index -= 1 }
+            // In x1 500, the digit belongs to a name.
+            if let previous = character(index - 1), MathSerialization.isOperandCharacter(previous) { break }
+            candidates.append(index)
+        }
+        return candidates.last { candidate in
+            let characters = (candidate..<end).compactMap(character)
+            return (try? NumberLiteral.scan(characters, at: 0))?.range.upperBound == end - candidate
         }
     }
 }
@@ -426,8 +455,8 @@ extension MathEditorState {
     /// `cbrt`, `root`) made into structures, while every other character is
     /// kept as a symbol, spaces included. Unit suffixes (`5 m/s`), conversion
     /// targets and members that do not parse stay plain symbols. The cursor
-    /// starts at the end.
-    public init(source: String) {
+    /// starts at the end. `names` are those of the sheet, whose functions are read as calls.
+    public init(source: String, names: SheetNames = SheetNames()) {
         let characters = Array(source.filter { !$0.isNewline })
         var contentEnd = characters.count
         if let hash = characters.firstIndex(of: "#") { contentEnd = hash }
@@ -443,7 +472,7 @@ extension MathEditorState {
         func parseMember(_ end: Int) {
             defer { memberStart = end }
             guard !isConversion, end > memberStart,
-                  let nodes = ExpressionParser.syntax(of: String(characters[memberStart..<end])) else { return }
+                  let nodes = ExpressionParser.syntax(of: String(characters[memberStart..<end]), names: names) else { return }
             spans += nodes.map { node in
                 ExpressionSyntax(kind: node.kind, range: node.range.shifted(by: memberStart),
                                  parts: node.parts.map { $0.shifted(by: memberStart) })
@@ -624,7 +653,9 @@ enum MathSerialization {
                 output.append(character)
             case .fraction(let numerator, let denominator):
                 let fraction = member(numerator) + "/" + member(denominator)
-                output += needsGrouping(after: output, before: items[(index + 1)...]) ? "(" + fraction + ")" : fraction
+                let isGrouped = needsGrouping(after: output, before: items[(index + 1)...])
+                if !isGrouped, joinsNumbers(output, fraction) { output += " " }
+                output += isGrouped ? "(" + fraction + ")" : fraction
             case .superscript(let exponent):
                 output += self.exponent(exponent, after: output, before: items[(index + 1)...])
             case .radical(let radicand):
@@ -655,22 +686,33 @@ enum MathSerialization {
         let touchesDigits = output.last.map { superscriptCharacters[$0] != nil } ?? false
             || next.first.map { if case .symbol(let character) = $0 { character.isNumber || character == "." || character == "," } else { false } } ?? false
         if isInteger, !touchesDigits { return String(digits) }
-        let operatorFollows = next.first.map { if case .symbol(let character) = $0 { character.isWhitespace || operators.contains(character) || character == ")" } else { false } } ?? true
+        let operatorFollows = next.first.map { if case .symbol(let character) = $0 { character.isWhitespace || operators.contains(character) || ")|".contains(character) } else { false } } ?? true
         if operatorFollows, ExpressionParser.isSingleOperand(text) { return "^" + text }
         return "^(" + text + ")"
     }
 
+    /// Whether 2 followed by 500/3 would read as 2 500/3, a number in groups of digits.
+    private static func joinsNumbers(_ output: String, _ fraction: String) -> Bool {
+        guard fraction.first.map(NumberLiteral.isDigit) == true, output.last.map(NumberLiteral.isNeutralSeparator) == true else { return false }
+        let word = output.reversed().dropFirst().prefix(while: isOperandCharacter)
+        return !word.isEmpty && !word.contains(where: \.isLetter)
+    }
+
     /// Whether a fraction needs parentheses to keep its meaning between `output` and `next`.
     private static func needsGrouping(after output: String, before next: ArraySlice<MathItem>) -> Bool {
-        if let last = output.last, !last.isWhitespace, !operators.contains(last), last != "(" { return true }
+        let isInsideBars = !output.count { $0 == "|" }.isMultiple(of: 2)
+        if let last = output.last, !last.isWhitespace, !operators.contains(last), last != "(", !(last == "|" && isInsideBars) { return true }
+        // In `sin a/b`, the sine would stop at a.
+        let word = String(output.reversed().drop(while: \.isWhitespace).prefix(while: isNameCharacter).reversed())
+        if ExpressionParser.function(named: word)?.arity.lowerBound == 1 { return true }
         if let previous = output.last(where: { !$0.isWhitespace && !"+-−–".contains($0) }), "/÷^√".contains(previous) { return true }
         guard let following = next.first else { return false }
         guard case .symbol(let character) = following else { return true }
         if character.isWhitespace {
             guard let operand = next.first(where: { if case .symbol(let symbol) = $0 { !symbol.isWhitespace } else { true } }) else { return false }
             guard case .symbol(let symbol) = operand else { return true }
-            return isOperandCharacter(symbol) || symbol == "(" || symbol == "√"
+            return isOperandCharacter(symbol) || symbol == "(" || symbol == "√" || (symbol == "|" && !isInsideBars)
         }
-        return !operators.contains(character) && character != ")"
+        return !operators.contains(character) && character != ")" && !(character == "|" && isInsideBars)
     }
 }

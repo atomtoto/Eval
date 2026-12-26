@@ -321,7 +321,11 @@ extension Term {
                 guard let term = Term(argument, readingCompactUnits: readingCompactUnits) else { return nil }
                 terms.append(term)
             }
-            self = name == "sqrt" && terms.count == 1 ? .power(terms[0], .half) : .function(name, terms)
+            if name == Expression.mixedUnits {
+                self = .sum(terms)
+            } else {
+                self = name == "sqrt" && terms.count == 1 ? .power(terms[0], .half) : .function(name, terms)
+            }
         case .factorial(let argument):
             guard let inner = Term(argument, readingCompactUnits: readingCompactUnits) else { return nil }
             self = .factorial(inner)
@@ -1172,10 +1176,13 @@ extension Term {
 public enum FormulaSimplifier {
     /// The line with a simpler, equivalent formula, keeping its declared name, its
     /// conversion, its request `=` and its comment; nil when nothing is simpler.
-    /// Both sides of an equality are simplified separately.
-    public static func simplifiedLine(_ source: String) -> String? {
+    /// Both sides of an equality are simplified separately. `names` are those of the
+    /// sheet, so that `f(3)` stays a call.
+    public static func simplifiedLine(_ source: String, names: SheetNames = SheetNames()) -> String? {
         guard source.count <= 1_000 else { return nil }
         let syntax = LineSyntax(source)
+        let names = names.including(syntax)
+        func simplified(_ source: String) -> String? { Self.simplified(source, names: names) }
         guard syntax.unknownUnit == nil, syntax.separatorCount <= 1 else { return nil }
         let body = syntax.body.trimmingCharacters(in: .whitespaces)
         guard !body.isEmpty else { return nil }
@@ -1196,8 +1203,8 @@ public enum FormulaSimplifier {
     }
 
     /// The simplest equivalent of an expression, or nil when it is already as simple.
-    static func simplified(_ source: String) -> String? {
-        guard var parser = try? ExpressionParser(source), let expression = try? parser.parse(),
+    static func simplified(_ source: String, names: SheetNames = SheetNames()) -> String? {
+        guard var parser = try? ExpressionParser(source, names: names), let expression = try? parser.parse(),
               let written = Term(expression), written.size <= 300 else { return nil }
         let printer = TermPrinter(order: Term.appearanceOrder(of: expression),
                                   prefersDecimals: containsDecimal(source))
@@ -1213,7 +1220,7 @@ public enum FormulaSimplifier {
         let text = printer.string(best.term)
         guard text != printer.string(written) else { return nil }
         // The text must read back as the same term.
-        guard var check = try? ExpressionParser(text), let reparsed = try? check.parse(),
+        guard var check = try? ExpressionParser(text, names: names), let reparsed = try? check.parse(),
               Term(reparsed)?.simplified == best.term.simplified else { return nil }
         return text
     }

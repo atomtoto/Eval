@@ -73,13 +73,11 @@ final class ConversionTests: XCTestCase {
         XCTAssertEqual(shown("1,5 au -> au"), "1,5 au")
     }
 
-    func testConversionRejectsArithmeticAndTemperatureOffsets() {
+    func testConversionRejectsArithmetic() {
         let rule = "Après →, indiquez seulement une unité, par exemple km/h, kWh ou MeV/c²."
         for source in ["2 m -> 1000 m", "2 m -> m + m", "2 m -> -m", "2 m -> sqrt(m)", "2 m -> 2 m"] {
             XCTAssertEqual(shown(source), rule, source)
         }
-        XCTAssertTrue(shown("20 K -> °C").hasPrefix("Les températures en °C ou °F"))
-        XCTAssertTrue(shown("20 K -> degF").hasPrefix("Les températures en °C ou °F"))
         XCTAssertEqual(shown("2 m -> foo"), "« foo » n’est pas une unité reconnue pour l’affichage après →.")
     }
 

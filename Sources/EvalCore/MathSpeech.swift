@@ -8,16 +8,18 @@ public enum MathSpeech {
     /// Describes one sheet line, or returns `nil` when `MathNotation` would draw
     /// nothing (invalid or incomplete input): callers then read the source itself.
     /// A trailing comment is spoken after a note marker; a comment-only line gives its note.
-    public static func description(_ source: String) -> String? {
+    /// `names` are those of the sheet, as for `MathNotation.formula`.
+    public static func description(_ source: String, names: SheetNames = SheetNames()) -> String? {
         guard source.count <= 2_000, !source.contains(where: \.isNewline) else { return nil }
         let line = LineSyntax(source)
         guard line.arrowCount <= 1 else { return nil }
+        let names = names.including(line)
         let note = line.comment.map(noteText).flatMap { $0.isEmpty ? nil : localized("note : ", en: "note: ", es: "nota: ") + $0 }
         let body = line.body.trimmingCharacters(in: .whitespacesAndNewlines)
         if body.isEmpty { return line.arrowRange == nil ? note : nil }
 
         do {
-            var parts = [try sentence(source, line, body)]
+            var parts = [try sentence(source, line, body, names: names)]
             if line.arrowRange != nil {
                 guard let target = line.conversion, !target.isEmpty else { return nil }
                 parts.append(localized("affiché en ", en: "shown in ", es: "mostrado en ") + (try unitPhrase(target, plural: true)))
@@ -42,19 +44,19 @@ public enum MathSpeech {
         return AdjustableVariable.isLiteralWithUnits(expression)
     }
 
-    private static func sentence(_ source: String, _ line: LineSyntax, _ body: String) throws -> String {
-        guard let separator = line.separatorRange else { return try speak(body) }
+    private static func sentence(_ source: String, _ line: LineSyntax, _ body: String, names: SheetNames) throws -> String {
+        guard let separator = line.separatorRange else { return try speak(body, names: names) }
         guard line.separatorCount == 1 else { throw SpeechError.unsupported }
         let leftSource = source[..<separator.lowerBound].trimmingCharacters(in: .whitespaces)
         let rightSource = source[separator.upperBound..<line.bodyRange.upperBound].trimmingCharacters(in: .whitespaces)
         guard !leftSource.isEmpty, !rightSource.isEmpty else { throw SpeechError.unsupported }
-        let left = try line.definitionName.map { name(for: $0) } ?? speak(leftSource)
+        let left = try line.definitionName.map { name(for: $0) } ?? speak(leftSource, names: names)
         let right: String
         if let unit = line.unknownUnit {
             let unknown = localized("inconnue", en: "unknown", es: "incógnita")
             right = unit.isEmpty ? unknown : unknown + localized(" en ", en: " in ", es: " en ") + (try unitPhrase(unit, plural: true))
         } else {
-            right = try speak(rightSource)
+            right = try speak(rightSource, names: names)
         }
         let relation = line.isComparison ? localized("comparé à", en: "compared to", es: "comparado con") : equals
         return "\(left) \(relation) \(right)"
@@ -66,8 +68,8 @@ public enum MathSpeech {
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private static func speak(_ source: String) throws -> String {
-        var parser = try ExpressionParser(source)
+    private static func speak(_ source: String, names: SheetNames) throws -> String {
+        var parser = try ExpressionParser(source, names: names)
         return try Speaker().speak(try parser.parse(), depth: 0)
     }
 
@@ -247,10 +249,7 @@ public enum MathSpeech {
 
         private func binary(_ operation: Expression.BinaryOperator, _ left: Expression, _ right: Expression,
                             depth: Int) throws -> String {
-            // 45° is a number and the degree symbol, written without a space.
-            var isDegree = false
-            if case .identifier("°") = right { isDegree = true }
-            if operation == .multiply, left.isNumericExpression, isDegree || MathNotation.isUnitExpression(right) {
+            if operation == .multiply, left.isNumericExpression, MathNotation.isUnitExpression(right) {
                 return try quantity(left, right, depth: depth)
             }
             switch operation {
@@ -324,10 +323,13 @@ public enum MathSpeech {
 
         private func call(_ name: String, _ arguments: [Expression], depth: Int) throws -> String {
             if arguments.count == 1 {
-                guard let phrase = Self.phrase(name) else { throw SpeechError.unsupported }
+                // « f de x » for a function of the sheet.
+                let phrase = Self.phrase(name) ?? MathSpeech.name(for: name) + localized(" de", en: " of", es: " de")
                 return phrase + " " + (try operand(arguments[0], group: !isAtom(arguments[0]) || isPower(arguments[0]), depth: depth))
             }
             let list = try arguments.map { try speak($0, depth: depth + 1) }
+            // « 1 heure 30 minutes »
+            if name == Expression.mixedUnits { return list.joined(separator: " ") }
             switch name {
             case "min", "max":
                 return (name == "min" ? localized("minimum de ", en: "minimum of ", es: "mínimo de ")
@@ -348,7 +350,7 @@ public enum MathSpeech {
                     + (try operand(arguments[0], group: !isAtom(arguments[0]), depth: depth))
                     + localized(" en base ", en: " in base ", es: " en base ") + (try operand(arguments[1], group: !isAtom(arguments[1]), depth: depth))
             default:
-                throw SpeechError.unsupported
+                return MathSpeech.name(for: name) + localized(" de ", en: " of ", es: " de ") + Self.enumeration(list)
             }
         }
 
@@ -436,11 +438,12 @@ public enum MathSpeech {
 
         /// A call with several arguments, which would swallow what follows it.
         private func isMultiple(_ e: Expression) -> Bool {
-            if case .function(_, let arguments) = e { return arguments.count > 1 }
+            if case .function(let name, let arguments) = e { return arguments.count > 1 && name != Expression.mixedUnits }
             return false
         }
 
         private func isQuantity(_ e: Expression) -> Bool {
+            if case .function(Expression.mixedUnits, _) = e { return true }
             if case .binary(.multiply, let left, let right) = e {
                 return left.isNumericExpression && MathNotation.isUnitExpression(right)
             }
@@ -457,8 +460,9 @@ public enum MathSpeech {
 
         /// Reads as one item after « de »: plain atoms, quantities and calls on one argument.
         private func isAtom(_ e: Expression) -> Bool {
+            if isPlainAtom(e) || isQuantity(e) { return true }
             if case .function(_, let arguments) = e { return arguments.count == 1 }
-            return isPlainAtom(e) || isQuantity(e)
+            return false
         }
 
         /// Fits on either side of « sur » without a numerator and denominator announcement.
@@ -517,7 +521,7 @@ extension QuantityFormatter {
     /// The result of `string(_:in:)` as words, in the requested display unit.
     public static func spokenString(_ quantity: Quantity, in unit: DisplayUnit?) -> String {
         guard let unit else { return spokenString(quantity) }
-        let value = quantity.value / unit.scale
+        let value = unit.number(of: quantity.value)
         let words = (try? MathSpeech.unitPhrase(unit.symbol, plural: MathSpeech.isPlural(value))) ?? unit.symbol
         return MathSpeech.number(value) + " " + words
     }
@@ -542,11 +546,11 @@ extension EvaluatedLine {
 extension ResultText {
     /// `line(source:value:)` read aloud: « E égale 3 joules », « m fois v égale 400 kilogrammes mètres par seconde ».
     /// `spokenValue` is the value in words, such as `EvaluatedLine.spokenResult`.
-    public static func spokenLine(source: String, spokenValue: String) -> String {
+    public static func spokenLine(source: String, spokenValue: String, names: SheetNames = SheetNames()) -> String {
         let content = LineSyntax(source).body.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !content.isEmpty else { return spokenValue }
         let label = declaredName(in: source) ?? content
-        let spokenLabel = MathSpeech.description(label) ?? label
+        let spokenLabel = MathSpeech.description(label, names: names) ?? label
         let verb = content.contains("==") ? localized("donne", en: "gives", es: "da") : MathSpeech.equals
         return "\(spokenLabel) \(verb) \(spokenValue)"
     }

@@ -21,6 +21,40 @@ final class SheetSessionTests: XCTestCase {
         XCTAssertTrue(session.apply(SheetSession.evaluate(session.evaluationRequest)))
     }
 
+    // MARK: Advice
+
+    func testACorrectionIsOneUndoStep() throws {
+        let sheet = makeSession("m = 80 kg\nv = 5 m/s\nE = 0,5 m v² =")
+        evaluate(sheet)
+        let id = lineID(sheet, 2)
+        let line = try XCTUnwrap(sheet.result(for: id))
+        let correction = try XCTUnwrap(line.advice?.corrections.first)
+        XCTAssertEqual(sheet.citedLineIDs(for: id), [lineID(sheet, 0)])
+        sheet.correctLine(id: id, with: correction)
+        XCTAssertEqual(sheet.lineSource(of: id), "E = 0,5 * m * v² =")
+        XCTAssertEqual(sheet.undoActionName, "Corriger la ligne")
+        // The advice describes the earlier text: it no longer applies.
+        sheet.correctLine(id: id, with: correction)
+        evaluate(sheet)
+        XCTAssertEqual(sheet.result(for: id)?.formattedValue, "1000 J")
+        XCTAssertNil(sheet.result(for: id)?.advice)
+        XCTAssertTrue(sheet.undo())
+        XCTAssertEqual(sheet.lineSource(of: id), "E = 0,5 m v² =")
+    }
+
+    func testChoosingSIOverTheUnitOfADeclaration() {
+        let sheet = makeSession("v = 90 km/h\nv =")
+        evaluate(sheet)
+        let id = lineID(sheet, 1)
+        XCTAssertEqual(sheet.result(for: id)?.formattedValue, "90 km/h")
+        sheet.setDisplayUnit(nil, lineID: id)
+        XCTAssertEqual(sheet.lineSource(of: id), "v → m/s =")
+        evaluate(sheet)
+        XCTAssertEqual(sheet.result(for: id)?.formattedValue, "25 m/s")
+        sheet.setDisplayUnit(nil, lineID: id)
+        XCTAssertEqual(sheet.lineSource(of: id), "v =")
+    }
+
     // MARK: Editing in place
 
     func testAnEditingSessionIsOneUndoStep() throws {

@@ -1,0 +1,609 @@
+import Foundation
+
+/// A line rewritten to say what was probably meant, offered as a button.
+public struct LineCorrection: Hashable, Sendable, Identifiable {
+    /// The part of the line that changes, as the correction writes it: `0,5 * m * v²`.
+    public let text: String
+    /// The whole line once corrected.
+    public let source: String
+
+    public var id: String { source }
+
+    /// The label of its button: « Écrire 0,5 * m * v² ».
+    public var title: String { localized("Écrire \(text)", en: "Write \(text)", es: "Escribir \(text)") }
+
+    /// The label read aloud.
+    public var spokenTitle: String {
+        let spoken = MathSpeech.description(text) ?? text
+        return localized("Écrire \(spoken)", en: "Write \(spoken)", es: "Escribir \(spoken)")
+    }
+}
+
+/// How a line was read when that may not be what was meant. The value of the line does
+/// not depend on it.
+public struct LineAdvice: Hashable, Sendable {
+    /// Nil when the message of the line already says it all.
+    public let text: String?
+    public let corrections: [LineCorrection]
+    /// The other lines that the text names, by `EvaluatedLine.id`.
+    let citedLines: [Int]
+
+    init(_ text: String?, corrections: [LineCorrection?] = [], citedLines: [Int] = []) {
+        self.text = text
+        self.corrections = Array(corrections.compactMap { $0 }.prefix(2))
+        self.citedLines = citedLines
+    }
+
+    init?(corrections: [LineCorrection?]) {
+        guard corrections.contains(where: { $0 != nil }) else { return nil }
+        self.init(nil, corrections: corrections)
+    }
+}
+
+/// A replacement in a line, by characters from its start.
+struct LineEdit {
+    let range: Range<Int>
+    let text: String
+}
+
+/// Explains the lines whose reading may surprise: a variable read as a unit, degrees read
+/// as radians, a percentage added as a number. A line gets one remark at most, and each
+/// symbol is explained on the first line that needs it. A correction is offered only once
+/// it has been read back, and makes sense where the sheet can tell.
+final class LineAdvisor {
+    let resolver: Resolver
+    let names: SheetNames
+    let lines: [ParsedLine]
+    private let outcomes: [LineOutcome]
+    private var expander: FunctionExpander
+    private var explained = Set<String>()
+    /// The declared names without case, accents and underscores, to find the misspelled ones.
+    private(set) lazy var foldedVariables = names.variables.sorted().map { (name: $0, folded: Self.folded($0)) }
+    private(set) lazy var unitsByLowercasedSymbol = Dictionary(
+        UnitCatalog.all.map { ($0.id.lowercased(), $0.symbol) }, uniquingKeysWith: { first, _ in first })
+    private(set) lazy var unitsByFoldedName: [String: String] = {
+        var result: [String: String] = [:]
+        for unit in UnitCatalog.all {
+            let name = Self.folded(unit.name)
+            for spelling in [name, name + "s", Self.folded(unit.plural)] where result[spelling] == nil { result[spelling] = unit.symbol }
+        }
+        return result
+    }()
+
+    init(lines: [ParsedLine], outcomes: [LineOutcome], resolver: Resolver, names: SheetNames) {
+        self.lines = lines
+        self.outcomes = outcomes
+        self.resolver = resolver
+        self.names = names
+        expander = FunctionExpander(lines: lines, names: names)
+    }
+
+    func advice(at index: Int) -> LineAdvice? {
+        let (line, outcome) = (lines[index], outcomes[index])
+        guard line.kind != .empty, line.kind != .comment else { return nil }
+        if outcome.status == .error, let advice = correctionOfMistake(line, outcome) { return advice }
+        guard line.issue == nil else { return nil }
+        let rules: [() -> LineAdvice?] = [
+            { self.requestedConstant(line) },
+            { self.exponentialReadAsCharge(line) },
+            { self.variablesReadAsUnits(line, outcome) },
+            { self.unitsReadAsVariables(line, outcome) },
+            { self.constantsReadForUnits(line) },
+            { self.pointBeforePowerOfTen(line) },
+            { self.groupedThousands(line) },
+            { self.addedPercentage(line) },
+            { self.degreesReadAsRadians(line) },
+            { self.numberAfterUnit(line) },
+            { self.undeclaredUnits(line, outcome) },
+            { self.undeclaredConstants(line, outcome) },
+            { self.convertedTemperature(line, outcome) }
+        ]
+        for rule in rules {
+            if let advice = rule() { return advice }
+        }
+        return nil
+    }
+
+    // MARK: - Reading a corrected line
+
+    /// The line with its replacements; `shown` is the part that the button writes.
+    /// Nil when the result does not read back.
+    func correction(_ line: ParsedLine, _ edits: [LineEdit], showing shown: Range<Int>) -> LineCorrection? {
+        guard !edits.isEmpty else { return nil }
+        let characters = Array(line.source)
+        func written(_ range: Range<Int>) -> String {
+            var text = "", index = range.lowerBound
+            for edit in edits.sorted(by: { $0.range.lowerBound < $1.range.lowerBound })
+            where edit.range.lowerBound >= range.lowerBound && edit.range.upperBound <= range.upperBound {
+                text += String(characters[index..<edit.range.lowerBound]) + edit.text
+                index = edit.range.upperBound
+            }
+            return text + String(characters[index..<range.upperBound])
+        }
+        let source = written(0..<characters.count)
+        guard source != line.source, reading(source) != nil else { return nil }
+        return LineCorrection(text: written(shown).trimmingCharacters(in: .whitespaces), source: source)
+    }
+
+    /// A line of this sheet with another source, or nil when it is not valid.
+    func reading(_ source: String) -> ParsedLine? {
+        var line = ParsedLine(id: -1, number: 0, syntax: LineSyntax(source), names: names)
+        guard line.issue == nil else { return nil }
+        do {
+            line.left = try line.left.map { try expander.expand($0) }
+            line.right = try line.right.map { try expander.expand($0) }
+        } catch {
+            return nil
+        }
+        var settled = [line]
+        ParsedLine.settleCompactChains(in: &settled) { resolver.isDeclared($0) }
+        return settled[0]
+    }
+
+    /// The value of a line, or nil when it has none: an error, or two sides that do not compare.
+    func value(of line: ParsedLine) -> Quantity? {
+        guard let left = line.left, let quantity = try? resolver.measure(left, depth: 0).quantity else { return nil }
+        if let right = line.right {
+            guard let other = try? resolver.measure(right, depth: 0).quantity,
+                  other.dimension.isEquivalent(to: quantity.dimension) else { return nil }
+        }
+        do {
+            _ = try line.displayUnit(for: quantity) { false }
+            return quantity
+        } catch {
+            return nil
+        }
+    }
+
+    // MARK: - Names
+
+    /// The line that gives its meaning to a name in `line`: its declaration, or the line that asks for it.
+    private func origin(of name: String, in line: ParsedLine) -> ParsedLine? {
+        resolver.declarations(of: name).first { $0.id != line.id }
+            ?? lines.first { $0.id != line.id && $0.requestedName == name && !isCatalogued(name) }
+    }
+
+    private func isCatalogued(_ name: String) -> Bool { ConstantCatalog.lookup(name) != nil }
+
+    /// Whether a name stands for something of the sheet: declared, asked for or a parameter.
+    private func isOwn(_ name: String, in line: ParsedLine) -> Bool {
+        line.function?.parameters.contains(name) == true || origin(of: name, in: line) != nil
+    }
+
+    /// The names that a line reads and that the sheet gives a meaning to, except `name`.
+    private func readsOwnNames(_ line: ParsedLine, besides name: String) -> Bool {
+        line.members.contains { member in
+            member.names.contains { $0 != name && (isOwn($0, in: line) || isCatalogued($0)) }
+        }
+    }
+
+    // MARK: - Variables read as units
+
+    private enum Trigger {
+        /// `0,5 m v²`, `2 m g h`: a product written without operators.
+        case juxtaposed
+        /// `2 A cos(ω * t)`
+        case beforeCall
+        /// `0,5 m * v²`
+        case operated
+    }
+
+    private struct Suspect {
+        let trigger: Trigger
+        /// The symbols of the sheet that were read as units.
+        let symbols: [String]
+        let edits: [LineEdit]
+        /// The product to rewrite, in characters of the line.
+        let range: Range<Int>
+        /// Whether the sheet or the catalogue gives a value to every symbol.
+        let isComplete: Bool
+    }
+
+    /// `E = 0,5 m v²` after `m = 80 kg`: a space after a number announces a unit, so m is
+    /// the metre there.
+    private func variablesReadAsUnits(_ line: ParsedLine, _ outcome: LineOutcome) -> LineAdvice? {
+        let suspects = line.members.flatMap { suspects(in: $0, line) }
+        guard !suspects.isEmpty else { return nil }
+        let choices = suspects.count > 1 ? [suspects] + suspects.map { [$0] } : [suspects]
+        for choice in choices {
+            let range = choice.map(\.range.lowerBound).min()!..<choice.map(\.range.upperBound).max()!
+            guard let correction = correction(line, choice.flatMap(\.edits), showing: range),
+                  let corrected = reading(correction.source),
+                  choice.allSatisfy({ isBetter(corrected, than: line, outcome, $0) }) else { continue }
+            var symbols: [String] = []
+            for symbol in choice.flatMap(\.symbols) where !symbols.contains(symbol) { symbols.append(symbol) }
+            let origins = symbols.compactMap { origin(of: $0, in: line) }
+            return LineAdvice(readAsUnits(symbols, origins, in: line), corrections: [correction], citedLines: origins.map(\.id))
+        }
+        return nil
+    }
+
+    private func suspects(in member: ParsedMember, _ line: ParsedLine) -> [Suspect] {
+        member.parser.suffixes.compactMap { suffix in
+            guard !suffix.isCompact else { return nil }
+            let units = suffix.units.compactMap { member.name(at: $0) }
+            let symbols = units.filter { isOwn($0, in: line) }
+            guard !symbols.isEmpty else { return nil }
+            let chain = member.product(from: suffix.number)
+            let next = suffix.units.upperBound
+            let trigger: Trigger
+            if chain.factors.contains(where: { suffix.units.dropFirst().contains($0) }) {
+                trigger = .juxtaposed
+            } else if chain.factors.contains(next) {
+                trigger = member.isCall(at: next) ? .beforeCall : .juxtaposed
+            } else if member.multipliesName(around: suffix) {
+                trigger = .operated
+            } else {
+                return nil
+            }
+            return Suspect(trigger: trigger, symbols: symbols,
+                           edits: chain.factors.map { member.gap(before: $0, " * ") },
+                           range: member.characters(suffix.number..<chain.end),
+                           isComplete: units.allSatisfy { isOwn($0, in: line) || isCatalogued($0) })
+        }
+    }
+
+    /// Whether the variables make more sense than the units, by the dimensions of both readings.
+    private func isBetter(_ corrected: ParsedLine, than line: ParsedLine, _ outcome: LineOutcome, _ suspect: Suspect) -> Bool {
+        if line.function != nil || resolver.dependsOnUnknown(line) {
+            // No value to compare.
+            return suspect.isComplete && suspect.trigger != .operated
+        }
+        guard let value = value(of: corrected) else { return false }
+        let current = outcome.isFailure ? nil : outcome.quantity?.dimension
+        let (isUsual, wasUsual) = (value.dimension.isUsual, current?.isUsual ?? false)
+        switch suspect.trigger {
+        case .juxtaposed:
+            return isUsual || !wasUsual
+        case .beforeCall:
+            let isAnotherQuantity = suspect.symbols.contains { symbol in
+                guard let declared = resolver.cache[symbol]?.dimension, let unit = UnitCatalog.lookup(symbol) else { return false }
+                return !declared.isEquivalent(to: unit.quantity.dimension)
+            }
+            return !wasUsual || (isUsual && isAnotherQuantity)
+        case .operated:
+            return !wasUsual && isUsual
+        }
+    }
+
+    private func readAsUnits(_ symbols: [String], _ origins: [ParsedLine], in line: ParsedLine) -> String {
+        guard symbols.count == 1, let symbol = symbols.first else {
+            let list = Self.enumeration(symbols)
+            guard !origins.isEmpty else {
+                return localized("\(list) sont lus comme des unités.", en: "\(list) are read as units.", es: "\(list) se leen como unidades.")
+            }
+            let numbers = Self.enumeration(origins.map { String($0.number) })
+            return localized(
+                "\(list) sont lus comme des unités, alors que ce sont des variables de la feuille (lignes \(numbers)).",
+                en: "\(list) are read as units, although they are variables of the sheet (lines \(numbers)).",
+                es: "\(list) se leen como unidades, aunque son variables de la hoja (líneas \(numbers)).")
+        }
+        let unit = UnitCatalog.lookup(symbol)?.name.lowercased() ?? symbol
+        let reading = localized("\(symbol) est lu comme l’unité \(unit)", en: "\(symbol) is read as the unit \(unit)",
+                                es: "\(symbol) se lee como la unidad \(unit)")
+        if let function = line.function, function.parameters.contains(symbol) {
+            return reading + localized(", alors que c’est un paramètre de \(function.name).", en: ", although it is a parameter of \(function.name).",
+                                       es: ", aunque es un parámetro de \(function.name).")
+        }
+        guard let origin = origins.first else { return reading + "." }
+        return reading + (origin.name == symbol
+            ? localized(", alors que \(symbol) est déclaré ligne \(origin.number).", en: ", although \(symbol) is declared on line \(origin.number).",
+                        es: ", aunque \(symbol) está declarado en la línea \(origin.number).")
+            : localized(", alors que \(symbol) est cherché ligne \(origin.number).", en: ", although line \(origin.number) asks for \(symbol).",
+                        es: ", aunque la línea \(origin.number) pide \(symbol)."))
+    }
+
+    static func enumeration(_ items: [String]) -> String {
+        items.count < 2 ? items.joined() : items.dropLast().joined(separator: ", ")
+            + localized(" et ", en: " and ", es: " y ") + items[items.count - 1]
+    }
+
+    // MARK: - Units read as variables or constants
+
+    /// `v = 5m/s` in a sheet that declares m and s, or `h = 5m` in one that writes `80kg`.
+    private func unitsReadAsVariables(_ line: ParsedLine, _ outcome: LineOutcome) -> LineAdvice? {
+        guard line.right == nil, line.function == nil, let member = line.members.last,
+              let attached = member.attachedUnits, attached.symbols.allSatisfy({ resolver.isDeclared($0) }) else { return nil }
+        let edit = member.gap(before: attached.start, " ")
+        guard let correction = correction(line, [edit], showing: member.characters),
+              let corrected = reading(correction.source), let value = value(of: corrected) else { return nil }
+        // V = 12V already reads the volt.
+        guard line.name.map(attached.symbols.contains) != true else { return nil }
+        let isSuspect = attached.symbols.count > 1 ? value.dimension.isUsual : outcome.isFailure || attachesUnits(besides: line)
+        guard isSuspect else { return nil }
+        let origins = attached.symbols.compactMap { origin(of: $0, in: line) }
+        let numbers = Self.enumeration(origins.map { String($0.number) })
+        let list = Self.enumeration(attached.symbols)
+        let text = attached.symbols.count == 1
+            ? localized("\(list) est lu comme la variable déclarée ligne \(numbers), car aucun espace ne le sépare du nombre.",
+                        en: "\(list) is read as the variable declared on line \(numbers), because no space separates it from the number.",
+                        es: "\(list) se lee como la variable declarada en la línea \(numbers), porque ningún espacio la separa del número.")
+            : localized("\(list) sont lus comme les variables déclarées lignes \(numbers), car aucun espace ne les sépare du nombre.",
+                        en: "\(list) are read as the variables declared on lines \(numbers), because no space separates them from the number.",
+                        es: "\(list) se leen como las variables declaradas en las líneas \(numbers), porque ningún espacio las separa del número.")
+        return LineAdvice(text, corrections: [correction], citedLines: origins.map(\.id))
+    }
+
+    /// Whether another declaration writes its unit without a space, as in `m = 80kg`.
+    private func attachesUnits(besides line: ParsedLine) -> Bool {
+        lines.contains { other in
+            guard other.id != line.id, other.name != nil, let attached = other.members.last?.attachedUnits else { return false }
+            return attached.symbols.contains { !resolver.isDeclared($0) }
+        }
+    }
+
+    /// `m = 500g`, `t = 2h`: without a space, g is gravity and h the Planck constant.
+    private func constantsReadForUnits(_ line: ParsedLine) -> LineAdvice? {
+        guard let name = line.name, let member = line.members.last, let attached = member.attachedUnits,
+              attached.symbols.count == 1, let symbol = attached.symbols.first,
+              !resolver.isDeclared(symbol), let constant = ConstantCatalog.lookup(symbol),
+              let unit = UnitCatalog.lookup(symbol) else { return nil }
+        // a = 3g is an acceleration.
+        guard symbol != "g" || !["a", "g", "A", "G", "γ"].contains(where: name.hasPrefix) else { return nil }
+        guard let correction = correction(line, [member.gap(before: attached.start, " ")], showing: member.characters) else { return nil }
+        let (constantName, unitName) = (Self.midSentence(constant.name), unit.name.lowercased())
+        return LineAdvice(localized(
+            "\(symbol) est lu comme une constante (\(constantName)). Pour l’unité \(unitName), laissez un espace.",
+            en: "\(symbol) is read as a constant (\(constantName)). For the unit \(unitName), leave a space.",
+            es: "\(symbol) se lee como una constante (\(constantName)). Para la unidad \(unitName), deja un espacio."),
+            corrections: [correction])
+    }
+
+    /// A catalogue name inside a sentence: « vitesse de la lumière », « constante de Planck »,
+    /// “Planck constant”. English titles capitalize every word.
+    private static func midSentence(_ name: String) -> String {
+        guard EvalLanguage.current == .english else { return name.prefix(1).lowercased() + name.dropFirst() }
+        return name.split(separator: " ").map { word in
+            ["Planck", "Boltzmann"].contains { word.contains($0) } ? String(word) : word.lowercased()
+        }.joined(separator: " ")
+    }
+
+    // MARK: - Numbers
+
+    /// `5.10^3`: the point that multiplies at school makes a decimal here.
+    private func pointBeforePowerOfTen(_ line: ParsedLine) -> LineAdvice? {
+        guard EvalLanguage.decimalSeparator == "," else { return nil }
+        for member in line.members {
+            for (index, token) in member.tokens.enumerated() {
+                guard let literal = token.literal, !literal.hasDecimalComma, literal.normalized.hasSuffix(".10"),
+                      member.tokens[index + 1].kind == .power else { continue }
+                let whole = String(literal.normalized.dropLast(3))
+                let range = member.characters(index..<member.operandEnd(from: index))
+                let edit = LineEdit(range: member.characters(index..<index + 1), text: whole + "*10")
+                guard let correction = correction(line, [edit], showing: range) else { return nil }
+                return LineAdvice(localized(
+                    "Ici, \(whole).10 est le nombre décimal \(whole),10.",
+                    en: "Here, \(whole).10 is the decimal number \(whole).10.",
+                    es: "Aquí, \(whole).10 es el número decimal \(whole),10."), corrections: [correction])
+            }
+        }
+        return nil
+    }
+
+    /// `1,500` where the comma groups thousands, `1.500` where the point does.
+    private func groupedThousands(_ line: ParsedLine) -> LineAdvice? {
+        let hasDecimalPoint = EvalLanguage.decimalSeparator == "."
+        guard hasDecimalPoint || EvalLanguage.current == .spanish else { return nil }
+        for member in line.members {
+            for (index, token) in member.tokens.enumerated() {
+                guard let literal = token.literal, literal.hasDecimalComma == hasDecimalPoint,
+                      literal.groupSeparator == nil, literal.fraction == nil else { continue }
+                let parts = literal.normalized.split(separator: ".")
+                guard parts.count == 2, (1...3).contains(parts[0].count), parts[0].first != "0", parts[1].count == 3,
+                      parts[1].allSatisfy(NumberLiteral.isDigit),
+                      let correction = correction(line, [LineEdit(range: member.characters(index..<index + 1), text: parts.joined())],
+                                                  showing: member.characters) else { continue }
+                let (written, value) = (member.text(index..<index + 1), QuantityFormatter.number(literal.value))
+                return LineAdvice(localized(
+                    "\(written) est lu comme \(value).",
+                    en: "\(written) is read as \(value), because Eval also accepts a comma as a decimal separator.",
+                    es: "\(written) se lee como \(value), porque Eval también admite \(hasDecimalPoint ? "la coma" : "el punto") como separador decimal."),
+                    corrections: [correction])
+            }
+        }
+        return nil
+    }
+
+    /// `1 m 80`: a product, unless the second number has its unit too.
+    private func numberAfterUnit(_ line: ParsedLine) -> LineAdvice? {
+        for member in line.members {
+            for suffix in member.parser.suffixes where suffix.units.count == 1 && !suffix.isCompact {
+                let next = suffix.units.upperBound
+                guard let decimals = member.tokens[next].literal?.normalized, decimals.allSatisfy(NumberLiteral.isDigit),
+                      let whole = member.tokens[suffix.number].literal?.normalized, whole.allSatisfy(NumberLiteral.isDigit),
+                      let symbol = member.name(at: suffix.units.lowerBound), member.endsProduct(at: next + 1) else { continue }
+                let range = member.characters(suffix.number..<next + 1)
+                let correction = Self.decimalPlaces[symbol] == decimals.count
+                    ? correction(line, [LineEdit(range: range, text: whole + EvalLanguage.decimalSeparator + decimals + " " + symbol)],
+                                 showing: range) : nil
+                let written = member.text(suffix.number..<next + 1)
+                return LineAdvice(localized(
+                    "\(written) est lu comme un produit : \(whole) \(symbol) × \(decimals).",
+                    en: "\(written) is read as a product: \(whole) \(symbol) × \(decimals).",
+                    es: "\(written) se lee como un producto: \(whole) \(symbol) × \(decimals)."), corrections: [correction])
+            }
+        }
+        return nil
+    }
+
+    /// How many digits follow a unit in everyday writing: 1 m 80, 2 kg 500.
+    static let decimalPlaces = ["m": 2, "L": 2, "l": 2, "km": 3, "kg": 3]
+
+    // MARK: - Percentages and angles
+
+    /// `200 + 10 %` adds 0.1; a pocket calculator adds 20.
+    private func addedPercentage(_ line: ParsedLine) -> LineAdvice? {
+        guard line.right == nil, let member = line.members.last, let sign = member.lastSign,
+              let percentage = percentage(member, sign + 1..<member.tokens.count - 1),
+              self.percentage(member, 0..<sign) == nil else { return nil }
+        let (left, right) = (member.text(0..<sign), member.text(sign + 1..<member.tokens.count - 1))
+        guard let whole = reading(left).flatMap(value(of:)), !whole.dimension.isDimensionless || abs(whole.value) > 1 else { return nil }
+        let grouped = member.hasSign(in: 0..<sign) ? "(\(left))" : left
+        let operation = member.text(sign..<sign + 1)
+        let edit = LineEdit(range: member.characters, text: "\(grouped) * (1 \(operation) \(right))")
+        guard let correction = correction(line, [edit], showing: member.characters) else { return nil }
+        let number = QuantityFormatter.number(percentage)
+        return LineAdvice(localized(
+            "\(right) vaut \(number) : ce n’est pas une part de \(left).",
+            en: "\(right) is \(number), not a share of \(left).",
+            es: "\(right) vale \(number): no es una parte de \(left)."), corrections: [correction])
+    }
+
+    /// The value of `10 %`, or of a name declared as such; nil for anything else.
+    private func percentage(_ member: ParsedMember, _ range: Range<Int>) -> Double? {
+        let tokens = member.tokens[range]
+        if range.count == 2, let number = tokens.first?.literal?.value, member.name(at: range.lowerBound + 1) == "%" { return number / 100 }
+        guard range.count == 1, let name = member.name(at: range.lowerBound), resolver.declarations(of: name).count == 1,
+              let declared = resolver.declarations(of: name).first?.members.last, declared.tokens.count == 3 else { return nil }
+        return percentage(declared, 0..<2)
+    }
+
+    /// `sin(30)`, or `sin(theta)` after `theta = 30`: angles are in radians unless a unit says otherwise.
+    private func degreesReadAsRadians(_ line: ParsedLine) -> LineAdvice? {
+        var edits: [LineEdit] = [], shown: Range<Int>?, angle = ""
+        for member in line.members {
+            for call in member.trigonometricCalls {
+                let text = member.text(call.argument)
+                guard looksLikeDegrees(member, call.argument, text) else { continue }
+                let degrees = call.argument.count == 1 ? text + "°" : "(\(text))°"
+                edits.append(LineEdit(range: member.characters(call.argument),
+                                      text: call.hasParentheses || call.argument.count == 1 ? degrees : "(\(degrees))"))
+                shown = shown ?? member.characters(call.whole)
+                if angle.isEmpty { angle = text }
+            }
+        }
+        guard let shown, let correction = correction(line, edits, showing: shown) else { return nil }
+        return LineAdvice(localized(
+            "L’angle \(angle) est lu en radians, pas en degrés.",
+            en: "The angle \(angle) is read in radians, not in degrees.",
+            es: "El ángulo \(angle) se lee en radianes, no en grados."), corrections: [correction])
+    }
+
+    /// Whole multiples of 15 up to 360, made of plain numbers and of names declared as such.
+    private func looksLikeDegrees(_ member: ParsedMember, _ argument: Range<Int>, _ text: String) -> Bool {
+        for index in argument {
+            guard let name = member.name(at: index) else { continue }
+            guard resolver.declarations(of: name).count == 1,
+                  resolver.declarations(of: name).first?.left?.isNumericExpression == true else { return false }
+        }
+        guard let angle = reading(text).flatMap(value(of:)), angle.dimension.isDimensionless else { return false }
+        let value = abs(angle.value)
+        return value == value.rounded() && (15...360).contains(value) && value.truncatingRemainder(dividingBy: 15) == 0
+    }
+
+    // MARK: - Symbols that the sheet does not declare
+
+    /// `P * V = n * R * T` where nothing declares T: the tesla.
+    private func undeclaredUnits(_ line: ParsedLine, _ outcome: LineOutcome) -> LineAdvice? {
+        let hasNoDimension = !outcome.isFailure && outcome.quantity?.dimension.isDimensionless == true
+        guard !hasNoDimension else { return nil }
+        for member in line.members {
+            for symbol in member.possibleUnits {
+                guard symbol.count == 1, !explained.contains(symbol), !resolver.isDeclared(symbol), !isOwn(symbol, in: line),
+                      !isCatalogued(symbol), let unit = UnitCatalog.lookup(symbol),
+                      readsOwnNames(line, besides: symbol) else { continue }
+                explained.insert(symbol)
+                let advice = localized(
+                    "\(symbol) est lu comme l’unité \(unit.name.lowercased()), car la feuille ne déclare pas \(symbol).",
+                    en: "\(symbol) is read as the unit \(unit.name.lowercased()), because the sheet does not declare \(symbol).",
+                    es: "\(symbol) se lee como la unidad \(unit.name.lowercased()), porque la hoja no declara \(symbol).")
+                return LineAdvice(line.kind != .equation ? advice : advice + localized(
+                    " Pour calculer \(symbol), ajoutez une ligne \(symbol) =.",
+                    en: " To calculate \(symbol), add a line \(symbol) =.",
+                    es: " Para calcular \(symbol), añade una línea \(symbol) =."))
+            }
+        }
+        return nil
+    }
+
+    /// Letters that name a constant when nothing declares them, and often something else.
+    private static let ambiguousConstants: Set<String> = ["c", "e", "h", "k", "R", "σ", "sigma", "α", "alpha", "τ", "tau"]
+
+    /// `Q = m * c * ΔT` where nothing declares c: the speed of light.
+    private func undeclaredConstants(_ line: ParsedLine, _ outcome: LineOutcome) -> LineAdvice? {
+        guard line.requestedName == nil else { return nil }
+        let isOdd = outcome.isFailure || outcome.quantity?.dimension.isUsual == false
+        for member in line.members {
+            for name in member.names where Self.ambiguousConstants.contains(name) {
+                // An angle α in a formula is hardly ever the fine-structure constant.
+                guard isOdd || name == "α" || name == "alpha", !explained.contains(name), !isOwn(name, in: line),
+                      let constant = ConstantCatalog.lookup(name),
+                      outcome.isFailure || member.names.contains(where: { isOwn($0, in: line) }),
+                      !(name == "e" && member.isSquared("e")),
+                      !isUsedSensibly(name) else { continue }
+                explained.insert(name)
+                let constantName = Self.midSentence(constant.name)
+                return LineAdvice(localized(
+                    "\(name) est lu comme une constante (\(constantName)), car la feuille ne déclare pas \(name).",
+                    en: "\(name) is read as a constant (\(constantName)), because the sheet does not declare \(name).",
+                    es: "\(name) se lee como una constante (\(constantName)), porque la hoja no declara \(name)."))
+            }
+        }
+        return nil
+    }
+
+    /// `e^2 =`: the square of the elementary charge.
+    private func exponentialReadAsCharge(_ line: ParsedLine) -> LineAdvice? {
+        guard let correction = exponential(line), let constant = ConstantCatalog.lookup("e") else { return nil }
+        let name = Self.midSentence(constant.name)
+        return LineAdvice(localized(
+            "e est lu comme une constante (\(name)). Pour l’exponentielle, écrivez exp(…).",
+            en: "e is read as a constant (\(name)). For the exponential, write exp(…).",
+            es: "e se lee como una constante (\(name)). Para la exponencial, escribe exp(…)."), corrections: [correction])
+    }
+
+    /// `c =` after `2c = 6`: c is the speed of light, and the equation does not hold.
+    private func requestedConstant(_ line: ParsedLine) -> LineAdvice? {
+        guard let name = line.requestedName, line.syntax.arrowRange == nil, !resolver.isDeclared(name),
+              let constant = ConstantCatalog.lookup(name), let request = line.syntax.resultRequestRange,
+              let equation = zip(lines, outcomes).first(where: { equation, outcome in
+                  equation.kind == .equation && outcome.status == .error && equation.members.contains { $0.names.contains(name) }
+              })?.0 else { return nil }
+        let start = line.source.distance(from: line.source.startIndex, to: request.lowerBound)
+        guard let correction = correction(line, [LineEdit(range: start..<start + 1, text: "= ?")], showing: 0..<start + 1) else { return nil }
+        let constantName = Self.midSentence(constant.name)
+        return LineAdvice(localized(
+            "\(name) est lu comme une constante (\(constantName)), et non comme l’inconnue de la ligne \(equation.number).",
+            en: "\(name) is read as a constant (\(constantName)), not as the unknown of line \(equation.number).",
+            es: "\(name) se lee como una constante (\(constantName)), no como la incógnita de la línea \(equation.number)."),
+            corrections: [correction], citedLines: [equation.id])
+    }
+
+    /// Whether another line of the sheet uses the constant and gives a quantity that has a name.
+    private func isUsedSensibly(_ name: String) -> Bool {
+        name != "α" && name != "alpha" && zip(lines, outcomes).contains { line, outcome in
+            guard !outcome.isFailure, let dimension = outcome.quantity?.dimension, dimension.isUsual,
+                  !dimension.isDimensionless, line.requestedName == nil else { return false }
+            return line.members.contains { $0.names.contains(name) }
+        }
+    }
+
+    // MARK: - Temperatures
+
+    /// `Q / (m * c) → °C` may be a difference, which only the kelvin shows without doubt.
+    private func convertedTemperature(_ line: ParsedLine, _ outcome: LineOutcome) -> LineAdvice? {
+        guard let unit = outcome.displayUnit, unit.offset != 0, !outcome.inheritsDisplayUnit, line.unknown == nil,
+              let expression = line.left, resolver.temperatureKind(expression) == .unclear else { return nil }
+        let zero = QuantityFormatter.number(unit.offset, significantDigits: QuantityFormatter.preciseDigits)
+        return LineAdvice(localized(
+            "Converti comme une température (0 \(unit.symbol) = \(zero) K). Pour un écart, affichez-le en K.",
+            en: "Converted as a temperature (0 \(unit.symbol) = \(zero) K). For a difference, show it in K.",
+            es: "Convertido como una temperatura (0 \(unit.symbol) = \(zero) K). Para una diferencia, muéstrala en K."))
+    }
+}
+
+// MARK: - Usual quantities
+
+extension Dimension {
+    /// The dimensions that formulas usually give. Those that a symbol read as a unit makes,
+    /// such as m³/s² for `0,5 m v²`, are left out even when they have a use.
+    private static let usual: [Dimension] = [
+        "kg", "m", "s", "A", "K", "mol", "cd", "Hz", "N", "Pa", "J", "W", "C", "V", "F", "Ω", "S", "Wb", "T", "H", "kat", "lx",
+        "m/s", "m/s²", "m²", "m³", "1/m", "1/s²", "kg/m³", "kg/m²", "kg/m", "kg*m/s", "kg*m²", "kg*m²/s", "N/m", "Pa*s",
+        "V/m", "C/m²", "C/m³", "J/K", "J/(kg*K)", "J/mol", "J/(mol*K)", "W/m²", "W/(m*K)", "W/(m²*K)", "W/K", "K/W", "m³/s", "kg/s",
+        "mol/m³", "kg/mol", "m³/mol", "Ω*m", "S/m", "A/m", "A/m²", "C*m", "1/m³", "K/m", "K/s", "mol/s", "1/mol", "N*m²/kg²",
+        "N*m²/C²", "F/m", "H/m", "m*K", "J*s"
+    ].compactMap { NotebookEngine.unitQuantity(of: $0)?.dimension }
+
+    var isUsual: Bool { isDimensionless || Self.usual.contains { $0.isEquivalent(to: self) } }
+}

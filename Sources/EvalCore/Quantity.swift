@@ -21,11 +21,17 @@ public struct Quantity: Hashable, Sendable {
 public struct DisplayUnit: Hashable, Sendable {
     public let symbol: String
     public let scale: Double
+    /// The zero of the unit in SI: 273.15 for a temperature in °C, 0 for every other unit.
+    public let offset: Double
 
-    public init(symbol: String, scale: Double) {
+    public init(symbol: String, scale: Double, offset: Double = 0) {
         self.symbol = symbol
         self.scale = scale
+        self.offset = offset
     }
+
+    /// The number written before the symbol for a value in SI.
+    public func number(of value: Double) -> Double { (value - offset) / scale }
 }
 
 public enum QuantityFormatter: Sendable {
@@ -41,7 +47,7 @@ public enum QuantityFormatter: Sendable {
     public static func string(_ quantity: Quantity, in unit: DisplayUnit?,
                               significantDigits: Int = significantDigits) -> String {
         guard let unit else { return string(quantity, significantDigits: significantDigits) }
-        return number(quantity.value / unit.scale, significantDigits: significantDigits) + (unit.symbol == "°" ? "" : " ") + unit.symbol
+        return number(unit.number(of: quantity.value), significantDigits: significantDigits) + (unit.symbol == "°" ? "" : " ") + unit.symbol
     }
 
     /// The unit written after a value: the requested one, else the SI unit of the
@@ -114,5 +120,16 @@ extension EvaluatedLine {
     public var formattedValue: String? {
         if let solutions { return solutions.formatted(in: displayUnit) }
         return quantity.map { QuantityFormatter.string($0, in: displayUnit) }
+    }
+
+    /// The unit to write after `→` to see the value in SI, when the line would otherwise
+    /// take the unit of a declaration: m/s for `v =` after `v = 90 km/h`. Nil for any other
+    /// line, which shows SI without an arrow.
+    public var explicitSIUnit: String? {
+        guard inheritsDisplayUnit, let displayUnit, displayUnit.scale != 1 || displayUnit.offset != 0,
+              let dimension = quantity?.dimension else { return nil }
+        return UnitCatalog.displaySuggestions(compatibleWith: dimension).first { symbol in
+            NotebookEngine.unitQuantity(of: symbol)?.value == 1
+        } ?? QuantityFormatter.unitSymbol(for: dimension)
     }
 }

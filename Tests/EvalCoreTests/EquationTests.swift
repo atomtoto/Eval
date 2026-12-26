@@ -100,7 +100,7 @@ final class EquationTests: XCTestCase {
 
     func testRequestsNeedExactlyOneEquation() {
         XCTAssertEqual(evaluate("x =").lines[0].message,
-                       "Aucune équation ne contient « x ». Écrivez-en une sur une ligne, par exemple 2x + 1 = 0, ou déclarez x = ….")
+                       "Aucune équation ne contient « x ». Donnez sa valeur, par exemple x = 5, ou écrivez une équation, par exemple 2x + 1 = 0.")
         XCTAssertEqual(evaluate("x + 1 = 2", "2x = 2", "x =").lines[2].message,
                        "Plusieurs équations contiennent « x » (lignes 1, 2). Gardez-en une seule pour le calculer.")
         XCTAssertEqual(evaluate("x + y = 2", "x =", "y =").lines[1].message,

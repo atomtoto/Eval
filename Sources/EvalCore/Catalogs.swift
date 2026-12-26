@@ -64,6 +64,9 @@ public enum UnitCatalog: Sendable {
         unit("s", "Seconde", .time),
         unit("A", "Ampère", .electricCurrent),
         unit("K", "Kelvin", .temperature),
+        // The size of a degree. `Temperature` gives 20 °C its value in kelvins.
+        unit("°C", "Degré Celsius", .temperature),
+        unit("°F", "Degré Fahrenheit", .temperature, scale: 5.0 / 9),
         unit("mol", "Mole", .amount),
         unit("cd", "Candela", .luminousIntensity),
         unit("Hz", "Hertz", .dimensionless - .time),
@@ -120,7 +123,7 @@ public enum UnitCatalog: Sendable {
     /// Short symbols such as t, d, a, u, in, psi or G are deliberately not units:
     /// they are everyday variable names, and a spaced suffix would shadow them.
     static let allowedPrefixes: [String: Set<String>] = [
-        "kg": [], "min": [], "h": [], "deg": [],
+        "kg": [], "min": [], "h": [], "deg": [], "°C": [], "°F": [],
         "bar": ["m", "k"], // Not h: hbar stays the reduced Planck constant.
         "atm": [], "Torr": ["m"], "mmHg": [], "cal": ["k"],
         "Wh": ["m", "k", "M", "G", "T"], "Ah": ["m"],
@@ -170,6 +173,7 @@ public enum UnitCatalog: Sendable {
         "ohm": "Ω", "Ohm": "Ω", "Omega": "Ω", "l": "L", "hr": "h", "hour": "h", "heure": "h",
         "minute": "min", "°": "deg", "degree": "deg", "angstrom": "Å", "day": "jour",
         "yr": "an", "year": "an", "rev": "tr", "día": "jour", "año": "an",
+        "degC": "°C", "celsius": "°C", "Celsius": "°C", "degF": "°F", "fahrenheit": "°F", "Fahrenheit": "°F",
         "kl": "kL", "hl": "hL", "dl": "dL", "cl": "cL", "ml": "mL",
         "µl": "µL", "μl": "µL", "ul": "µL"
     ]
@@ -205,7 +209,7 @@ public enum UnitCatalog: Sendable {
     /// Unit expressions offered by an "Afficher en" menu, in presentation order.
     private static let displaySuggestionSymbols = [
         "km/h", "m/s", "km", "m", "cm", "mm", "µm", "nm", "Å", "au", "ly", "pc", "ft", "mi",
-        "kg", "g", "mg", "lb", "Da", "s", "min", "h", "jour", "an", "ms", "µs",
+        "kg", "g", "mg", "lb", "Da", "s", "min", "h", "jour", "an", "ms", "µs", "K", "°C", "°F",
         "J", "kJ", "MJ", "Wh", "kWh", "cal", "kcal", "eV", "keV", "MeV", "W", "kW", "MW",
         "N", "kN", "lbf", "Pa", "kPa", "hPa", "bar", "mbar", "atm", "mmHg",
         "L", "mL", "g/cm³", "kg/m³", "mol/L", "Hz", "kHz", "MHz", "rad/s", "tr/min", "Bq",

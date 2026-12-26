@@ -21,12 +21,15 @@ public enum MathNotation {
     /// Formats a single notebook line using the calculator's existing parser.
     /// Invalid or incomplete input has no mathematical preview, so the editor
     /// can keep showing the original source and its diagnostic instead.
-    public static func formula(_ source: String) -> MathFormula? {
+    /// `names` are those of the sheet (`NotebookEvaluation.names`): `f(3)` is a call or a product.
+    public static func formula(_ source: String, names: SheetNames = SheetNames()) -> MathFormula? {
         guard source.count <= 2_000, !source.contains(where: \.isNewline) else { return nil }
         let line = LineSyntax(source)
         guard line.arrowCount <= 1 else { return nil }
         let body = line.body.trimmingCharacters(in: .whitespaces)
         guard !body.isEmpty else { return nil }
+        let names = names.including(line)
+        func parse(_ source: String) throws -> MathFormula { try Self.parse(source, names: names) }
 
         do {
             var result: MathFormula
@@ -67,21 +70,22 @@ public enum MathNotation {
         }
     }
 
-    private static func parse(_ source: String) throws -> MathFormula {
-        var parser = try ExpressionParser(source)
+    private static func parse(_ source: String, names: SheetNames) throws -> MathFormula {
+        var parser = try ExpressionParser(source, names: names)
         let expression = try parser.parse()
-        var renderer = Renderer(numberSpellings: numberSpellings(in: source))
+        var renderer = Renderer(literals: parser.literals)
         return try renderer.render(expression)
     }
 
     private enum RenderingError: Error { case tooDeep }
 
     private struct Renderer {
-        let numberSpellings: [String]
+        /// The numbers as they were typed, in reading order.
+        let literals: [NumberLiteral?]
         private var numberIndex = 0
 
-        init(numberSpellings: [String]) {
-            self.numberSpellings = numberSpellings
+        init(literals: [NumberLiteral?]) {
+            self.literals = literals
         }
 
         mutating func render(_ expression: Expression, depth: Int = 0) throws -> MathFormula {
@@ -90,9 +94,9 @@ public enum MathNotation {
             guard depth <= 200 else { throw RenderingError.tooDeep }
             switch expression {
             case .number(let value):
-                let spelling = numberIndex < numberSpellings.count ? numberSpellings[numberIndex] : nil
+                let literal = numberIndex < literals.count ? literals[numberIndex] : nil
                 numberIndex += 1
-                return number(value, spelling: spelling)
+                return number(value, literal: literal)
             case .identifier(let name):
                 return .atom(symbol(name))
             case .unit(let unit):
@@ -112,6 +116,9 @@ public enum MathNotation {
             case .function(let name, let arguments):
                 var children: [MathFormula] = []
                 for argument in arguments { children.append(try render(argument, depth: depth + 1)) }
+                if name == Expression.mixedUnits {
+                    return row(Array(children.map { [$0] }.joined(separator: [.atom(" ")])))
+                }
                 return function(name, children)
             case .factorial(let argument):
                 let child = try render(argument, depth: depth + 1)
@@ -124,6 +131,10 @@ public enum MathNotation {
                     return row([child, .atom("!")])
                 }
             case .binary(let operation, let left, let right):
+                if operation == .multiply, left.isNumericExpression, case .compactUnits(let units) = right,
+                   let attached = units.attachingDegrees(left) {
+                    return try render(attached, depth: depth + 1)
+                }
                 let lhs = try render(left, depth: depth + 1)
                 let rhs = try render(right, depth: depth + 1)
                 switch operation {
@@ -132,6 +143,7 @@ public enum MathNotation {
                 case .subtract:
                     return row([lhs, .atom(" − "), grouped(right, formula: rhs)])
                 case .multiply:
+                    if case .unit("°") = right { return row([groupedSum(left, formula: lhs), rhs]) }
                     let separator = left.isNumericExpression && isUnitExpression(right) ? " " : " · "
                     return row([groupedSum(left, formula: lhs), .atom(separator), grouped(right, formula: rhs)])
                 case .divide:
@@ -167,7 +179,7 @@ public enum MathNotation {
         case "cbrt": return .root(index: .atom("3"), radicand: arguments[0])
         case "root": return .root(index: arguments[1], radicand: arguments[0])
         default:
-            let display = ["log10": "log₁₀", "asin": "arcsin", "acos": "arccos", "atan": "arctan"][name] ?? name
+            let display = ["log10": "log₁₀", "asin": "arcsin", "acos": "arccos", "atan": "arctan"][name] ?? symbol(name)
             var list: [MathFormula] = []
             for (index, argument) in arguments.enumerated() {
                 if index > 0 { list.append(.atom(EvalLanguage.listSeparator)) }
@@ -238,41 +250,34 @@ public enum MathNotation {
         return identifier
     }
 
-    /// Recover only numeric spelling, never grammar or precedence. The AST
-    /// remains authoritative; each spelling is checked against its value.
-    private static let numberPattern = try? NSRegularExpression(
-        pattern: #"(?<![\p{L}\p{N}_°µΩℏπ])[0-9]+(?:[.,][0-9]*)?(?:[eE][+\-−–]?[0-9]+)?|(?<![\p{L}\p{N}_°µΩℏπ])[.,][0-9]+(?:[eE][+\-−–]?[0-9]+)?|[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+"#)
-
-    private static let superscripts: [Character: Character] = [
-        "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5",
-        "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁻": "-", "⁺": "+"
-    ]
-
-    private static func numberSpellings(in source: String) -> [String] {
-        guard let regex = numberPattern else { return [] }
-        return regex.matches(in: source, range: NSRange(source.startIndex..., in: source)).compactMap { match in
-            guard let range = Range(match.range, in: source) else { return nil }
-            return String(source[range].map { superscripts[$0] ?? $0 })
-        }
+    /// The typed spelling is kept, trailing zeros included: the ruler writes 9,0 on
+    /// purpose to keep its step. A superscript has none.
+    private static func number(_ value: Double, literal: NumberLiteral?) -> MathFormula {
+        let (mantissa, exponent) = literal.map(\.displayed) ?? plain(value)
+        guard let exponent else { return .atom(mantissa) }
+        return row([.atom(mantissa), .atom(" × "),
+                    .power(.atom("10"), .atom(String(exponent).replacingOccurrences(of: "-", with: "−")))])
     }
 
-    private static func number(_ value: Double, spelling: String?) -> MathFormula {
-        let normalized = spelling?.replacingOccurrences(of: ",", with: ".")
-            .replacingOccurrences(of: "−", with: "-").replacingOccurrences(of: "–", with: "-")
-        let validated = normalized.flatMap { Double($0) == value ? $0 : nil }
-        // The entered spelling is kept verbatim, trailing zeros included:
-        // the ruler writes 9,0 on purpose to keep its step.
-        var literal = validated ?? String(value)
-        if validated == nil, literal.hasSuffix(".0") { literal.removeLast(2) }
-        let scientific = literal.lowercased().split(separator: "e", omittingEmptySubsequences: false)
-        if scientific.count == 2, let exponent = Int(scientific[1]) {
-            return row([.atom(decimal(String(scientific[0]))), .atom(" × "),
-                        .power(.atom("10"), .atom(String(exponent).replacingOccurrences(of: "-", with: "−")))])
-        }
-        return .atom(decimal(literal))
+    private static func plain(_ value: Double) -> (mantissa: String, exponent: Int?) {
+        let parts = String(value).split(separator: "e", omittingEmptySubsequences: false)
+        let mantissa = parts[0].hasSuffix(".0") ? parts[0].dropLast(2) : parts[0]
+        return (mantissa.replacingOccurrences(of: ".", with: EvalLanguage.decimalSeparator).replacingOccurrences(of: "-", with: "−"),
+                parts.count == 2 ? Int(parts[1]) : nil)
     }
+}
 
-    private static func decimal(_ literal: String) -> String {
-        literal.replacingOccurrences(of: ".", with: EvalLanguage.decimalSeparator).replacingOccurrences(of: "-", with: "−")
+private extension Expression {
+    /// 360°/T with its number above the fraction bar, beside the degree sign that
+    /// starts the units. Nil when another unit does.
+    func attachingDegrees(_ amount: Expression) -> Expression? {
+        switch self {
+        case .unit("°"):
+            return .binary(.multiply, amount, self)
+        case .binary(let operation, let left, let right):
+            return left.attachingDegrees(amount).map { .binary(operation, $0, right) }
+        default:
+            return nil
+        }
     }
 }

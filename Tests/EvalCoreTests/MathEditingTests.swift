@@ -41,7 +41,10 @@ final class MathEditingTests: XCTestCase {
         "y / t / 2", "y / 2 t", "2 x/a", "a*b/c_1", "a b/c_1", "(a + b)/(a - b)", "π/2", "100 %",
         "a/b²", "a/(b²)", "(a/b)/c_1", "y/(t*2)²", "exp(-(t/tau)²)", "abs(-a)/a",
         "F = m * a", "p = m * v", "p", "q = a/b + b/a", "r = root(x; 3) + cbrt(a)",
-        "a/b + ", "a ++ b", "?", "(a", "a)/b", "1 / 0", "2 m + 3 s"
+        "a/b + ", "a ++ b", "?", "(a", "a)/b", "1 / 0", "2 m + 3 s",
+        "2 500/3", "2 500 m/a", "1 234 567² / 2", "a/2 500", "2 1/2", "x/2 500 m",
+        "sin 30°", "2 sin θ/a", "ln 2 / a", "cos²(θ)/2", "sin²θ + cos²θ", "|x - a|/2", "|a/b|²", "2|x|/a", "|-a|", "a/|b|",
+        "1 h 30 min / 2", "1h30", "20 °C", "T2 = 20 °C", "½ * a", "35 %/2", "5,2.10^3/a", "g(x) = x²/2", "g(x; y) = x/y"
     ]
 
     func testExamplesRoundTripToTheSameValues() {
@@ -79,6 +82,32 @@ final class MathEditingTests: XCTestCase {
                 }
             }
         }
+    }
+
+    /// The fraction key takes the whole number, and never joins two numbers into one.
+    func testGroupsOfDigitsAreOneOperand() {
+        XCTAssertEqual(typed("2 500/3").source, "2 500/3")
+        XCTAssertEqual(typed("2 500/3").root, MathRow([.fraction(row("2 500"), row("3"))]))
+        XCTAssertEqual(typed("a + 1 234 567/3").source, "a + 1 234 567/3")
+        XCTAssertEqual(typed("10 500/3").source, "10 500/3")
+        // x1 is a name, and 2 5 are two numbers.
+        XCTAssertEqual(typed("x1 500/3").source, "x1 500/3")
+        let product = MathRow(row("2 ").items + [.fraction(row("500"), row("3"))])
+        let line = NotebookEngine.evaluate(MathEditorState(root: product).source).lines[0]
+        XCTAssertTrue(line.message?.hasPrefix("Deux nombres consécutifs") == true, line.formattedValue ?? "")
+    }
+
+    func testAbsoluteValuesAreOperands() {
+        XCTAssertEqual(typed("|x - 2|/3").source, "|x - 2|/3")
+        XCTAssertEqual(typed("2 + |x|^2").source, "2 + |x|²")
+        // The bar before the fraction opens the absolute value.
+        XCTAssertEqual(MathEditorState(root: MathRow([.symbol("|"), .fraction(row("a"), row("b")), .symbol("|")])).source, "|a/b|")
+    }
+
+    func testAFractionAfterAFunctionNameIsItsArgument() {
+        let sine = MathRow(row("sin ").items + [.fraction(row("π"), row("6"))])
+        XCTAssertEqual(MathEditorState(root: sine).source, "sin (π/6)")
+        XCTAssertEqual(NotebookEngine.evaluate("sin (π/6)").lines[0].formattedValue, "0,5")
     }
 
     func testSerializationIsCanonical() {

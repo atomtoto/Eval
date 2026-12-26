@@ -16,6 +16,8 @@ public struct AdjustableVariable: Sendable {
     private let prefix: String
     private let suffix: String
     private let usesDecimalComma: Bool
+    /// The space or apostrophe between groups of digits, as in `2 500`.
+    private let groupSeparator: String?
     private let fractionalDigits: Int
     private let literalExponent: Int
     private let usesScientificNotation: Bool
@@ -37,23 +39,23 @@ public struct AdjustableVariable: Sendable {
             return nil
         }
         let rightHandSide = String(source[literalStart..<contentEnd])
-        let pattern = #"^[+\-−–]?\h*(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+)(?:[eE][+\-−–]?[0-9]+)?"#
-        guard let literalRange = rightHandSide.range(of: pattern, options: .regularExpression) else { return nil }
-        let literal = String(rightHandSide[literalRange])
-        let normalized = literal.filter { !$0.isWhitespace }
-            .replacingOccurrences(of: ",", with: ".")
-            .replacingOccurrences(of: "−", with: "-")
-            .replacingOccurrences(of: "–", with: "-")
-        guard let number = Double(normalized), number.isFinite,
-              var parser = try? ExpressionParser(rightHandSide),
-              let expression = try? parser.parse(), Self.isLiteralWithUnits(expression),
-              !Self.compactChainUses(identifier, in: expression),
+        let characters = Array(rightHandSide)
+        var start = 0
+        if "+-−–".contains(characters[0]) {
+            start = characters.dropFirst().firstIndex { !$0.isWhitespace } ?? characters.count
+        }
+        guard start < characters.count, NumberLiteral.starts(at: start, in: characters),
+              let literal = try? NumberLiteral.scan(characters, at: start) else { return nil }
+        let isNegative = start > 0 && characters[0] != "+"
+        let number = isNegative ? -literal.value : literal.value
+        guard var parser = try? ExpressionParser(rightHandSide),
+              let expression = (try? parser.parse())?.readingOwnUnit(identifier), Self.isLiteralWithUnits(expression),
               (try? NotebookEngine.standaloneQuantity(expression)) != nil,
               // The converted display is checked by the engine itself, which is rare enough.
               line.arrowRange == nil || NotebookEngine.evaluate(source).lines.first?.status == .success,
               let scale = Self.scale(ofUnitsIn: expression) else { return nil }
 
-        let literalEnd = source.index(literalStart, offsetBy: literal.count)
+        let literalEnd = source.index(literalStart, offsetBy: literal.range.upperBound)
         let unitSuffix = source[literalEnd..<contentEnd].trimmingCharacters(in: .whitespaces)
         self.literalRange = literalStart..<literalEnd
         unitScale = scale
@@ -63,8 +65,9 @@ public struct AdjustableVariable: Sendable {
         unit = unitSuffix
         prefix = String(source[..<literalStart])
         suffix = String(source[literalEnd...])
-        usesDecimalComma = literal.contains(",")
-        let components = normalized.lowercased().split(separator: "e", omittingEmptySubsequences: false)
+        usesDecimalComma = literal.hasDecimalComma
+        groupSeparator = literal.groupSeparator.flatMap { NumberLiteral.isNeutralSeparator($0) ? String($0) : nil }
+        let components = literal.normalized.split(separator: "e", omittingEmptySubsequences: false)
         let mantissa = String(components[0])
         fractionalDigits = mantissa.firstIndex(of: ".").map { mantissa.distance(from: mantissa.index(after: $0), to: mantissa.endIndex) } ?? 0
         literalExponent = components.count == 2 ? Int(components[1]) ?? 0 : 0
@@ -89,13 +92,24 @@ public struct AdjustableVariable: Sendable {
                 literal = candidate
             }
         }
-        if usesDecimalComma { literal = literal.replacingOccurrences(of: ".", with: ",") }
-        let result = prefix + literal + suffix
         // The engine accepts a finite literal whose product with the unit stays finite.
-        guard let parsed = Double(literal.replacingOccurrences(of: ",", with: ".")), parsed.isFinite,
-              (parsed * unitScale).isFinite,
-              !hasConversion || NotebookEngine.evaluate(result).lines.first?.status == .success else { return nil }
+        guard let parsed = Double(literal), parsed.isFinite, (parsed * unitScale).isFinite else { return nil }
+        let result = prefix + written(literal) + suffix
+        guard !hasConversion || NotebookEngine.evaluate(result).lines.first?.status == .success else { return nil }
         return result
+    }
+
+    /// The number with the decimal comma and the groups of digits that the line was typed with.
+    private func written(_ literal: String) -> String {
+        var literal = literal
+        if let groupSeparator, !usesScientificNotation {
+            let start = literal.firstIndex(where: \.isNumber) ?? literal.startIndex
+            let end = literal[start...].firstIndex { !$0.isNumber } ?? literal.endIndex
+            if literal.distance(from: start, to: end) >= 4 {
+                literal.replaceSubrange(start..<end, with: NumberLiteral.grouping(String(literal[start..<end]), separator: groupSeparator))
+            }
+        }
+        return usesDecimalComma ? literal.replacingOccurrences(of: ".", with: ",") : literal
     }
 
     /// The size in SI of the unit suffix, 1 without one. A zero or infinite factor
@@ -106,22 +120,6 @@ public struct AdjustableVariable: Sendable {
         guard case .binary(.multiply, _, let units) = node else { return 1 }
         guard let scale = (try? NotebookEngine.standaloneQuantity(units))?.value, scale > 0, scale.isFinite else { return nil }
         return scale
-    }
-
-    /// `h = 2km/h` reads `h` as a variable inside its own compact unit chain: a cycle.
-    private static func compactChainUses(_ name: String, in expression: Expression) -> Bool {
-        var node = expression
-        while case .unary(_, let operand) = node { node = operand }
-        guard case .binary(.multiply, _, .compactUnits(let units)) = node else { return false }
-        var pending = [units]
-        while let next = pending.popLast() {
-            switch next {
-            case .unit(let symbol): if symbol == name { return true }
-            case .binary(_, let left, let right): pending.append(contentsOf: [left, right])
-            default: break
-            }
-        }
-        return false
     }
 
     private static func step(decimalExponent: Int) -> Double {

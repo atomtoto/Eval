@@ -111,7 +111,7 @@ final class SolveTests: XCTestCase {
         XCTAssertEqual(evaluate("v = ? m/s").lines[0].message,
                        "Aucune relation ne permet de calculer « v ». Ajoutez une ligne avec == qui contient v, par exemple 1000 J == 0,5 * m * v².")
         XCTAssertEqual(evaluate("v = 2 m/s\nv = ? m/s\nv == 1 m/s").lines[1].message,
-                       "« v » est déclaré plusieurs fois (lignes 1, 2). Conservez une seule déclaration.")
+                       "« v » est déclaré plusieurs fois (lignes 1, 2). Gardez une seule déclaration ; pour écrire une équation, utilisez ==.")
         let several = evaluate("x = ? m", "x == 2 m", "x * 2 == 4 m")
         XCTAssertEqual(several.lines[0].message,
                        "Plusieurs relations contiennent « x » (lignes 2, 3). Gardez une seule relation avec == pour le calculer.")

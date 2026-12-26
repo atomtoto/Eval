@@ -48,16 +48,6 @@ final class DiagnosticsTests: XCTestCase {
         XCTAssertEqual(evaluation.symbolUnits.map(\.symbol), ["an"])
     }
 
-    func testOffsetTemperatureExplainsKelvin() {
-        let message = "Les températures en °C ou °F ne sont pas prises en charge (unités à décalage). Utilisez le kelvin : 20 °C correspondent à 293,15 K."
-        for source in ["20 °C", "20 degC", "68 °F", "x = 5 celsius"] {
-            let line = engine.evaluate(source).lines[0]
-            XCTAssertEqual(line.status, .error, source)
-            XCTAssertEqual(line.message, message, source)
-        }
-        XCTAssertEqual(engine.evaluate("273,15 K + 20 K").lines[0].status, .success)
-    }
-
     func testUnitPowerTypoSuggestsSuperscript() {
         XCTAssertEqual(engine.evaluate("2 m2").lines[0].message,
                        "« m2 » est inconnu. Pour une puissance d’unité, écrivez m² ou m^2 ; pour une variable, ajoutez une déclaration m2 = ….")
@@ -72,21 +62,12 @@ final class DiagnosticsTests: XCTestCase {
                        "« banane » n’est ni une variable déclarée, ni une constante, ni une unité connue. Ajoutez une déclaration, par exemple banane = 7,2 m, ou consultez Références › Unités.")
     }
 
-    func testDegreeLikeLiteralInSineAddsRadianNote() {
-        let note = "Angle interprété en radians. Pour des degrés, écrivez sin(30 deg)."
-        let line = engine.evaluate("sin(30)").lines[0]
-        XCTAssertEqual(line.status, .success)
-        XCTAssertEqual(line.message, note)
-        XCTAssertEqual(line.quantity?.value ?? 0, -0.9880316240928618, accuracy: 1e-15)
-        XCTAssertEqual(engine.evaluate("cos(90)").lines[0].message, "Angle interprété en radians. Pour des degrés, écrivez cos(90 deg).")
-        XCTAssertEqual(engine.evaluate("x = tan(45)\nx").lines[0].message?.hasPrefix("Angle interprété"), true)
-        XCTAssertNil(engine.evaluate("x = tan(45)\nx").lines[1].message)
-        for source in ["sin(0,5)", "sin(30 deg)", "sin(pi/6)", "sin(31)", "sin(10)", "sin(375)", "cos(2 rad)", "sqrt(30)", "a = 30\nsin(a)"] {
-            XCTAssertNil(engine.evaluate(source).lines.last?.message, source)
-        }
+    func testRadianAdviceDoesNotReplaceTheEqualityMessage() {
+        XCTAssertEqual(engine.evaluate("sin(30) == sin(30)").lines[0].message, "Égalité vérifiée.")
     }
 
-    func testRadianNoteDoesNotReplaceTheEqualityMessage() {
-        XCTAssertEqual(engine.evaluate("sin(30) == sin(30)").lines[0].message, "Égalité vérifiée.")
+    func testAnErrorColumnCountsFromTheStartOfTheLine() {
+        XCTAssertTrue(engine.evaluate("x = 2 +").lines[0].message?.hasSuffix("(colonne 8)") == true)
+        XCTAssertTrue(engine.evaluate("2 +").lines[0].message?.hasSuffix("(colonne 4)") == true)
     }
 }

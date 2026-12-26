@@ -9,12 +9,16 @@ indirect enum Expression: Sendable {
     case unary(UnaryOperator, Expression)
     case binary(BinaryOperator, Expression, Expression)
     /// A call with its canonical name and arguments separated by `;` in the source.
+    /// `mixedUnits` is not written: it adds the parts of `1 h 30 min`.
     case function(String, [Expression])
     /// `n!`, a postfix factorial that binds tighter than `^` and a unary minus.
     case factorial(Expression)
     /// An unspaced unit chain after a number, such as 72km/h: units unless
-    /// the sheet declares one of its symbols.
+    /// the sheet gives a value to every one of its symbols.
     case compactUnits(Expression)
+
+    /// The function that adds the parts of a quantity written with several units.
+    static let mixedUnits = "mixedUnits"
 
     enum UnaryOperator: Sendable { case plus, minus }
     enum BinaryOperator: Sendable { case add, subtract, multiply, divide, power }
@@ -47,19 +51,96 @@ indirect enum Expression: Sendable {
         case .identifier, .unit, .compactUnits: return false
         }
     }
+
+    /// How a chain of `compactUnits` reads. `5m/s` is a speed even if the sheet declares
+    /// m; it is 5 times m over s once every symbol has a value there. A constant counts
+    /// when another symbol is declared, as in `2m*g`.
+    func compactReading(isDeclared: (String) -> Bool) -> Expression {
+        let symbols = unitSymbols.filter { !ExpressionParser.isUnitSign($0) }
+        guard symbols.contains(where: isDeclared),
+              symbols.allSatisfy({ isDeclared($0) || ConstantCatalog.lookup($0) != nil }) else { return .compactUnits(self) }
+        return asNames
+    }
+
+    /// The expression with each chain of `compactUnits` read as names where all its
+    /// symbols have a value. A chain that stays is made of units.
+    func settlingCompactUnits(isDeclared: (String) -> Bool) -> Expression {
+        switch self {
+        case .compactUnits(let units):
+            return units.compactReading(isDeclared: isDeclared)
+        case .unary(let operation, let argument):
+            return .unary(operation, argument.settlingCompactUnits(isDeclared: isDeclared))
+        case .factorial(let argument):
+            return .factorial(argument.settlingCompactUnits(isDeclared: isDeclared))
+        case .function(let name, let arguments):
+            return .function(name, arguments.map { $0.settlingCompactUnits(isDeclared: isDeclared) })
+        case .binary(let operation, let left, let right):
+            return .binary(operation, left.settlingCompactUnits(isDeclared: isDeclared),
+                           right.settlingCompactUnits(isDeclared: isDeclared))
+        case .number, .identifier, .unit:
+            return self
+        }
+    }
+
+    /// The value of a declaration with its own name read as a unit after a number: in
+    /// `V = 12V`, V is the volt, since a declaration cannot use itself.
+    func readingOwnUnit(_ name: String) -> Expression {
+        switch self {
+        case .binary(.multiply, let amount, .identifier(name)) where amount.isNumericExpression:
+            return .binary(.multiply, amount, .unit(name))
+        case .binary(let operation, let left, let right):
+            return .binary(operation, left.readingOwnUnit(name), right.readingOwnUnit(name))
+        case .unary(let operation, let argument):
+            return .unary(operation, argument.readingOwnUnit(name))
+        case .number, .identifier, .unit, .function, .factorial, .compactUnits:
+            return self
+        }
+    }
+
+    /// The symbols of a unit expression, in reading order.
+    var unitSymbols: [String] {
+        var symbols: [String] = []
+        var pending = [self]
+        while let next = pending.popLast() {
+            switch next {
+            case .unit(let symbol): symbols.append(symbol)
+            case .binary(_, let left, let right): pending.append(contentsOf: [right, left])
+            default: break
+            }
+        }
+        return symbols
+    }
+
+    /// The units of a chain read as names of the sheet.
+    private var asNames: Expression {
+        switch self {
+        case .unit(let symbol): return .identifier(symbol)
+        case .binary(let operation, let left, let right):
+            return .binary(operation, left.asNames, operation == .power ? right : right.asNames)
+        default: return self
+        }
+    }
 }
 
+/// Why a line has no value. `lines` are the identifiers of the other lines that the
+/// message names, so that the app can lead to them.
 enum CalculationError: Error, LocalizedError, Sendable {
-    case invalid(String)
+    case invalid(String, lines: [Int] = [])
     /// A cycle, or a depth limit reached along one: the message depends on
     /// where evaluation started, so it is shown unchanged and never remembered.
-    case circular(String)
+    case circular(String, lines: [Int] = [])
     /// Names the declaration at fault instead of repeating its own diagnostic.
-    case dependency(String)
+    case dependency(String, lines: [Int] = [])
 
     var errorDescription: String? {
         switch self {
-        case .invalid(let message), .circular(let message), .dependency(let message): return message
+        case .invalid(let message, _), .circular(let message, _), .dependency(let message, _): return message
+        }
+    }
+
+    var lines: [Int] {
+        switch self {
+        case .invalid(_, let lines), .circular(_, let lines), .dependency(_, let lines): return lines
         }
     }
 
@@ -80,22 +161,39 @@ enum CalculationError: Error, LocalizedError, Sendable {
 /// A bounded recursive-descent parser for the notebook's mathematical syntax.
 /// Exponentiation is right-associative and has precedence over a unary minus.
 struct ExpressionParser {
-    private enum TokenKind: Equatable {
+    enum TokenKind: Equatable {
         case number(Double), identifier(String)
         case plus, minus, multiply, divide, power, leftParenthesis, rightParenthesis
+        /// `|`, on either side of an absolute value.
+        case bar
         /// `;` separates function arguments; a `,` not followed by a digit is a stray comma.
         case semicolon, comma, factorial
         case end
     }
 
-    private struct Token {
+    struct Token {
         let kind: TokenKind
+        /// The position of the first character in the parsed text, from 1.
         let column: Int
+        /// Filled for operators and names.
         var hasLeadingWhitespace = false
-        /// A number written with a decimal comma, such as 2,3.
-        var hasDecimalComma = false
+        /// The number as it was written; nil for a superscript.
+        var literal: NumberLiteral?
         /// The character offset just past the token; the `^` implied by a superscript is empty.
         var end = -1
+
+        /// The first character of the token, from 0.
+        var start: Int { column - 1 }
+    }
+
+    /// Units read after a number, for the advice on names that are also units.
+    struct UnitSuffix {
+        /// The first token of the number that the units follow.
+        let number: Int
+        /// The tokens of the units.
+        let units: Range<Int>
+        /// `72km/h`, whose symbols the sheet may declare, rather than `72 km/h`.
+        let isCompact: Bool
     }
 
     /// A function's canonical name and the number of arguments it accepts.
@@ -105,14 +203,47 @@ struct ExpressionParser {
         let example: String
     }
 
-    private let tokens: [Token]
+    let tokens: [Token]
+    private let names: SheetNames
+    /// Where the parsed text starts in its line, so that columns count from there.
+    private let origin: Int
     private var position = 0
     private var nesting = 0
+    /// Whether the next `|` closes an absolute value.
+    private var isInsideBars = false
+    private(set) var suffixes: [UnitSuffix] = []
+    /// The tokens read as units after a number, wherever they are.
+    private(set) var unitTokens = Set<Int>()
     /// Structural nodes, recorded only by `syntax(of:)`.
     private var recorded: [RecordedNode]?
 
-    init(_ source: String) throws {
-        tokens = try Self.tokenize(source)
+    /// `origin` is the offset of `source` in the line it comes from.
+    init(_ source: String, origin: Int = 0, names: SheetNames = SheetNames()) throws {
+        self.names = names
+        self.origin = origin
+        tokens = try Self.tokenize(source, origin: origin, names: names)
+    }
+
+    /// The numbers in reading order, as they were written, for the formula that is drawn.
+    /// A superscript has none.
+    var literals: [NumberLiteral?] {
+        var result: [NumberLiteral?] = []
+        for token in tokens {
+            if case .number = token.kind { result.append(token.literal) }
+        }
+        return result
+    }
+
+    /// The characters of the units, for an expression that is only a number with its units.
+    var unitRange: Range<Int>? {
+        if let suffix = suffixes.last {
+            return tokens[suffix.units.lowerBound].start..<tokens[suffix.units.upperBound - 1].end
+        }
+        let sign = tokens.last { token in
+            if case .identifier = token.kind { return true }
+            return false
+        }
+        return sign.map { $0.start..<$0.end }
     }
 
     mutating func parse() throws -> Expression {
@@ -154,10 +285,11 @@ struct ExpressionParser {
     private mutating func advance() { position += 1 }
 
     private func error(_ message: String) -> CalculationError {
-        .invalid(localized(
-            "\(message) (colonne \(tokens[position].column))",
-            en: "\(message) (column \(tokens[position].column))",
-            es: "\(message) (columna \(tokens[position].column))"))
+        .invalid(Self.located(message, column: origin + tokens[position].column))
+    }
+
+    private static func located(_ message: String, column: Int) -> String {
+        localized("\(message) (colonne \(column))", en: "\(message) (column \(column))", es: "\(message) (columna \(column))")
     }
 
     private mutating func enter() throws {
@@ -168,14 +300,23 @@ struct ExpressionParser {
             es: "Expresión demasiado anidada (80 niveles como máximo).")) }
     }
 
+    // The recursive path (addition → multiplication → unary → primary → call → addition)
+    // runs once per nesting level, on stacks as small as 512 KB in debug builds. Its
+    // functions therefore stay lean: bulky or rarely taken code lives in `@inline(never)`
+    // helpers, whose frames are gone before the recursion goes deeper.
     private mutating func parseAddition() throws -> Expression {
         var expression = try parseMultiplication()
-        while current == .plus || current == .minus {
-            let operation: Expression.BinaryOperator = current == .plus ? .add : .subtract
-            advance()
+        while let operation = readSign() {
             expression = .binary(operation, expression, try parseMultiplication())
         }
         return expression
+    }
+
+    @inline(never)
+    private mutating func readSign() -> Expression.BinaryOperator? {
+        guard current == .plus || current == .minus else { return nil }
+        defer { advance() }
+        return current == .plus ? .add : .subtract
     }
 
     private mutating func parseMultiplication() throws -> Expression {
@@ -197,34 +338,30 @@ struct ExpressionParser {
         }
     }
 
-    // The recursive path (addition → … → primary → call → addition) runs once per
-    // nesting level, on stacks as small as 512 KB in debug builds. Its functions
-    // therefore stay lean: bulky or rarely taken code lives in `@inline(never)`
-    // helpers, whose frames are gone before the recursion goes deeper.
     @inline(never)
     private func rejectConsecutiveNumbers() throws {
         if case .number = current, case .number = tokens[position - 1].kind {
             throw error(localized(
-                "Deux nombres consécutifs nécessitent un opérateur. Les séparateurs de milliers ne sont pas pris en charge.",
-                en: "Two numbers in a row need an operator. Thousands separators are not supported.",
-                es: "Dos números seguidos necesitan un operador. No se admiten separadores de millares."))
+                "Deux nombres consécutifs nécessitent un opérateur.",
+                en: "Two numbers in a row need an operator.",
+                es: "Dos números seguidos necesitan un operador."))
         }
     }
 
     private mutating func parseUnary(allowUnitSuffix: Bool = true) throws -> Expression {
         try enter()
         defer { nesting -= 1 }
-        if current == .plus || current == .minus {
-            let operation: Expression.UnaryOperator = current == .plus ? .plus : .minus
-            advance()
-            return .unary(operation, try parseUnary(allowUnitSuffix: allowUnitSuffix))
+        if let sign = readSign() {
+            return .unary(sign == .add ? .plus : .minus, try parseUnary(allowUnitSuffix: allowUnitSuffix))
         }
-        return try parsePower(allowUnitSuffix: allowUnitSuffix)
+        let start = position
+        return try parsePower(of: parsePrimary(), from: start, allowUnitSuffix: allowUnitSuffix)
     }
 
-    private mutating func parsePower(allowUnitSuffix: Bool) throws -> Expression {
-        let start = position
-        var expression = try parsePrimary()
+    /// What follows an operand: `!`, a power, then units.
+    @inline(never)
+    private mutating func parsePower(of operand: Expression, from start: Int, allowUnitSuffix: Bool) throws -> Expression {
+        var expression = operand
         while current == .factorial {
             advance()
             expression = .factorial(expression)
@@ -235,29 +372,92 @@ struct ExpressionParser {
             expression = .binary(.power, expression, try parseUnary(allowUnitSuffix: false))
             record(.power, from: start, at: operatorPosition)
         }
-        return try parseUnitSuffix(expression, allowUnitSuffix: allowUnitSuffix)
+        return try parseUnitSuffix(expression, from: start, allowUnitSuffix: allowUnitSuffix)
     }
 
     /// `3 m`, `72km/h`, `3g/cm³`: units written after a numeric expression.
     @inline(never)
-    private mutating func parseUnitSuffix(_ expression: Expression, allowUnitSuffix: Bool) throws -> Expression {
-        if allowUnitSuffix, expression.isNumericExpression,
-           tokens[position].hasLeadingWhitespace, isUnitToken(current) {
-            return .binary(.multiply, expression, try parseUnitProduct())
+    private mutating func parseUnitSuffix(_ expression: Expression, from number: Int, allowUnitSuffix: Bool) throws -> Expression {
+        guard allowUnitSuffix, isUnitToken(current), expression.isNumericExpression else { return expression }
+        if let mixed = parseMixedUnits(expression) { return mixed }
+        let start = position
+        if tokens[position].hasLeadingWhitespace {
+            let units = try parseUnitProduct()
+            suffixes.append(UnitSuffix(number: number, units: start..<position, isCompact: false))
+            return .binary(.multiply, expression, units)
         }
         // 72km/h or 3g/cm³: an unspaced chain joined by an operator reads as
         // units, whereas a lone 3g keeps the variable namespace.
-        if allowUnitSuffix, expression.isNumericExpression, !tokens[position].hasLeadingWhitespace,
-           isUnitToken(current), position + 2 < tokens.count,
-           [.multiply, .divide, .power].contains(tokens[position + 1].kind),
+        if position + 2 < tokens.count, [.multiply, .divide, .power].contains(tokens[position + 1].kind),
            !tokens[position + 1].hasLeadingWhitespace, !tokens[position + 2].hasLeadingWhitespace {
-            let start = position, mark = recorded?.count
+            let mark = recorded?.count
             let units = try parseUnitProduct()
-            if position - start > 1 { return .binary(.multiply, expression, .compactUnits(units)) }
+            if position - start > 1 {
+                suffixes.append(UnitSuffix(number: number, units: start..<position, isCompact: true))
+                return .binary(.multiply, expression, .compactUnits(units))
+            }
             position = start
+            unitTokens.remove(start)
             if let mark { recorded?.removeSubrange(mark...) }
         }
+        // 30°, 20°C and 35% are notation: no variable has such a name.
+        if case .identifier(let sign) = current, Self.isUnitSign(sign) {
+            unitTokens.insert(position)
+            advance()
+            return .binary(.multiply, expression, .unit(sign))
+        }
         return expression
+    }
+
+    /// `1 h 30 min`, `5 m 20 cm`, `1h30`: a quantity written with several units of the
+    /// same dimension, each smaller than the one before. Its parts add up.
+    @inline(never)
+    private mutating func parseMixedUnits(_ expression: Expression) -> Expression? {
+        guard case .identifier(let symbol) = current, let first = UnitCatalog.lookup(symbol),
+              case .number = tokens[position + 1].kind, !first.quantity.dimension.isDimensionless,
+              // Without a space, a declared name is a variable.
+              tokens[position].hasLeadingWhitespace || !names.variables.contains(symbol) else { return nil }
+        var parts = [Expression.binary(.multiply, expression, .unit(symbol))]
+        var last = first
+        var index = position + 1
+        while case .number(let value) = tokens[index].kind {
+            if case .identifier(let symbol) = tokens[index + 1].kind, let unit = UnitCatalog.lookup(symbol),
+               unit.quantity.dimension.isEquivalent(to: last.quantity.dimension), unit.quantity.value < last.quantity.value,
+               !continuesUnit(after: index + 1) {
+                parts.append(.binary(.multiply, .number(value), .unit(symbol)))
+                last = unit
+                index += 2
+            } else if let smaller = ["h": "min", "min": "s"][last.id], let literal = tokens[index].literal,
+                      literal.range.count == 2, literal.normalized.count == 2, value < 60,
+                      !startsPrimary(tokens[index + 1].kind), tokens[index + 1].kind != .power {
+                // 1 h 30, 1h30 and 2 min 05: the last unit goes without saying.
+                parts.append(.binary(.multiply, .number(value), .unit(smaller)))
+                index += 1
+                break
+            } else {
+                break
+            }
+        }
+        guard parts.count > 1 else { return nil }
+        unitTokens.formUnion(position..<index)
+        position = index
+        return .function(Expression.mixedUnits, parts)
+    }
+
+    /// Whether the unit at `index` belongs to a larger one: `20 cm²`, `20 cm/s`.
+    private func continuesUnit(after index: Int) -> Bool {
+        let next = tokens[index + 1]
+        if next.kind == .power { return true }
+        guard next.kind == .multiply || next.kind == .divide else { return false }
+        return !next.hasLeadingWhitespace && !tokens[index + 2].hasLeadingWhitespace && isUnitToken(tokens[index + 2].kind)
+    }
+
+    /// `°`, `°C` or `%`: a sign rather than a name, so it stays a unit without a space.
+    static func isUnitSign(_ name: String) -> Bool { name.first == "°" || name == "%" }
+
+    /// Whether whitespace separates the token at `index` from the one before.
+    private func isSpaced(_ index: Int) -> Bool {
+        index > 0 && tokens[index].start > tokens[index - 1].end
     }
 
     private mutating func parsePrimary() throws -> Expression {
@@ -267,36 +467,144 @@ struct ExpressionParser {
             return .number(value)
         case .identifier(let name):
             advance()
-            if current == .leftParenthesis, let function = Self.function(named: name) {
-                advance()
-                return try parseCall(name, function)
-            }
-            return try parseBareIdentifier(name)
+            return current == .leftParenthesis && isCallable(name) ? try parseCall(name) : try parseBareIdentifier(name)
         case .leftParenthesis:
             advance()
+            let wasInsideBars = isInsideBars
+            isInsideBars = false
             let expression = try parseAddition()
+            isInsideBars = wasInsideBars
             try closeParenthesis()
             return expression
+        case .bar:
+            return try parseAbsoluteValue()
         default:
             throw primaryError()
         }
     }
 
-    /// A name not followed by `(`: a variable or unit, or `√`.
+    /// A function of Eval, or one that the sheet defines.
+    private func callable(_ name: String) -> FunctionSpec? {
+        Self.function(named: name) ?? names.functions[name].map { function in
+            FunctionSpec(name: name, arity: function.parameters.count...function.parameters.count,
+                         example: function.signature)
+        }
+    }
+
+    @inline(never)
+    private func isCallable(_ name: String) -> Bool { callable(name) != nil }
+
+    /// A name not followed by `(`: a variable or unit, `√`, or a function whose
+    /// argument needs no parentheses.
     @inline(never)
     private mutating func parseBareIdentifier(_ name: String) throws -> Expression {
-        let function = Self.function(named: name)
-        if function?.name == "sqrt", name == "√" {
+        if name == "√" {
             // A spaced unit stays outside the root: √2 m is (√2)·m.
             let start = position - 1
             let argument = try parseUnary(allowUnitSuffix: false)
             record(.radical, from: start, at: start)
             return .function("sqrt", [argument])
         }
-        // A function name is a call only when followed by `(`. Otherwise it is an
+        // A function name is a call only when an argument follows. Otherwise it is an
         // ordinary name: a variable called max, or the unit min. When nothing
         // declares it, the engine suggests the call syntax.
-        return .identifier(name)
+        guard let function = Self.function(named: name), function.arity.lowerBound == 1,
+              !names.variables.contains(name) else { return .identifier(name) }
+        if current == .power { return try parsePoweredCall(name, function) }
+        guard startsBareArgument(position) else { return .identifier(name) }
+        return .function(function.name, [try parseBareArgument(name)])
+    }
+
+    /// `|x|`, the absolute value of x.
+    @inline(never)
+    private mutating func parseAbsoluteValue() throws -> Expression {
+        let start = position
+        advance()
+        let wasInsideBars = isInsideBars
+        isInsideBars = true
+        let expression = try parseAddition()
+        isInsideBars = wasInsideBars
+        guard current == .bar else {
+            try rejectSeparator()
+            throw error(localized(
+                "Il manque la barre « | » qui ferme la valeur absolue.",
+                en: "The “|” that closes the absolute value is missing.",
+                es: "Falta la barra «|» que cierra el valor absoluto."))
+        }
+        advance()
+        record(.call("abs"), from: start, at: start)
+        return .function("abs", [expression])
+    }
+
+    /// Whether the token at `index` can be an argument written without parentheses: `sin 30°`,
+    /// `ln 2`, `cos θ`, `cos²θ`. A space, a power, a root or a bar sets it apart from the name.
+    private func startsBareArgument(_ index: Int) -> Bool {
+        switch tokens[index].kind {
+        case .number, .identifier("√"): return true
+        case .identifier:
+            if case .number = tokens[index - 1].kind { return true }
+            return isSpaced(index)
+        case .bar: return !isInsideBars
+        default: return false
+        }
+    }
+
+    /// The argument of a function called without parentheses. It ends at the first space
+    /// or sign: `2 sin θ + 1`, `cos 2πt * A`. Where it could be read in two ways, the
+    /// parentheses are asked for rather than guessed.
+    @inline(never)
+    private mutating func parseBareArgument(_ name: String) throws -> Expression {
+        let start = position
+        var argument = try parseUnary()
+        while startsPrimary(current), !isSpaced(position) {
+            argument = .binary(.multiply, argument, try parseUnary())
+        }
+        let isClear: Bool
+        switch current {
+        case .multiply, .divide: isClear = isSpaced(position)
+        case .identifier(let next): isClear = Self.function(named: next) != nil && !names.variables.contains(next)
+        default: isClear = !startsPrimary(current)
+        }
+        guard isClear else {
+            position = start
+            throw error(localized(
+                "L’argument de \(name) peut se lire de deux façons : écrivez-le entre parenthèses, \(name)(…).",
+                en: "The argument of \(name) can be read in two ways: write it in parentheses, \(name)(…).",
+                es: "El argumento de \(name) se puede leer de dos maneras: escríbelo entre paréntesis, \(name)(…)."))
+        }
+        return argument
+    }
+
+    /// `sin²(θ)`, `cos²θ`: the square of the sine. `sin⁻¹` is refused, since it may be the
+    /// inverse function or the inverse of its value.
+    @inline(never)
+    private mutating func parsePoweredCall(_ name: String, _ function: FunctionSpec) throws -> Expression {
+        let start = position - 1, operatorPosition = position
+        var index = position + 1
+        let isNegative = tokens[index].kind == .minus
+        if isNegative { index += 1 }
+        guard case .number(let written) = tokens[index].kind, written == written.rounded(), written != 0,
+              tokens[index + 1].kind == .leftParenthesis || startsBareArgument(index + 1),
+              !["sqrt", "cbrt"].contains(function.name) else { return .identifier(name) }
+        guard written > 0, !isNegative else {
+            let inverse = ["sin": "asin", "cos": "acos", "tan": "atan"][name]
+            throw error(inverse.map { inverse in
+                localized("\(name)⁻¹ peut se lire de deux façons : écrivez \(inverse)(x) pour l’arc, ou 1/\(name)(x) pour l’inverse.",
+                          en: "\(name)⁻¹ can be read in two ways: write \(inverse)(x) for the inverse function, or 1/\(name)(x) for the reciprocal.",
+                          es: "\(name)⁻¹ se puede leer de dos maneras: escribe \(inverse)(x) para el arco, o 1/\(name)(x) para el inverso.")
+            } ?? localized("Écrivez 1/\(name)(x) plutôt que \(name)⁻¹(x).",
+                           en: "Write 1/\(name)(x) instead of \(name)⁻¹(x).",
+                           es: "Escribe 1/\(name)(x) en lugar de \(name)⁻¹(x)."))
+        }
+        position = index + 1
+        record(.power, from: start, at: operatorPosition)
+        let call: Expression
+        if current == .leftParenthesis {
+            call = try parseCall(name)
+        } else {
+            call = .function(function.name, [try parseBareArgument(name)])
+        }
+        return .binary(.power, call, .number(written))
     }
 
     @inline(never)
@@ -329,22 +637,26 @@ struct ExpressionParser {
         }
     }
 
-    /// The arguments after `name(`, separated by `;`. The decimal comma makes `,`
-    /// ambiguous, so it is explained instead of guessed.
-    private mutating func parseCall(_ name: String, _ function: FunctionSpec) throws -> Expression {
+    /// The arguments of `name(…)`, separated by `;`, from the parenthesis on. The decimal
+    /// comma makes `,` ambiguous, so it is explained instead of guessed.
+    private mutating func parseCall(_ name: String) throws -> Expression {
+        advance()
         let start = position
+        let wasInsideBars = isInsideBars
+        isInsideBars = false
         var arguments = [try parseAddition()]
         while current == .semicolon {
             advance()
             arguments.append(try parseAddition())
         }
-        try closeCall(name, function, count: arguments.count, start: start)
-        record(.call(function.name), from: start - 2, at: start - 1)
-        return .function(function.name, arguments)
+        isInsideBars = wasInsideBars
+        return .function(try closeCall(name, count: arguments.count, start: start), arguments)
     }
 
+    /// Reads the closing parenthesis, checks the number of arguments and gives the canonical name.
     @inline(never)
-    private mutating func closeCall(_ name: String, _ function: FunctionSpec, count: Int, start: Int) throws {
+    private mutating func closeCall(_ name: String, count: Int, start: Int) throws -> String {
+        guard let function = callable(name) else { return name }
         if current == .comma {
             if function.arity.upperBound == 1 {
                 throw error(localized(
@@ -366,7 +678,7 @@ struct ExpressionParser {
         advance()
         guard function.arity.contains(count) else {
             var message = Self.arityMessage(name, function, count: count)
-            if count == 1, tokens[start].hasDecimalComma, position - start == 2 {
+            if count == 1, tokens[start].literal?.hasDecimalComma == true, position - start == 2 {
                 message += localized(
                     " Attention : avec une virgule, 2,3 est un nombre décimal.",
                     en: " Note that with a comma, 2,3 is a decimal number.",
@@ -374,6 +686,8 @@ struct ExpressionParser {
             }
             throw CalculationError.invalid(message)
         }
+        record(.call(function.name), from: start - 2, at: start - 1)
+        return function.name
     }
 
     private static func arityMessage(_ name: String, _ function: FunctionSpec, count: Int) -> String {
@@ -424,6 +738,7 @@ struct ExpressionParser {
     private mutating func parseUnitPower() throws -> Expression {
         guard case .identifier(let symbol) = current else { throw error(localized("Une unité est attendue.", en: "A unit is expected.", es: "Se espera una unidad.")) }
         let start = position
+        unitTokens.insert(start)
         advance()
         let unit = Expression.unit(symbol)
         if current == .power {
@@ -444,6 +759,7 @@ struct ExpressionParser {
     private func startsPrimary(_ token: TokenKind) -> Bool {
         switch token {
         case .number, .identifier, .leftParenthesis: return true
+        case .bar: return !isInsideBars
         default: return false
         }
     }
@@ -480,10 +796,11 @@ struct ExpressionParser {
         return source.dropFirst().allSatisfy { isIdentifierContinuation($0) }
     }
 
-    private static func isIdentifierStart(_ character: Character) -> Bool {
+    /// `∆` is the increment sign, which Mac keyboards type for Δ.
+    static func isIdentifierStart(_ character: Character) -> Bool {
         character.isLetter || character == "_" || character == "°"
             || character == "µ" || character == "Ω" || character == "ℏ"
-            || character == "π" || character == "√"
+            || character == "π" || character == "√" || character == "∆"
     }
 
     /// √ and ° end a name: a√2 is a·√2 and θ° is θ·°. ∞ only follows, as in R_∞.
@@ -498,7 +815,7 @@ struct ExpressionParser {
         "⁻": "-", "⁺": "+"
     ]
 
-    private static func tokenize(_ source: String) throws -> [Token] {
+    private static func tokenize(_ source: String, origin: Int = 0, names: SheetNames = SheetNames()) throws -> [Token] {
         let characters = Array(source)
         guard characters.count <= 2_000 else {
             throw CalculationError.invalid(localized(
@@ -506,15 +823,12 @@ struct ExpressionParser {
                 en: "The line is too long (2,000 characters at most).",
                 es: "Línea demasiado larga (2000 caracteres como máximo)."))
         }
+        func failure(_ message: String, at offset: Int) -> CalculationError {
+            .invalid(located(message, column: origin + offset + 1))
+        }
         var result: [Token] = []
         var index = 0
         let superscripts = Self.superscriptDigits
-
-        func isASCIIDigit(_ character: Character) -> Bool { "0123456789".contains(character) }
-        // A comma is decimal only before a digit: 2,5 is a number, max(2, 3) has a comma.
-        func isDecimalComma(at position: Int) -> Bool {
-            position + 1 < characters.count && characters[position] == "," && isASCIIDigit(characters[position + 1])
-        }
 
         while index < characters.count {
             let character = characters[index]
@@ -522,6 +836,7 @@ struct ExpressionParser {
             if character.isWhitespace { index += 1; continue }
             let first = result.count
             defer { for token in first..<result.count where result[token].end < 0 { result[token].end = index } }
+            let isSpaced = index > 0 && characters[index - 1].isWhitespace
             let simple: TokenKind?
             switch character {
             case "+": simple = .plus
@@ -531,14 +846,17 @@ struct ExpressionParser {
             case "^": simple = .power
             case "(": simple = .leftParenthesis
             case ")": simple = .rightParenthesis
+            case "|": simple = .bar
             case ";": simple = .semicolon
-            case ",": simple = isDecimalComma(at: index) ? nil : .comma
+            case ",": simple = NumberLiteral.isDecimalComma(at: index, in: characters) ? nil : .comma
             case "!": simple = .factorial
+            // U.I and 5,2.10^3: a point that multiplies.
+            case ".": simple = NumberLiteral.multiplies(at: index, in: characters)
+                || (result.last?.end == index && NumberLiteral.startsPowerOfTen(at: index, in: characters)) ? .multiply : nil
             default: simple = nil
             }
             if let simple {
-                result.append(Token(kind: simple, column: column,
-                                    hasLeadingWhitespace: index > 0 && characters[index - 1].isWhitespace))
+                result.append(Token(kind: simple, column: column, hasLeadingWhitespace: isSpaced))
                 index += 1
             } else if superscripts[character] != nil {
                 var exponent = ""
@@ -547,10 +865,10 @@ struct ExpressionParser {
                     index += 1
                 }
                 guard let number = Double(exponent), number.isFinite else {
-                    throw CalculationError.invalid(localized(
-                        "Exposant en indice supérieur invalide (colonne \(column)).",
-                        en: "Invalid superscript exponent (column \(column)).",
-                        es: "Exponente en superíndice no válido (columna \(column))."))
+                    throw failure(localized(
+                        "Exposant en indice supérieur invalide.",
+                        en: "Invalid superscript exponent.",
+                        es: "Exponente en superíndice no válido."), at: column - 1)
                 }
                 result.append(Token(kind: .power, column: column, end: column - 1))
                 result.append(Token(kind: .number(number), column: column))
@@ -558,70 +876,60 @@ struct ExpressionParser {
                 result.append(Token(kind: .identifier("√"), column: column))
                 index += 1
             } else if character == "%" {
-                result.append(Token(kind: .identifier("%"), column: column,
-                                    hasLeadingWhitespace: index > 0 && characters[index - 1].isWhitespace))
+                result.append(Token(kind: .identifier("%"), column: column, hasLeadingWhitespace: isSpaced))
                 index += 1
-            } else if isASCIIDigit(character) || character == "." || isDecimalComma(at: index) {
-                let start = index
-                var decimalSeen = false
-                var hasComma = false
-                var digits = 0
-                while index < characters.count {
-                    let next = characters[index]
-                    if isASCIIDigit(next) { digits += 1; index += 1 }
-                    else if next == "." || isDecimalComma(at: index), !decimalSeen {
-                        decimalSeen = true
-                        hasComma = next == ","
-                        index += 1
-                    } else { break }
+            } else if let sign = temperatureSigns[character] {
+                result.append(Token(kind: .identifier(sign), column: column, hasLeadingWhitespace: isSpaced))
+                index += 1
+            } else if NumberLiteral.starts(at: index, in: characters) {
+                do {
+                    let literal = try NumberLiteral.scan(characters, at: index)
+                    index = literal.range.upperBound
+                    result.append(Token(kind: .number(literal.value), column: column, literal: literal))
+                } catch NumberLiteral.Failure.noDigits {
+                    throw failure(localized(
+                        "Nombre décimal invalide.",
+                        en: "Invalid decimal number.",
+                        es: "Número decimal no válido."), at: column - 1)
+                } catch NumberLiteral.Failure.secondSeparator(let offset) {
+                    throw failure(localized(
+                        "Un nombre ne peut contenir qu’un seul séparateur décimal.",
+                        en: "A number can only have one decimal separator.",
+                        es: "Un número solo puede tener un separador decimal."), at: offset)
+                } catch {
+                    throw failure(localized(
+                        "Ce nombre dépasse la plage de calcul.",
+                        en: "This number is out of range.",
+                        es: "Este número está fuera del intervalo de cálculo."), at: column - 1)
                 }
-                guard digits > 0 else {
-                    throw CalculationError.invalid(localized(
-                        "Nombre décimal invalide (colonne \(column)).",
-                        en: "Invalid decimal number (column \(column)).",
-                        es: "Número decimal no válido (columna \(column))."))
-                }
-                if index < characters.count, characters[index] == "." || isDecimalComma(at: index) {
-                    throw CalculationError.invalid(localized(
-                        "Un nombre ne peut contenir qu’un seul séparateur décimal (colonne \(index + 1)).",
-                        en: "A number can only have one decimal separator (column \(index + 1)).",
-                        es: "Un número solo puede tener un separador decimal (columna \(index + 1))."))
-                }
-                // An e/E is a scientific exponent only when followed by digits.
-                if index < characters.count, characters[index] == "e" || characters[index] == "E" {
-                    var end = index + 1
-                    if end < characters.count, "+-−–".contains(characters[end]) {
-                        end += 1
-                    }
-                    if end < characters.count, isASCIIDigit(characters[end]) {
-                        index = end + 1
-                        while index < characters.count, isASCIIDigit(characters[index]) { index += 1 }
-                    }
-                }
-                let literal = String(characters[start..<index])
-                    .replacingOccurrences(of: ",", with: ".")
-                    .replacingOccurrences(of: "−", with: "-")
-                    .replacingOccurrences(of: "–", with: "-")
-                guard let value = Double(literal), value.isFinite else {
-                    throw CalculationError.invalid(localized(
-                        "Ce nombre dépasse la plage de calcul (colonne \(column)).",
-                        en: "This number is out of range (column \(column)).",
-                        es: "Este número está fuera del intervalo de cálculo (columna \(column))."))
-                }
-                result.append(Token(kind: .number(value), column: column, hasDecimalComma: hasComma))
-            } else if isIdentifierStart(character) {
+            } else if isIdentifierStart(character) || character == "º" {
                 let start = index
                 index += 1
                 while index < characters.count, isIdentifierContinuation(characters[index]) {
                     index += 1
                 }
-                result.append(Token(kind: .identifier(String(characters[start..<index])), column: column,
-                                    hasLeadingWhitespace: start > 0 && characters[start - 1].isWhitespace))
+                var name = String(characters[start..<index])
+                // The ordinal sign of a Spanish keyboard stands for the degree: 30º, 20 ºC.
+                if character == "º" { name = "°" + name.dropFirst() }
+                if let pieces = durationPieces(name, after: result.last, names: names), result.last?.end == start {
+                    var offset = start
+                    for piece in pieces {
+                        let end = offset + piece.count
+                        let literal = Double(piece).map { value in
+                            NumberLiteral(value: value, normalized: piece, range: offset..<end)
+                        }
+                        result.append(Token(kind: literal.map { .number($0.value) } ?? .identifier(piece),
+                                            column: offset + 1, literal: literal, end: end))
+                        offset = end
+                    }
+                } else {
+                    result.append(Token(kind: .identifier(name), column: column, hasLeadingWhitespace: isSpaced))
+                }
             } else {
-                throw CalculationError.invalid(localized(
-                    "Caractère « \(character) » non reconnu (colonne \(column)).",
-                    en: "Unrecognized character “\(character)” (column \(column)).",
-                    es: "Carácter «\(character)» no reconocido (columna \(column))."))
+                throw failure(localized(
+                    "Caractère « \(character) » non reconnu.",
+                    en: "Unrecognized character “\(character)”.",
+                    es: "Carácter «\(character)» no reconocido."), at: column - 1)
             }
             guard result.count <= 1_000 else {
                 throw CalculationError.invalid(localized(
@@ -630,8 +938,32 @@ struct ExpressionParser {
                     es: "Expresión demasiado larga (1000 elementos como máximo)."))
             }
         }
-        result.append(Token(kind: .end, column: characters.count + 1))
+        result.append(Token(kind: .end, column: characters.count + 1, end: characters.count + 1))
         return result
+    }
+
+    private static let temperatureSigns: [Character: String] = ["℃": "°C", "℉": "°F"]
+
+    /// The units and numbers of a duration written without spaces after its hours or
+    /// minutes: `h30` in 1h30, `h05min10s`, `min30`. Nil for any other name.
+    private static func durationPieces(_ name: String, after number: Token?, names: SheetNames) -> [String]? {
+        guard name.hasPrefix("h") || name.hasPrefix("min"), !names.variables.contains(name),
+              let literal = number?.literal, literal.normalized.allSatisfy(NumberLiteral.isDigit) else { return nil }
+        var rest = Substring(name)
+        var pieces: [String] = []
+        for unit in ["h", "min", "s"] {
+            guard rest.hasPrefix(unit) else { continue }
+            // Two units need a number between them.
+            if !pieces.isEmpty, pieces.last?.last?.isNumber != true { return nil }
+            pieces.append(unit)
+            rest = rest.dropFirst(unit.count)
+            let digits = rest.prefix(while: NumberLiteral.isDigit)
+            guard !digits.isEmpty else { break }
+            guard digits.count == 2, let value = Int(digits), value < 60 else { return nil }
+            pieces.append(String(digits))
+            rest = rest.dropFirst(digits.count)
+        }
+        return rest.isEmpty && pieces.count > 1 ? pieces : nil
     }
 }
 
@@ -669,8 +1001,8 @@ extension ExpressionParser {
     }
 
     /// The structural nodes of a valid expression, or nil when it does not parse.
-    static func syntax(of source: String) -> [ExpressionSyntax]? {
-        guard var parser = try? ExpressionParser(source) else { return nil }
+    static func syntax(of source: String, names: SheetNames = SheetNames()) -> [ExpressionSyntax]? {
+        guard var parser = try? ExpressionParser(source, names: names) else { return nil }
         parser.recorded = []
         guard (try? parser.parse()) != nil, let nodes = parser.recorded else { return nil }
         let tokens = parser.tokens
@@ -735,6 +1067,9 @@ extension ExpressionParser {
                 }
             case .leftParenthesis:
                 guard let close = closing(index) else { return false }
+                index = close + 1
+            case .bar:
+                guard let close = tokens[(index + 1)...].firstIndex(where: { $0.kind == .bar }) else { return false }
                 index = close + 1
             default:
                 return false

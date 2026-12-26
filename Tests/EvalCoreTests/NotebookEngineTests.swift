@@ -69,12 +69,19 @@ final class NotebookEngineTests: XCTestCase {
         XCTAssertTrue(evaluation.constants.isEmpty, evaluation.constants.map(\.id).joined(separator: ", "))
     }
 
-    func testCompactChainKeepsDeclaredVariables() throws {
-        let evaluation = engine.evaluate("2m/s\nm = 80 kg\n72km/h\nh = 2 s")
-        let flow = try successfulQuantity(evaluation.lines[0])
-        XCTAssertEqual(flow.value, 160)
-        XCTAssertTrue(flow.dimension.isEquivalent(to: Dimension(mass: 1, time: -1)))
-        XCTAssertEqual(try successfulQuantity(evaluation.lines[2]).value, 36_000)
+    func testCompactChainReadsVariablesOnlyWhenTheSheetDeclaresThemAll() throws {
+        let evaluation = engine.evaluate("5m/s\nm = 80 kg\n72km/h\nh = 2 s")
+        let speed = try successfulQuantity(evaluation.lines[0])
+        XCTAssertEqual(speed.value, 5)
+        XCTAssertTrue(speed.dimension.isEquivalent(to: Dimension(length: 1, time: -1)))
+        XCTAssertEqual(try successfulQuantity(evaluation.lines[2]).value, 20, accuracy: 1e-12)
+        let product = try successfulQuantity(engine.evaluate("m = 80 kg\nh = 2 s\n3m/h").lines[2])
+        XCTAssertEqual(product.value, 120)
+        XCTAssertTrue(product.dimension.isEquivalent(to: Dimension(mass: 1, time: -1)))
+        // The declaration that names m does not change how it writes its own unit.
+        let chained = engine.evaluate("m=80kg\nv=5m/s\nm*v =")
+        XCTAssertEqual(chained.lines[2].formattedValue, "400 kg·m·s⁻¹")
+        XCTAssertEqual(engine.evaluate("m = 5m\nm =").lines[1].formattedValue, "5 m")
     }
 
     func testSingleCompactSymbolKeepsConstantPriority() throws {
@@ -412,10 +419,10 @@ final class NotebookEngineTests: XCTestCase {
     func testDependentLinesNameTheFailingDeclarationInsteadOfRepeatingItsError() throws {
         let evaluation = engine.evaluate("y = x*2\nx = 2 +\nz = y + 1\nw = 2*v\nv = (3\nu = q*2\nq = 2 m + 1 s\nx")
         let message = try XCTUnwrap(evaluation.lines[0].message)
-        XCTAssertFalse(message.contains("colonne 4"), message)
+        XCTAssertFalse(message.contains("colonne"), message)
         XCTAssertEqual(message, "La déclaration de « x » (ligne 2) contient une erreur.")
         XCTAssertEqual(evaluation.lines[1].message,
-                       "Il manque un nombre, une variable ou une expression après l’opérateur. (colonne 4)")
+                       "Il manque un nombre, une variable ou une expression après l’opérateur. (colonne 8)")
         // Only the declaration at fault is named, however long the chain.
         XCTAssertEqual(evaluation.lines[2].message, message)
         XCTAssertEqual(evaluation.lines[3].message, "La déclaration de « v » (ligne 5) contient une erreur.")
@@ -430,7 +437,7 @@ final class NotebookEngineTests: XCTestCase {
         XCTAssertEqual(evaluation.lines[1].message, "Dépendance circulaire : a → b → a.")
         XCTAssertEqual(evaluation.lines[2].message, "Dépendance circulaire : b → a → b.")
         XCTAssertEqual(evaluation.lines[3].message,
-                       "« d » est déclaré plusieurs fois (lignes 5, 6). Conservez une seule déclaration.")
+                       "« d » est déclaré plusieurs fois (lignes 5, 6). Gardez une seule déclaration ; pour écrire une équation, utilisez ==.")
         XCTAssertTrue(evaluation.lines[6].message?.hasPrefix("« missing » n’est ni une variable déclarée") == true)
     }
 
@@ -476,7 +483,7 @@ final class NotebookEngineTests: XCTestCase {
     }
 
     func testAdjacentNumbersAndRepeatedDecimalSeparatorsAreRejected() {
-        for source in ["1 000 m", "2 3", "1,2,3", "2.3.4"] {
+        for source in ["1 00 m", "2 3", "1,2,3", "2.3.4"] {
             let line = engine.evaluate(source).lines[0]
             assertError(line)
             XCTAssertNil(line.quantity, source)

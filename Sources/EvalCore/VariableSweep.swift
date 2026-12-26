@@ -40,10 +40,10 @@ public enum VariableSweep {
             let x = index == count - 1 ? range.upperBound : range.lowerBound + span * Double(index) / Double(count - 1)
             guard let replaced = variable.source(replacingValue: x) else { continue }
             lines[variableLineIndex] = replaced
-            let evaluation = NotebookEngine.evaluate(lines.joined(separator: "\n"))
+            let evaluation = NotebookEngine().evaluate(lines.joined(separator: "\n"), advises: false)
             let line = evaluation.lines[resultLineIndex]
             guard line.status == .success, let quantity = line.quantity else { continue }
-            let y = quantity.value / (line.displayUnit?.scale ?? 1)
+            let y = line.displayUnit?.number(of: quantity.value) ?? quantity.value
             if y.isFinite { points.append(SweepPoint(index: index, x: x, y: y)) }
         }
         return points
@@ -64,9 +64,27 @@ public enum VariableSweep {
     /// `resultLineIndex` is the line of the sheet itself.
     public static func sample(source: String, freeVariable name: String, resultLineIndex: Int,
                               range: VariableAdjustmentRange, count: Int = 101) -> [SweepPoint] {
-        let points = sample(source: "\(name) = 1\n" + source, variableLineIndex: 0,
-                            resultLineIndex: resultLineIndex + 1, range: range, count: count)
-        return points
+        sample(source: "\(name) = 1\n" + source, variableLineIndex: 0,
+               resultLineIndex: resultLineIndex + 1, range: range, count: count)
+    }
+
+    /// The parameter that a line defining a function of one variable, `f(x) = x² + 1`,
+    /// can be plotted against.
+    public static func parameter(in line: EvaluatedLine) -> String? {
+        guard line.status == .success, let parameters = line.function?.parameters, parameters.count == 1 else { return nil }
+        return parameters[0]
+    }
+
+    /// Samples a function of one parameter that the sheet defines.
+    public static func sample(source: String, function: SheetFunction,
+                              range: VariableAdjustmentRange, count: Int = 101) -> [SweepPoint] {
+        guard function.parameters.count == 1 else { return [] }
+        // The argument has a name of its own, since the sheet may declare x as well.
+        let argument = "x_\(function.name)_plot"
+        let lines = source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
+            + ["\(argument) = 1", "\(function.name)(\(argument))"]
+        return sample(source: lines.joined(separator: "\n"), variableLineIndex: lines.count - 2,
+                      resultLineIndex: lines.count - 1, range: range, count: count)
     }
 
     /// The runs of consecutive samples: draw each as its own line so that

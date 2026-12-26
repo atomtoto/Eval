@@ -164,7 +164,7 @@ public struct SheetRecord: Identifiable, Codable, Sendable, Equatable {
     public static func resultPreviewWithSpeech(selection: ResultSelection, evaluation: NotebookEvaluation) -> ResultPreview? {
         for line in evaluation.lines where line.requestsValue && line.kind != .equation {
             guard selection.entries.indices.contains(line.id), selection.entries[line.id].source == line.source,
-                  let preview = previewWithSpeech(of: line) else { continue }
+                  let preview = previewWithSpeech(of: line, names: evaluation.names) else { continue }
             return preview
         }
         return nil
@@ -176,10 +176,11 @@ public struct SheetRecord: Identifiable, Codable, Sendable, Equatable {
     }
 
     /// The preview of a line with its spoken form; nil for an equality or an error.
-    public static func previewWithSpeech(of line: EvaluatedLine) -> ResultPreview? {
+    /// `names` are those of the sheet, so that `f(2)` is read as a function.
+    public static func previewWithSpeech(of line: EvaluatedLine, names: SheetNames = SheetNames()) -> ResultPreview? {
         guard line.status == .success, line.kind != .equation, let value = line.formattedValue else { return nil }
         let label = previewLabel(for: line)
-        let spokenLabel = MathSpeech.description(label) ?? label
+        let spokenLabel = MathSpeech.description(label, names: names) ?? label
         return ResultPreview(text: "\(label) = \(value)",
                              spoken: "\(spokenLabel) \(MathSpeech.equals) \(line.spokenResult ?? value)")
     }

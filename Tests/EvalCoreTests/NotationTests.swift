@@ -1,0 +1,175 @@
+import XCTest
+@testable import EvalCore
+
+/// Everyday notations that the sheet accepts: grouped numbers, temperatures, durations,
+/// functions without parentheses and functions of the sheet.
+final class NotationTests: XCTestCase {
+    private func evaluate(_ lines: String...) -> NotebookEvaluation {
+        NotebookEngine.evaluate(lines.joined(separator: "\n"))
+    }
+
+    private func value(_ lines: String..., file: StaticString = #filePath, line: UInt = #line) -> String? {
+        let result = NotebookEngine.evaluate(lines.joined(separator: "\n")).lines.last
+        XCTAssertEqual(result?.status, .success, result?.message ?? "", file: file, line: line)
+        return result?.formattedValue
+    }
+
+    private func message(_ lines: String...) -> String? {
+        let result = NotebookEngine.evaluate(lines.joined(separator: "\n")).lines.last
+        return result?.status == .error ? result?.message : nil
+    }
+
+    // MARK: Numbers
+
+    func testDigitsInGroupsOfThree() {
+        for source in ["2 500", "2\u{202F}500", "2\u{00A0}500", "2’500", "2'500"] { XCTAssertEqual(value(source), "2500", source) }
+        XCTAssertEqual(value("1 234 567,8 m"), "1234568 m")
+        XCTAssertEqual(value("1,234,567 / 1 000 000"), "1,23457")
+        XCTAssertEqual(value("1.234,5 * 2"), "2469")
+        XCTAssertEqual(value("1,234.5 * 2"), "2469")
+        XCTAssertEqual(value("299 792 458 m/s / c"), "1")
+        // A lone separator stays decimal, in every language.
+        XCTAssertEqual(value("1,500"), "1,5")
+        XCTAssertEqual(value("1.500"), "1,5")
+        for source in ["1 00", "10 00", "1 0000", "0 500", "1 2 3"] {
+            XCTAssertTrue(message(source)?.hasPrefix("Deux nombres consécutifs") == true, source)
+        }
+    }
+
+    func testConstantsOfTablesKeepTheirGroupsOfDecimals() {
+        XCTAssertEqual(NotebookEngine.evaluate("1,602 176 634e-19").lines[0].quantity?.value, 1.602176634e-19)
+        XCTAssertEqual(NotebookEngine.evaluate("9.109 383 7139 * 1").lines[0].quantity?.value, 9.1093837139)
+    }
+
+    func testFractionsPercentagesAndPowersOfTen() {
+        XCTAssertEqual(value("½ + ¼"), "0,75")
+        XCTAssertEqual(value("2½ m"), "2,5 m")
+        XCTAssertEqual(value("35 %"), "0,35")
+        XCTAssertEqual(value("200 * 10%"), "20")
+        XCTAssertEqual(value("5,2.10^3"), "5200")
+        XCTAssertEqual(value("6,63.10⁻³⁴ J.s / h"), "1,00059")
+        XCTAssertEqual(value("U = 2 V", "I = 3 A", "U.I"), "6 W")
+        XCTAssertEqual(value("4180 J.kg⁻¹.K⁻¹ * 1 kg * 1 K"), "4180 J")
+    }
+
+    // MARK: Units
+
+    func testSeveralUnitsOfOneQuantityAddUp() {
+        XCTAssertEqual(value("1 h 30 min → h"), "1,5 h")
+        XCTAssertEqual(value("5 m 20 cm"), "5,2 m")
+        XCTAssertEqual(value("1h30 → min"), "90 min")
+        XCTAssertEqual(value("1 h 30 → min"), "90 min")
+        XCTAssertEqual(value("2 min 05 s"), "125 s")
+        XCTAssertEqual(value("-1 h 30 min → h"), "−1,5 h")
+        XCTAssertEqual(value("v = 90 km/h", "t = 1 h 30 min", "v * t → km"), "135 km")
+        // The units must follow one another in size; anything else is a product.
+        XCTAssertEqual(value("20 cm 5 m"), "1 m²")
+        XCTAssertEqual(value("2 m 3 s"), "6 m·s")
+        XCTAssertEqual(value("5 m 20 cm²"), "0,01 m³")
+    }
+
+    func testAValueKeepsTheUnitOfItsDeclaration() {
+        XCTAssertEqual(value("v = 90 km/h", "v ="), "90 km/h")
+        XCTAssertEqual(value("v = 90 km/h", "w = v", "w ="), "25 m·s⁻¹")
+        XCTAssertEqual(value("v = 90 km/h", "v → m/s"), "25 m/s")
+        XCTAssertEqual(value("v = 90 km/h → m/s", "v ="), "25 m/s")
+        XCTAssertEqual(value("v = 90 km/h", "2 * v ="), "50 m·s⁻¹")
+        let line = evaluate("v = 90 km/h", "v =").lines[1]
+        XCTAssertTrue(line.inheritsDisplayUnit)
+        XCTAssertEqual(line.explicitSIUnit, "m/s")
+        XCTAssertNil(evaluate("v = 25 m/s", "v =").lines[1].explicitSIUnit)
+    }
+
+    // MARK: Temperatures
+
+    func testTemperaturesAreReadOnTheirScale() {
+        XCTAssertEqual(value("T = 20 °C ="), "293,15 K")
+        XCTAssertEqual(value("T = 20 °C", "T ="), "20 °C")
+        XCTAssertEqual(value("20 degC → K"), "293,15 K")
+        XCTAssertEqual(value("68 °F → °C"), "20 °C")
+        XCTAssertEqual(value("0 K → °C"), "−273,15 °C")
+        XCTAssertEqual(value("T = 300 K", "T → °C"), "26,85 °C")
+        XCTAssertEqual(value("20℃ → K"), "293,15 K")
+        XCTAssertEqual(value("n = 1 mol", "V = 24 L", "T = 20 °C", "n * R * T / V → bar"), "1,01558 bar")
+    }
+
+    func testTemperatureDifferences() {
+        XCTAssertEqual(value("80 °C - 20 °C"), "60 K")
+        XCTAssertEqual(value("ΔT = 20 °C ="), "20 K")
+        XCTAssertEqual(value("ΔT = 20 °C", "ΔT ="), "20 °C")
+        XCTAssertEqual(value("T1 = 20 °C", "T2 = 80 °C", "T2 - T1 → °C"), "60 °C")
+        XCTAssertEqual(value("m = 2 kg", "c_eau = 4180 J/(kg·K)", "m * c_eau * (80 °C - 20 °C) → kJ"), "501,6 kJ")
+        // Nothing tells whether 20 °C is a temperature or a difference here.
+        XCTAssertEqual(message("2 kg * 4180 J/(kg*K) * 20 °C"),
+                       "20 °C peut être un écart ou une température. Écrivez 20 K pour un écart, 293,15 K pour une température.")
+        XCTAssertTrue(message("T = -300 °C")?.contains("zéro absolu") == true)
+    }
+
+    // MARK: Functions
+
+    func testFunctionsWithoutParentheses() {
+        XCTAssertEqual(value("sin 30°"), "0,5")
+        XCTAssertEqual(value("ln 2"), "0,693147")
+        XCTAssertEqual(value("θ = 60°", "2 cos θ + 1"), "2")
+        XCTAssertEqual(value("θ = 30°", "sin²θ + cos²(θ)"), "1")
+        XCTAssertEqual(value("sin²(30°)"), "0,25")
+        XCTAssertEqual(value("√ 16"), "4")
+        XCTAssertTrue(message("x = 2", "sin x/2")?.contains("deux façons") == true)
+        XCTAssertTrue(message("sin⁻¹(0,5)")?.contains("asin(x)") == true)
+        // A variable named as a function stays a variable.
+        XCTAssertEqual(value("exp = 3", "exp * 2"), "6")
+        XCTAssertEqual(value("log = 3 m", "log 2"), "6 m")
+    }
+
+    func testAbsoluteValue() {
+        XCTAssertEqual(value("|−3 m|"), "3 m")
+        XCTAssertEqual(value("x = −2", "|x|² + |x - 1|"), "7")
+        XCTAssertEqual(value("||−3| − 5|"), "2")
+        XCTAssertEqual(value("|x - 2| == 3", "x ="), "−1 ; 5")
+        XCTAssertTrue(message("|2 + 3")?.contains("valeur absolue") == true)
+    }
+
+    func testFunctionsOfTheSheet() {
+        XCTAssertEqual(value("f(x) = x² + 1", "f(3)"), "10")
+        XCTAssertEqual(value("g(2)", "f(x) = x² + 1", "g(x) = 2 * f(x)", "g(2)"), "10")
+        XCTAssertEqual(value("z(t) = z0 - 0,5 * g * t²", "z0 = 10 m", "z(1 s)"), "5,09668 m")
+        XCTAssertEqual(value("aire(a; b) = a * b", "aire(2 m; 3 m)"), "6 m²")
+        // A parameter hides the variable of the same name.
+        XCTAssertEqual(value("x = 100", "f(x) = 2x", "f(3) + x"), "106")
+        XCTAssertEqual(evaluate("f(x) = x² + 1").lines[0].kind, .definition)
+        XCTAssertEqual(evaluate("f(x) = x² + 1").lines[0].function?.signature, "f(x)")
+        XCTAssertEqual(message("f(x) = x²", "f(1; 2)"), "f attend un seul argument.")
+        XCTAssertTrue(message("f(x) = f(x) + 1", "f(2)")?.contains("s’appelle elle-même") == true)
+        XCTAssertEqual(value("f(x) = x² - 4", "f(y) == 0", "y ="), "−2 ; 2")
+        // An equality of two calls still compares.
+        XCTAssertEqual(evaluate("sin(0) = 0").lines[0].message, "Égalité vérifiée.")
+    }
+
+    func testNewNotationsAreReadAloud() {
+        let names = evaluate("f(x) = x² + 1").names
+        XCTAssertEqual(MathSpeech.description("f(3)", names: names), "f de 3")
+        XCTAssertEqual(MathSpeech.description("f(3)"), "f fois 3")
+        XCTAssertEqual(MathSpeech.description("1 h 30 min"), "1 heure 30 minutes")
+        XCTAssertEqual(MathSpeech.description("sin 30°"), "sinus de 30 degrés")
+        XCTAssertEqual(MathSpeech.description("|x|"), "valeur absolue de x")
+        XCTAssertEqual(MathSpeech.description("2 500 m"), "2500 mètres")
+    }
+
+    // MARK: Equations
+
+    func testARequestedNameThatIsAlsoAUnitIsAnUnknown() {
+        XCTAssertEqual(value("P = 100000 Pa", "V = 24 L", "n = 1 mol", "P * V = n * R * T", "T ="), "288,654 K")
+        XCTAssertEqual(value("U == R * I", "U = 12 V", "R = 6 Ω", "I ="), "2 A")
+        XCTAssertEqual(value("5 N = F", "F ="), "5 N")
+        // Nobody asks for it: T stays the tesla.
+        XCTAssertEqual(value("B = 2 T", "B ="), "2 T")
+        XCTAssertEqual(value("T"), "1 T")
+    }
+
+    func testTheNumbersOfAMessageAreThoseOfTheLinesShown() {
+        let lines = evaluate("# Titre", "", "a = 2", "", "a = 3").lines
+        XCTAssertEqual(lines.map(\.number), [1, nil, 2, nil, 3])
+        XCTAssertTrue(lines[2].message?.contains("(lignes 2, 3)") == true, lines[2].message ?? "")
+        XCTAssertEqual(lines[2].citedLines, [4])
+    }
+}

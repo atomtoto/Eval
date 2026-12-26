@@ -30,6 +30,7 @@ extension UnitCatalog {
     static let englishNames: [String: UnitName] = [
         "m": UnitName("Meter", "Meters"), "kg": UnitName("Kilogram", "Kilograms"), "g": UnitName("Gram", "Grams"),
         "s": UnitName("Second", "Seconds"), "A": UnitName("Ampere", "Amperes"), "K": UnitName("Kelvin", "Kelvins"),
+        "°C": UnitName("Degree Celsius", "Degrees Celsius"), "°F": UnitName("Degree Fahrenheit", "Degrees Fahrenheit"),
         "mol": UnitName("Mole", "Moles"), "cd": UnitName("Candela", "Candelas"), "Hz": UnitName("Hertz", "Hertz"),
         "N": UnitName("Newton", "Newtons"), "Pa": UnitName("Pascal", "Pascals"), "J": UnitName("Joule", "Joules"),
         "W": UnitName("Watt", "Watts"), "C": UnitName("Coulomb", "Coulombs"), "V": UnitName("Volt", "Volts"),
@@ -54,6 +55,7 @@ extension UnitCatalog {
     static let spanishNames: [String: UnitName] = [
         "m": UnitName("Metro", "Metros"), "kg": UnitName("Kilogramo", "Kilogramos"), "g": UnitName("Gramo", "Gramos"),
         "s": UnitName("Segundo", "Segundos"), "A": UnitName("Amperio", "Amperios"), "K": UnitName("Kelvin", "Kelvins"),
+        "°C": UnitName("Grado Celsius", "Grados Celsius"), "°F": UnitName("Grado Fahrenheit", "Grados Fahrenheit"),
         "mol": UnitName("Mol", "Moles"), "cd": UnitName("Candela", "Candelas"), "Hz": UnitName("Hercio", "Hercios"),
         "N": UnitName("Newton", "Newtons"), "Pa": UnitName("Pascal", "Pascales"), "J": UnitName("Julio", "Julios"),
         "W": UnitName("Vatio", "Vatios"), "C": UnitName("Culombio", "Culombios"), "V": UnitName("Voltio", "Voltios"),

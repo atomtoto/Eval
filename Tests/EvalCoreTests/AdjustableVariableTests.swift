@@ -181,10 +181,23 @@ final class AdjustableVariableTests: XCTestCase {
     func testInvalidDefinitionsComparisonsAndUnitsAreRejected() {
         let excluded = [
             "", "# x=2", "2", "x == 2", "2 = 2", "x = 2 = 2", "x =",
-            "x = NaN", "x = inf", "x = 1e309", "x = 2 unknown", "x = 2 °C",
+            "x = NaN", "x = inf", "x = 1e309", "x = 2 unknown",
             "x = 2 m^10001", "x = 2 mm^10000", "x = 2 m\ny = 3"
         ]
         for source in excluded { XCTAssertNil(AdjustableVariable(source: source), source) }
+    }
+
+    func testGroupedNumbersAndTemperaturesKeepTheirWriting() throws {
+        let grouped = try XCTUnwrap(AdjustableVariable(source: "d = 2 500 m"))
+        XCTAssertEqual(grouped.value, 2_500)
+        XCTAssertEqual(grouped.source(replacingValue: 12_600), "d = 12 600 m")
+        let temperature = try XCTUnwrap(AdjustableVariable(source: "T = 20 °C"))
+        XCTAssertEqual(temperature.value, 20)
+        XCTAssertEqual(temperature.unit, "°C")
+        XCTAssertEqual(temperature.source(replacingValue: 21), "T = 21 °C")
+        // A declaration cannot use its own name: V is the volt.
+        XCTAssertEqual(AdjustableVariable(source: "V = 12V")?.unit, "V")
+        XCTAssertEqual(AdjustableVariable(source: "h = 2km/h")?.unit, "km/h")
     }
 
     func testReplacementIsFiniteAndRoundTripsWithoutLostPrecision() throws {
@@ -298,7 +311,7 @@ final class AdjustableVariableTests: XCTestCase {
 
     func testOnlyEngineAcceptableLinesGetARuler() {
         let accepted = ["x = 5", "x = -5,5 m", "v = 72 km/h", "v = 72 km/h -> m/s # vitesse", "n = 1,5e3 pc", "x = 2 ml", "max = 5"]
-        let rejected = ["h = 2km/h", "x = 5 m + 2 m", "x = y", "x = 5 foo", "x = 2 m -> s", "x = 5 -> ", "a == 5"]
+        let rejected = ["x = 5 m + 2 m", "x = y", "x = 5 foo", "x = 2 m -> s", "x = 5 -> ", "a == 5"]
         for source in accepted { XCTAssertNotNil(AdjustableVariable(source: source), source) }
         for source in rejected { XCTAssertNil(AdjustableVariable(source: source), source) }
     }
