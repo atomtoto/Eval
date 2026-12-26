@@ -70,3 +70,34 @@ jobs:
           name: apk
           path: apk
           retention-days: 3
+
+  # Drives the app on an emulator, which the macOS runners cannot run.
+  screens:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { group: a, api: 36 }
+          - { group: b, api: 36 }
+          - { group: c, api: 36 }
+          - { group: d, api: 36 }
+          - { group: e, api: 36 }
+          - { group: oldest, api: 28 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: apk
+      - name: Drive the app
+        shell: bash
+        run: bash .github/android-checks/run.sh ${{ matrix.api }} ${{ matrix.group }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-${{ matrix.group }}
+          path: shots
+          retention-days: 3
