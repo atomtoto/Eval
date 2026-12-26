@@ -6016,18 +6016,18 @@
         }
       }
     },
-    "Sans Apple Intelligence, Eval lit les caractères un par un : les chiffres et les lettres sont bien reconnus, mais les fractions, les exposants et les racines le sont souvent mal. Vérifiez les lignes ajoutées à la feuille." : {
+    "Sans Apple Intelligence, Eval lit les caractères un par un : les chiffres et les lettres sont bien reconnus, mais les fractions, les exposants et les racines le sont souvent mal. Vous comparerez les lignes lues avec la photo avant de les ajouter." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Without Apple Intelligence, Eval reads characters one by one: digits and letters are recognized well, but fractions, exponents and roots often are not. Check the lines added to the sheet."
+            "value" : "Without Apple Intelligence, Eval reads characters one by one: digits and letters are recognized well, but fractions, exponents and roots often are not. You will compare the lines read with the photo before adding them."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin Apple Intelligence, Eval lee los caracteres uno a uno: los dígitos y las letras se reconocen bien, pero las fracciones, los exponentes y las raíces a menudo se reconocen mal. Comprueba las líneas añadidas a la hoja."
+            "value" : "Sin Apple Intelligence, Eval lee los caracteres uno a uno: los dígitos y las letras se reconocen bien, pero las fracciones, los exponentes y las raíces a menudo se reconocen mal. Compararás las líneas leídas con la foto antes de añadirlas."
           }
         }
       }

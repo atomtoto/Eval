@@ -8,6 +8,11 @@ enum EvalTips {
     static func configure() {
         try? Tips.configure([.displayFrequency(.daily)])
     }
+
+    /// An action of the menu of a line was chosen: the menu is known.
+    static func lineMenuWasUsed() {
+        LineMenuTip().invalidate(reason: .actionPerformed)
+    }
 }
 
 /// A press on a tinted value opens its ruler.

@@ -93,6 +93,7 @@ struct FormulaRowView: View {
         // The separator starts with the line, not with the text of a note under it.
         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         .sensoryFeedback(.success, trigger: copies)
+        .onChange(of: copies) { EvalTips.lineMenuWasUsed() }
         // A row keeps horizontal drags for the text it edits.
         .deleteDisabled(isEditing)
     }
@@ -335,10 +336,11 @@ struct FormulaRowView: View {
             if line?.source == source, LineSyntax(source).requestsValue || line?.kind == .equation {
                 ResultCopyItems(source: source, line: line, copies: $copies)
             }
-            DisplayUnitMenu(line: line, source: source) { symbol in
-                notebook.setDisplayUnit(symbol, lineID: id, undoManager: undoManager)
+            DisplayUnitMenu(line: line, source: source, choose: showIn)
+            PlotMenu(notebook: notebook, lineID: id, source: source) { request in
+                EvalTips.lineMenuWasUsed()
+                plot(request)
             }
-            PlotMenu(notebook: notebook, lineID: id, source: source, plot: plot)
             if variable != nil {
                 Button("Afficher la réglette", systemImage: "ruler", action: showRuler)
             }
@@ -367,9 +369,7 @@ struct FormulaRowView: View {
             if line?.source == source, LineSyntax(source).requestsValue {
                 ResultCopyButtons(source: source, line: line, copies: $copies)
             }
-            DisplayUnitActions(line: line, source: source) { symbol in
-                notebook.setDisplayUnit(symbol, lineID: id, undoManager: undoManager)
-            }
+            DisplayUnitActions(line: line, source: source, choose: showIn)
         }
         Button("Copier la formule", action: copyFormula)
         Button("Dupliquer", action: duplicate)
@@ -381,12 +381,19 @@ struct FormulaRowView: View {
         copies += 1
     }
 
+    private func showIn(_ symbol: String?) {
+        EvalTips.lineMenuWasUsed()
+        notebook.setDisplayUnit(symbol, lineID: id, undoManager: undoManager)
+    }
+
     private func simplify() {
+        EvalTips.lineMenuWasUsed()
         notebook.simplifyLine(id: id, undoManager: undoManager)
     }
 
     /// The copy opens for editing: a declaration’s copy needs another name.
     private func duplicate() {
+        EvalTips.lineMenuWasUsed()
         if let copy = notebook.duplicateLine(id: id, undoManager: undoManager) { edit(copy) }
     }
 

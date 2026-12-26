@@ -36,7 +36,7 @@ struct ReadingWarningView: View {
             Text("Lecture moins fiable")
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)
-            Text("Sans Apple Intelligence, Eval lit les caractères un par un : les chiffres et les lettres sont bien reconnus, mais les fractions, les exposants et les racines le sont souvent mal. Vérifiez les lignes ajoutées à la feuille.")
+            Text("Sans Apple Intelligence, Eval lit les caractères un par un : les chiffres et les lettres sont bien reconnus, mais les fractions, les exposants et les racines le sont souvent mal. Vous comparerez les lignes lues avec la photo avant de les ajouter.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
             if let reason {

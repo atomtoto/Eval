@@ -59,3 +59,24 @@ jobs:
           echo "export: $?"
           grep -E "error: " export.log | sort -u | head -40
           python3 .github/ios-checks/missing_translations.py export EvalApp/Localizable.xcstrings
+
+  screens:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: iPhone, device: 'iPhone 17e', checks: PhoneChecks }
+          - { name: iPad, device: 'iPad (A16)', checks: PadChecks }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Drive the app
+        shell: bash
+        run: bash .github/ios-checks/run.sh "${{ matrix.device }}" "${{ matrix.checks }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-${{ matrix.name }}
+          path: shots
+          retention-days: 3
