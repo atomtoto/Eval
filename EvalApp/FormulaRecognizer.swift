@@ -124,17 +124,23 @@ enum FormulaRecognizer {
     #if canImport(FoundationModels)
     @available(iOS 27, *)
     private static func readWithModel(_ image: CGImage) async throws -> [String] {
-        let session = LanguageModelSession(instructions: instructions)
+        let session = LanguageModelSession(instructions: FormulaReadingPrompt.instructions)
         let response = try await session.respond(generating: RecognizedSheet.self,
                                                   options: GenerationOptions(samplingMode: .greedy)) {
-            request
+            FormulaReadingPrompt.request
             Attachment(image)
         }
         // The model sometimes cuts a formula after an operator.
         return RecognizedMath.joiningBrokenLines(response.content.lines.map(RecognizedMath.normalized))
     }
+    #endif
+}
 
-    private static var request: String {
+/// What the model is asked, in the language of the app, so that it does not translate the
+/// words of a photo. Short and without examples: a small model copies the examples of a
+/// long prompt when it cannot read the image.
+private enum FormulaReadingPrompt {
+    static var request: String {
         switch EvalLanguage.current {
         case .french: "Recopie les formules de cette image."
         case .english: "Copy the formulas in this image."
@@ -142,10 +148,23 @@ enum FormulaRecognizer {
         }
     }
 
-    // Short and without examples: a small model copies the examples of a long
-    // prompt when it cannot read the image. In the language of the app, so that the
-    // words of a photo are not translated.
-    private static var instructions: String {
+    static var schema: String {
+        switch EvalLanguage.current {
+        case .french: "Les lignes d’une feuille de calcul recopiées depuis une image"
+        case .english: "The lines of a calculation sheet copied from an image"
+        case .spanish: "Las líneas de una hoja de cálculo copiadas de una imagen"
+        }
+    }
+
+    static var lines: String {
+        switch EvalLanguage.current {
+        case .french: "Une ligne par ligne de l’image, de haut en bas"
+        case .english: "One line for each line of the image, from top to bottom"
+        case .spanish: "Una línea por cada línea de la imagen, de arriba abajo"
+        }
+    }
+
+    static var instructions: String {
         let hasPoint = EvalLanguage.decimalSeparator == "."
         return switch EvalLanguage.current {
         case .french: """
@@ -171,14 +190,13 @@ enum FormulaRecognizer {
             """
         }
     }
-    #endif
 }
 
 #if canImport(FoundationModels)
 @available(iOS 27, *)
-@Generable(description: "Les lignes d’une feuille de calcul recopiées depuis une image")
+@Generable(description: FormulaReadingPrompt.schema)
 private struct RecognizedSheet {
-    @Guide(description: "Une ligne par ligne de l’image, de haut en bas", .maximumCount(60))
+    @Guide(description: FormulaReadingPrompt.lines, .maximumCount(60))
     var lines: [String]
 }
 #endif

@@ -4,6 +4,7 @@ Usage: missing_translations.py <folder of the export> <Localizable.xcstrings>
 """
 import glob
 import json
+import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -21,7 +22,7 @@ for path in sorted(glob.glob(folder + "/**/*.xliff", recursive=True)):
                 used.add(key.split("|==|")[0])
             source = unit.findtext("x:source", namespaces=NS) or ""
             target = unit.find("x:target", NS)
-            if (target is None or not (target.text or "").strip()) and any(c.isalpha() for c in source):
+            if (target is None or not (target.text or "").strip()) and sum(c.isalpha() for c in re.sub("%[0-9$]*(lld|@)", "", source)) > 1:
                 print("MISSING\t%s\t%s\t%s" % (language, name, json.dumps(key, ensure_ascii=False)))
 keys = json.load(open(catalog, encoding="utf-8"))["strings"]
 for key, entry in keys.items():

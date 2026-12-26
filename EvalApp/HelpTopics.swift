@@ -126,7 +126,7 @@ extension HelpSection {
             .text("De et À règlent l’intervalle, qui reste sauvegardé avec une variable déclarée. Autres courbes ajoute jusqu’à trois résultats de même dimension."),
             .text("Une ligne comme y = 2·x, où x n’est pas déclaré, se trace aussi, de même qu’une fonction f(x) = …. Un calcul impossible laisse un trou dans la courbe. Rien n’est ajouté à la feuille.")
         ]),
-        HelpTopic(title: "Simplifier une formule", symbol: "wand.and.rays", items: [
+        HelpTopic(title: "Simplifier une formule", symbol: "wand.and.sparkles", items: [
             .example("E = 0,5 * m * v^2 * 2 / m", "Maintenez la ligne : sa forme simplifiée, E = v², apparaît au-dessus du menu. Touchez Simplifier pour réécrire la ligne ; Annuler la rétablit."),
             .text("Eval calcule les nombres exactement, regroupe les termes semblables (2x + 3x → 5x), simplifie les facteurs communs, fusionne les puissances, réduit les racines (√12 → 2√3) et les fractions (x² − 1)/(x − 1) → x + 1, et développe quand le résultat est plus court. Une formule déjà simple n’affiche pas de proposition.")
         ]),
