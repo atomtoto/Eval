@@ -121,7 +121,7 @@ final class LanguageTests: XCTestCase {
         "x^2 + 1 = 0\nx =", "x^2 - 2x + 1 = 0\nx =", "x^3 - 1 = 0\nx =", "(x - 1)^3 = 0\nx =", "x = x\nx =", "x + 1 = x\nx =",
         "x = ? m\nx^2 == 4 m²", "x = ? m\nx == 2 s", "x = ? m\n-1 m² == x^2", "sin(x) = 0,5\nx =", "exp(x) = -1\nx =",
         "2x = 1\n3x = 2\nx =", "x^2 = 2\nx =\ny = x + 1\ny =", "y = foo + 1\ny =", "x =", "x^2 + x = 3 m\nx =", "x = ?\nx == 2\n2x == 4",
-        "x = ?\ny = ?\nx == y"
+        "x = ?\ny = ?\nx == y", "12 € =", "E = 2 kWh\n(E → kWh) * 2 =", "f(x) = x²\nf'(2) ="
     ]
 
     func testMessagesAreTranslated() {

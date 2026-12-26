@@ -98,7 +98,7 @@
     <string name="constants_footer_case">Los símbolos distinguen mayúsculas: g y G representan dos constantes distintas. Una variable declarada tiene prioridad sobre una constante.</string>
     <string name="units_footer_spacing">Separa el valor de su unidad con un espacio: 7,2 m/s². Combina las unidades con operadores sin espacios: kg*m/s². Una temperatura se escribe en K, °C o °F.</string>
     <string name="units_footer_conversion">Para mostrar un resultado en otra unidad, añade → y la unidad al final de la línea: E → kWh. Los prefijos SI (k, m, µ…) se añaden a las unidades que los aceptan.</string>
-    <string name="units_footer_names">Las letras t, d, a y u no son unidades: quedan libres como nombres de variables. Para una duración, escribe s, min, h, día o año.</string>
+    <string name="units_footer_names">Las letras t, d, a y u no son unidades: quedan libres como nombres de variables. Escribe tonelada, día, año o Da.</string>
     <string name="choose_constant">Toca una constante para consultar su valor, su naturaleza y su fuente.</string>
     <string name="copy_value">Copiar el valor</string>
     <string name="copy_identifier">Copiar el identificador</string>
@@ -263,7 +263,7 @@
     <string name="help_input_1">Toca una línea para editarla donde está, o Línea nueva (o +) para añadir una. Intro valida la línea y crea una nueva debajo. El valor se actualiza durante la escritura.</string>
     <string name="help_input_2">Encima del teclado, una barra inserta =, + − × y paréntesis en la posición del cursor. Su menú Insertar añade una fracción, una potencia, una raíz, ÷, ², ³, π, deg o una variable de la hoja, y abre Constantes y unidades. El botón de escáner lee una fórmula en papel; la marca de verificación cierra el teclado.</string>
     <string name="help_input_3">Una nota empieza por # (título) o // (texto secundario). Las variables pueden depender de otras, y cada nombre se declara una sola vez.</string>
-    <string name="help_input_4">El nombre de una letra griega se muestra como esa letra: theta se convierte en θ y lambda_1 en λ₁. Ambas formas designan la misma variable.</string>
+    <string name="help_input_4">El nombre de una letra griega se muestra como esa letra: theta se convierte en θ y lambda_1 en λ₁. Ambas formas designan la misma variable. Un nombre también puede llevar una prima, como OA\' o f\'.</string>
     <string name="help_input_5">Editar como texto, en el menú de la hoja, abre toda la hoja en un solo campo.</string>
     <string name="help_math">Escritura matemática</string>
     <string name="help_math_1">Con el ajuste Escritura matemática, una línea se edita tal como se muestra: / convierte el término anterior en el numerador de una fracción, y ^ abre un exponente.</string>
@@ -281,8 +281,8 @@
     <string name="help_units_2">La coma y el punto se aceptan para los decimales, y los miles pueden separarse: 2 500,5. La notación científica se escribe 1,5e-3 o 1,5 × 10^-3. Los nombres y símbolos distinguen mayúsculas.</string>
     <string name="help_units_3">Separa el valor y su unidad con un espacio: 5 m es siempre una longitud, mientras que 5m vale 5 por m si la hoja declara m. No pongas espacios alrededor de los operadores de una unidad compuesta: 2 kg*m/s².</string>
     <string name="help_units_4">Un valor sin unidad es adimensional. Para comprobar una fórmula física, asigna las unidades a las magnitudes implicadas.</string>
-    <string name="help_units_5" formatted="false">Eval también conoce atm, Torr, mmHg, mbar, hPa, cal, kcal, Wh, kWh, Ah, Å, ly, pc, ft, mi, Da, lb, día, año, rev, rpm, %, ppm, ml, cl, kohm… La lista completa está en Referencias › Unidades.</string>
-    <string name="help_units_6">Los nombres t, d, a, u, j, in, kn, psi y G no son unidades: puedes usarlos como variables. Si Eval lee un símbolo no declarado como una unidad (por ejemplo T como tesla), lo señala en Símbolos leídos como unidades; decláralo para convertirlo en variable.</string>
+    <string name="help_units_5" formatted="false">Eval también conoce atm, Torr, mmHg, mbar, hPa, cal, kcal, Wh, kWh, Ah, Å, ly, pc, ft, pulgada, mi, ha, Da, lb, oz, tonelada, día, semana, año, mph, nudo, rev, rpm, %, ppm, ml, cl, kohm… La lista completa está en Referencias › Unidades.</string>
+    <string name="help_units_6">Los nombres t, d, a, u, j, in, kn, psi y G no son unidades: puedes usarlos como variables. Para estas unidades, escribe su nombre: 2 toneladas, 3 días, 5 pulgadas, 10 nudos. Si Eval lee un símbolo no declarado como una unidad (por ejemplo T como tesla), lo señala en Símbolos leídos como unidades; decláralo para convertirlo en variable.</string>
     <string name="help_durations">Duraciones y temperaturas</string>
     <string name="help_durations_1">Una duración se escribe como se dice: 1 h 30 min, 1h30 o 2 min 15 s. Aquí, d vale 90 min. Una longitud también: 5 m 20 cm.</string>
     <string name="help_durations_2">Una temperatura se escribe en grados Celsius (°C) o Fahrenheit (°F), o en kelvins (K). Aquí, el resultado es 68 °F. Los cálculos se hacen en kelvins.</string>
@@ -295,8 +295,9 @@
     <string name="help_advice">Avisos y correcciones</string>
     <string name="help_advice_1">Cuando una línea puede leerse de dos maneras, Eval la calcula y explica debajo cómo la ha leído. Un botón la reescribe; Deshacer recupera la tuya.</string>
     <string name="help_advice_2">0,5 m se lee como 0,5 metros, aunque aquí m sea una masa. Eval lo señala y propone 0,5 * m * v².</string>
-    <string name="help_advice_3">Un ángulo sin unidad está en radianes: Eval propone escribir sin(theta°).</string>
-    <string name="help_advice_4">Un mensaje cita una línea por su número, que aparece entonces delante de las líneas. Ver la línea te lleva a ella. El ajuste Números de línea los muestra siempre.</string>
+    <string name="help_advice_3">Eval lee mgh como un solo nombre y propone m * g * h.</string>
+    <string name="help_advice_4">Un ángulo sin unidad está en radianes: Eval propone escribir sin(theta°).</string>
+    <string name="help_advice_5">Un mensaje cita una línea por su número, que aparece entonces delante de las líneas. Ver la línea te lleva a ella. El ajuste Números de línea los muestra siempre.</string>
     <string name="help_functions">Funciones y operaciones</string>
     <string name="help_functions_arithmetic">Aritmética</string>
     <string name="help_functions_notation">Notación</string>

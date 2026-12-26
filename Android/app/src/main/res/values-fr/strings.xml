@@ -98,7 +98,7 @@
     <string name="constants_footer_case">Les symboles respectent la casse : g et G représentent deux constantes différentes. Une variable déclarée a priorité sur une constante.</string>
     <string name="units_footer_spacing">Séparez la valeur de son unité par un espace : 7,2 m/s². Combinez les unités avec des opérateurs sans espaces : kg*m/s². Une température s’écrit en K, en °C ou en °F.</string>
     <string name="units_footer_conversion">Pour afficher un résultat dans une autre unité, ajoutez → et l’unité en fin de ligne : E → kWh. Les préfixes SI (k, m, µ…) s’ajoutent aux unités qui les acceptent.</string>
-    <string name="units_footer_names">Les lettres t, d, a et u ne sont pas des unités : elles restent libres comme noms de variables. Pour une durée, écrivez s, min, h, jour ou an.</string>
+    <string name="units_footer_names">Les lettres t, d, a et u ne sont pas des unités : elles restent libres comme noms de variables. Écrivez tonne, jour, an ou Da.</string>
     <string name="choose_constant">Touchez une constante pour consulter sa valeur, sa nature et sa source.</string>
     <string name="copy_value">Copier la valeur</string>
     <string name="copy_identifier">Copier l’identifiant</string>
@@ -263,7 +263,7 @@
     <string name="help_input_1">Touchez une ligne pour la modifier là où elle se trouve, ou Nouvelle ligne (ou +) pour en ajouter une. Retour valide la ligne et en crée une nouvelle en dessous. La valeur se met à jour pendant la saisie.</string>
     <string name="help_input_2">Au-dessus du clavier, une barre insère =, + − × et des parenthèses à l’endroit du curseur. Son menu Insérer ajoute une fraction, une puissance, une racine, ÷, ², ³, π, deg ou une variable de la feuille, et ouvre Constantes et unités. Le bouton scanner lit une formule sur papier ; la coche ferme le clavier.</string>
     <string name="help_input_3">Une note commence par # (titre) ou // (texte secondaire). Les variables peuvent dépendre d’autres variables, et chaque nom se déclare une seule fois.</string>
-    <string name="help_input_4">Le nom d’une lettre grecque s’affiche comme cette lettre : theta devient θ, lambda_1 devient λ₁. Les deux façons d’écrire désignent la même variable.</string>
+    <string name="help_input_4">Le nom d’une lettre grecque s’affiche comme cette lettre : theta devient θ, lambda_1 devient λ₁. Les deux façons d’écrire désignent la même variable. Un nom peut aussi porter un prime, comme OA\' ou f\'.</string>
     <string name="help_input_5">Modifier en texte, dans le menu de la feuille, ouvre toute la feuille dans un seul champ.</string>
     <string name="help_math">Écriture mathématique</string>
     <string name="help_math_1">Avec le réglage Écriture mathématique, une ligne se modifie telle qu’elle s’affiche : / fait du terme qui précède le numérateur d’une fraction, et ^ ouvre un exposant.</string>
@@ -281,8 +281,8 @@
     <string name="help_units_2">La virgule et le point sont acceptés pour les décimales, et les milliers peuvent être séparés : 2 500,5. La notation scientifique s’écrit 1,5e-3 ou 1,5 × 10^-3. Les noms et les symboles respectent les majuscules.</string>
     <string name="help_units_3">Séparez la valeur et son unité par un espace : 5 m est toujours une longueur, alors que 5m vaut 5 fois m si la feuille déclare m. N’espacez pas les opérateurs d’une unité composée : 2 kg*m/s².</string>
     <string name="help_units_4">Une valeur sans unité est sans dimension. Pour vérifier une formule physique, attribuez les unités aux grandeurs concernées.</string>
-    <string name="help_units_5" formatted="false">Eval connaît aussi atm, Torr, mmHg, mbar, hPa, cal, kcal, Wh, kWh, Ah, Å, ly, pc, ft, mi, Da, lb, jour, an, tr, rpm, %, ppm, ml, cl, kohm… La liste complète se trouve dans Références › Unités.</string>
-    <string name="help_units_6">Les noms t, d, a, u, j, in, kn, psi et G ne sont pas des unités : vous pouvez les utiliser comme variables. Si Eval lit un symbole non déclaré comme une unité (par exemple T comme tesla), il le signale dans Symboles lus comme des unités ; déclarez-le pour en faire une variable.</string>
+    <string name="help_units_5" formatted="false">Eval connaît aussi atm, Torr, mmHg, mbar, hPa, cal, kcal, Wh, kWh, Ah, Å, ly, pc, ft, pouce, mi, ha, Da, lb, oz, tonne, jour, semaine, an, mph, nœud, tr, rpm, %, ppm, ml, cl, kohm… La liste complète se trouve dans Références › Unités.</string>
+    <string name="help_units_6">Les noms t, d, a, u, j, in, kn, psi et G ne sont pas des unités : vous pouvez les utiliser comme variables. Pour ces unités, écrivez leur nom : 2 tonnes, 3 jours, 5 pouces, 10 nœuds. Si Eval lit un symbole non déclaré comme une unité (par exemple T comme tesla), il le signale dans Symboles lus comme des unités ; déclarez-le pour en faire une variable.</string>
     <string name="help_durations">Durées et températures</string>
     <string name="help_durations_1">Une durée s’écrit comme elle se dit : 1 h 30 min, 1h30 ou 2 min 15 s. Ici, d vaut 90 min. Une longueur aussi : 5 m 20 cm.</string>
     <string name="help_durations_2">Une température s’écrit en degrés Celsius (°C) ou Fahrenheit (°F), ou en kelvins (K). Ici, le résultat est 68 °F. Les calculs se font en kelvins.</string>
@@ -295,8 +295,9 @@
     <string name="help_advice">Avertissements et corrections</string>
     <string name="help_advice_1">Quand une ligne peut se lire de deux façons, Eval la calcule et explique en dessous comment il l’a lue. Un bouton la réécrit autrement ; Annuler rétablit la vôtre.</string>
     <string name="help_advice_2">0,5 m se lit 0,5 mètre, même si m est une masse ici. Eval le signale et propose 0,5 * m * v².</string>
-    <string name="help_advice_3">Un angle sans unité est en radians : Eval propose d’écrire sin(theta°).</string>
-    <string name="help_advice_4">Un message cite une ligne par son numéro, qui s’affiche alors devant les lignes. Voir la ligne y conduit. Le réglage Numéros de ligne les affiche toujours.</string>
+    <string name="help_advice_3">Eval lit mgh comme un seul nom et propose m * g * h.</string>
+    <string name="help_advice_4">Un angle sans unité est en radians : Eval propose d’écrire sin(theta°).</string>
+    <string name="help_advice_5">Un message cite une ligne par son numéro, qui s’affiche alors devant les lignes. Voir la ligne y conduit. Le réglage Numéros de ligne les affiche toujours.</string>
     <string name="help_functions">Fonctions et opérations</string>
     <string name="help_functions_arithmetic">Arithmétique</string>
     <string name="help_functions_notation">Écriture</string>

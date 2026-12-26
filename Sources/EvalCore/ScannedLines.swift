@@ -15,7 +15,7 @@ struct ScannedLines {
     /// or with a value that is no usual quantity.
     static func fitting(_ lines: [String], in sheet: [String]) -> [String] {
         guard NotebookEngine.accepts(sheet + lines) else { return lines }
-        let read = ScannedLines(lines, in: sheet), names = read.ambiguousNames
+        let read = ScannedLines(separatingNames(in: lines, sheet), in: sheet), names = read.ambiguousNames
         guard read.doubts > 0, !names.isEmpty else { return read.written }
         // All of them at once, since `F = k * x` may need two, then each as it was read or otherwise.
         var spellings = names.compactMapValues(\.first)
@@ -30,6 +30,12 @@ struct ScannedLines {
             }
         }
         return best.written
+    }
+
+    /// The lines with the signs that handwriting leaves out between letters: `m * g * h` for `mgh`.
+    private static func separatingNames(in lines: [String], _ sheet: [String]) -> [String] {
+        let advisor = NotebookEngine().evaluatedSheet(sheet + lines).advisor
+        return lines.indices.map { advisor.separatedNames(at: sheet.count + $0) ?? lines[$0] }
     }
 
     private init(_ lines: [String], in sheet: [String]) {
@@ -77,6 +83,14 @@ struct ScannedLines {
         }
         // E = m * C², where only the catalogue knows c.
         for name in weights.keys where ConstantCatalog.lookup(name) != nil { weights[name]?[name, default: 0] += 0 }
+        // A small 2 is easily read as v' or v2.
+        for (folded, spellings) in weights {
+            for name in spellings.keys {
+                guard let last = name.last, last == "2" || last == "3" || ExpressionParser.isPrime(last), let first = name.dropLast().last,
+                      first.isLetter || first == ")" else { continue }
+                weights[folded]?[name.dropLast() + (last == "3" ? "³" : "²"), default: 0] += 0
+            }
+        }
         return weights.filter { _, spellings in
             // Names that are both declared are two names: P is a power and p a pressure.
             spellings.count > 1 && spellings.keys.count(where: isDeclared) < 2

@@ -85,6 +85,37 @@ final class RecognizedMathTests: XCTestCase {
         XCTAssertEqual(RecognizedMath.fitting(["S = 3 A + 2 B ="], to: "A = 2 m²\nB = 3 m²"), ["S = 3 * A + 2 B ="])
     }
 
+    /// By hand, a product has no signs at all.
+    func testHandwrittenProductsWithoutSpaces() {
+        XCTAssertEqual(RecognizedMath.fitting(["m = 2 kg", "h = 3 m", "E = mgh"], to: ""), ["m = 2 kg", "h = 3 m", "E = m * g * h"])
+        XCTAssertEqual(RecognizedMath.fitting(["E = 1/2 mv²"], to: "m = 2 kg\nv = 3 m/s"), ["E = 1/2 * m * v²"])
+        XCTAssertEqual(RecognizedMath.fitting(["E = 0,5 m gh"], to: "m = 2 kg\nh = 3 m"), ["E = 0,5 * m * g * h"])
+        XCTAssertEqual(RecognizedMath.fitting(["P = mg"], to: "m = 2 kg"), ["P = m * g"])
+        XCTAssertEqual(RecognizedMath.fitting(["E = mc²"], to: ""), ["E = m * c²"])
+        XCTAssertEqual(RecognizedMath.fitting(["P = 1 bar", "V = 24 L", "n = 1 mol", "PV = nRT"], to: ""),
+                       ["P = 1 bar", "V = 24 L", "n = 1 mol", "P * V = n * R * T"])
+        XCTAssertEqual(RecognizedMath.fitting(["x = 5 mg"], to: "m = 2 kg"), ["x = 5 mg"])
+    }
+
+    func testASmallTwoReadAsAnotherCharacter() {
+        let sheet = "m = 80 kg\nv = 5 m/s"
+        for power in ["v'", "v’", "v2"] { XCTAssertEqual(RecognizedMath.fitting(["E = 0,5 m \(power)"], to: sheet), ["E = 0,5 * m * v²"]) }
+        XCTAssertEqual(RecognizedMath.fitting(["m = 80 kg", "v = 5 m/s", "E = 0,5 m v'"], to: "d = 12 m"),
+                       ["m = 80 kg", "v = 5 m/s", "E = 0,5 * m * v²"])
+        XCTAssertEqual(RecognizedMath.fitting(["E = m * c2"], to: "m = 2 kg"), ["E = m * c²"])
+        XCTAssertEqual(RecognizedMath.fitting(["V = a3"], to: "a = 2 cm"), ["V = a³"])
+        // Names of the sheet or of the photo, and those that nothing explains.
+        for lines in [["v2 = 3 m/s", "p = m * v2"], ["v' = 3 m/s", "p = m * v'"], ["p = m * x2"]] {
+            XCTAssertEqual(RecognizedMath.fitting(lines, to: sheet), lines)
+        }
+    }
+
+    func testPrimesReadInAPhoto() {
+        XCTAssertEqual(RecognizedMath.normalized("OA´ = 3 cm"), "OA′ = 3 cm")
+        XCTAssertEqual(RecognizedMath.fitting(["f' = 10 cm", "1/OA' - 1/OA = 1/f'"], to: "OA = -30 cm"),
+                       ["f' = 10 cm", "1/OA' - 1/OA = 1/f'"])
+    }
+
     func testMeasuresReadInAPhotoKeepTheirUnits() {
         for line in ["v = 5 m/s", "a = 9,81 m s⁻²", "d = 2 m", "V = 3 m³", "F = m * 9,81 m/s² =", "x = 5 m + 20 cm ="] {
             XCTAssertEqual(RecognizedMath.fitting([line], to: "m = 80 kg"), [line])

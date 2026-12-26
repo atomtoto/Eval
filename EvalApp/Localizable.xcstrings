@@ -2874,18 +2874,34 @@
         }
       }
     },
-    "Eval connaît aussi atm, Torr, mmHg, mbar, hPa, cal, kcal, Wh, kWh, Ah, Å, ly, pc, ft, mi, Da, lb, jour, an, tr, rpm, %, ppm, ml, cl, kohm… La liste complète se trouve dans Références › Unités." : {
+    "Eval connaît aussi atm, Torr, mmHg, mbar, hPa, cal, kcal, Wh, kWh, Ah, Å, ly, pc, ft, pouce, mi, ha, Da, lb, oz, tonne, jour, semaine, an, mph, nœud, tr, rpm, %, ppm, ml, cl, kohm… La liste complète se trouve dans Références › Unités." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eval also knows atm, Torr, mmHg, mbar, hPa, cal, kcal, Wh, kWh, Ah, Å, ly, pc, ft, mi, Da, lb, day, yr, rev, rpm, %, ppm, ml, cl, kohm… The full list is in Reference › Units."
+            "value" : "Eval also knows atm, Torr, mmHg, mbar, hPa, cal, kcal, Wh, kWh, Ah, Å, ly, pc, ft, inch, mi, ha, Da, lb, oz, tonne, day, week, yr, mph, knot, rev, rpm, %, ppm, ml, cl, kohm… The full list is in Reference › Units."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eval también conoce atm, Torr, mmHg, mbar, hPa, cal, kcal, Wh, kWh, Ah, Å, ly, pc, ft, mi, Da, lb, día, año, rev, rpm, %, ppm, ml, cl, kohm… La lista completa está en Referencias › Unidades."
+            "value" : "Eval también conoce atm, Torr, mmHg, mbar, hPa, cal, kcal, Wh, kWh, Ah, Å, ly, pc, ft, pulgada, mi, ha, Da, lb, oz, tonelada, día, semana, año, mph, nudo, rev, rpm, %, ppm, ml, cl, kohm… La lista completa está en Referencias › Unidades."
+          }
+        }
+      }
+    },
+    "Eval lit mgh comme un seul nom et propose m * g * h." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eval reads mgh as one name and suggests m * g * h."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eval lee mgh como un solo nombre y propone m * g * h."
           }
         }
       }
@@ -3594,6 +3610,22 @@
         }
       }
     },
+    "Les lettres t, d, a et u ne sont pas des unités : elles restent libres comme noms de variables. Écrivez tonne, jour, an ou Da." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The letters t, d, a and u are not units: they stay free as variable names. Write tonne, day, yr or Da."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las letras t, d, a y u no son unidades: quedan libres como nombres de variables. Escribe tonelada, día, año o Da."
+          }
+        }
+      }
+    },
     "Les résultats sont 3 m, 0,5 et 6,28319. Les angles sont en radians par défaut ; deg ou ° permet de saisir des degrés. Les fonctions trigonométriques et logarithmiques exigent un argument sans dimension." : {
       "localizations" : {
         "en" : {
@@ -3914,18 +3946,18 @@
         }
       }
     },
-    "Le nom d’une lettre grecque s’affiche comme cette lettre : theta devient θ, lambda_1 devient λ₁. Les deux façons d’écrire désignent la même variable." : {
+    "Le nom d’une lettre grecque s’affiche comme cette lettre : theta devient θ, lambda_1 devient λ₁. Les deux façons d’écrire désignent la même variable. Un nom peut aussi porter un prime, comme OA' ou f'." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The name of a Greek letter shows as that letter: theta becomes θ, lambda_1 becomes λ₁. Both spellings are the same variable."
+            "value" : "The name of a Greek letter shows as that letter: theta becomes θ, lambda_1 becomes λ₁. Both spellings are the same variable. A name may also end with a prime, such as OA' or f'."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El nombre de una letra griega se muestra como esa letra: theta se convierte en θ y lambda_1 en λ₁. Ambas formas designan la misma variable."
+            "value" : "El nombre de una letra griega se muestra como esa letra: theta se convierte en θ y lambda_1 en λ₁. Ambas formas designan la misma variable. Un nombre también puede llevar una prima, como OA' o f'."
           }
         }
       }
@@ -4090,22 +4122,6 @@
         }
       }
     },
-    "Les lettres t, d, a et u ne sont pas des unités : elles restent libres comme noms de variables. Pour une durée, écrivez s, min, h, jour ou an." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The letters t, d, a and u are not units: they stay free as variable names. For a duration, write s, min, h, day or yr."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las letras t, d, a y u no son unidades: quedan libres como nombres de variables. Para una duración, escribe s, min, h, día o año."
-          }
-        }
-      }
-    },
     "Les lignes lues sont ajoutées à la fin de la feuille." : {
       "localizations" : {
         "en" : {
@@ -4154,18 +4170,18 @@
         }
       }
     },
-    "Les noms t, d, a, u, j, in, kn, psi et G ne sont pas des unités : vous pouvez les utiliser comme variables. Si Eval lit un symbole non déclaré comme une unité (par exemple T comme tesla), il le signale dans Symboles lus comme des unités ; déclarez-le pour en faire une variable." : {
+    "Les noms t, d, a, u, j, in, kn, psi et G ne sont pas des unités : vous pouvez les utiliser comme variables. Pour ces unités, écrivez leur nom : 2 tonnes, 3 jours, 5 pouces, 10 nœuds. Si Eval lit un symbole non déclaré comme une unité (par exemple T comme tesla), il le signale dans Symboles lus comme des unités ; déclarez-le pour en faire une variable." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The names t, d, a, u, j, in, kn, psi and G are not units: you can use them as variables. If Eval reads an undeclared symbol as a unit (for example T as tesla), it says so under Symbols Read as Units; declare it to make it a variable."
+            "value" : "The names t, d, a, u, j, in, kn, psi and G are not units: you can use them as variables. For these units, write their name: 2 tonnes, 3 days, 5 inches, 10 knots. If Eval reads an undeclared symbol as a unit (for example T as tesla), it says so under Symbols Read as Units; declare it to make it a variable."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los nombres t, d, a, u, j, in, kn, psi y G no son unidades: puedes usarlos como variables. Si Eval lee un símbolo no declarado como una unidad (por ejemplo T como tesla), lo señala en Símbolos leídos como unidades; decláralo para convertirlo en variable."
+            "value" : "Los nombres t, d, a, u, j, in, kn, psi y G no son unidades: puedes usarlos como variables. Para estas unidades, escribe su nombre: 2 toneladas, 3 días, 5 pulgadas, 10 nudos. Si Eval lee un símbolo no declarado como una unidad (por ejemplo T como tesla), lo señala en Símbolos leídos como unidades; decláralo para convertirlo en variable."
           }
         }
       }

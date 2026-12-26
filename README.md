@@ -67,7 +67,7 @@ Comme dans Notes, une ligne terminée par `=` affiche sa valeur sur la même lig
 
 Les feuilles enregistrées avant cette version, où les résultats affichés étaient choisis un par un, sont converties à l’ouverture : chaque ligne qui affichait son résultat reçoit un `=` final.
 
-Une ligne qui peut se lire de deux façons est calculée, et une ampoule explique en dessous comment elle a été lue, avec un bouton qui la réécrit. Avec `m = 80 kg`, `0,5 m v²` se lit 0,5 mètre : Eval propose `0,5 * m * v²`. De même pour un angle lu en radians, une constante que la feuille ne déclare pas, `200 + 10 %` ou `5.10^3`. Un message qui cite une ligne affiche les numéros et propose **Voir la ligne**.
+Une ligne qui peut se lire de deux façons est calculée, et une ampoule explique en dessous comment elle a été lue, avec un bouton qui la réécrit. Avec `m = 80 kg`, `0,5 m v²` se lit 0,5 mètre : Eval propose `0,5 * m * v²`. De même pour un angle lu en radians, une constante que la feuille ne déclare pas, `200 + 10 %` ou `5.10^3`. Un produit écrit sans signes est un seul nom : pour `mgh`, Eval propose `m * g * h`. Un message qui cite une ligne affiche les numéros et propose **Voir la ligne**.
 
 Les symboles non déclarés qu’Eval a lus comme des unités (par exemple `T` comme tesla dans `F = 2 * T`) sont listés dans **Symboles lus comme des unités**. Si ce sont en réalité des variables, il suffit de les déclarer.
 
@@ -195,14 +195,14 @@ En plus des unités SI et de leurs préfixes, Eval reconnaît :
 
 - pression : `atm`, `Torr`, `mTorr`, `mmHg`, `mbar`, `kbar`, `hPa` ;
 - énergie : `cal`, `kcal`, `Wh`, `mWh`, `kWh`, `MWh`, `GWh`, `TWh` ; charge : `Ah`, `mAh` ;
-- longueur : `Å`, `ly`, `pc`, `kpc`, `Mpc`, `Gpc`, `ft`, `mi` ;
-- masse : `Da`, `kDa`, `MDa`, `lb` ; force : `lbf` ;
-- temps et rotation : `jour`, `an` (aussi `yr` et `year`, année julienne de 365,25 jours), `tr`, `rpm` ;
+- longueur : `Å`, `ly`, `pc`, `kpc`, `Mpc`, `Gpc`, `ft`, `pouce`, `yd`, `mi` ; surface : `ha`, `acre` ;
+- masse : `Da`, `kDa`, `MDa`, `lb`, `oz`, `tonne` ; force : `lbf` ; vitesse : `mph`, `nœud` ;
+- temps et rotation : `jour`, `semaine`, `an` (aussi `yr` et `year`, année julienne de 365,25 jours), `tr`, `rpm` ;
 - rapports : `%`, `ppm` ; volumes : `ml`, `cl`, `dl`, `hl`, `kl`, `µl` ; résistance : `kohm`, `Mohm`.
 
 `1 atm` vaut **101325 Pa**, `1 kWh` vaut **3600000 J**, `1 mi` vaut **1609,34 m**, `1 an → jour` affiche **365,25 jour**.
 
-**Ne sont pas des unités** : `t`, `d`, `a`, `u`, `j`, `in`, `kn`, `psi` et `G` (constante de gravitation). Ces noms restent libres pour des variables (`t = 3 s`, `d = 2 m`, `u = 5 V`) ; `1 t` signale un symbole inconnu. L’onglet **Références › Unités** donne la liste complète.
+**Ne sont pas des unités** : `t`, `d`, `a`, `u`, `j`, `in`, `kn`, `psi` et `G` (constante de gravitation). Ces noms restent libres pour des variables (`t = 3 s`, `d = 2 m`, `u = 5 V`) ; `2 t` signale un symbole inconnu et propose `2 tonnes`. L’onglet **Références › Unités** donne la liste complète.
 
 Les chaînes d’unités compactes `72km/h` et `3g/cm³` sont lues comme des unités, sauf si la feuille déclare tous leurs symboles : `v = 5m/s` reste une vitesse à côté de `m = 80 kg`. Un `3g` isolé vaut 3 × `g`.
 
@@ -270,7 +270,7 @@ La relation est homogène et l’égalité est vérifiée. Une dimension cohére
 
 Sans unité, une valeur est considérée comme sans dimension : renseigner les unités pour une vérification physique utile. Eval évalue numériquement les variables définies, résout exactement les équations polynomiales jusqu’au degré 2 et numériquement les autres, et simplifie les formules sur demande ; les systèmes de plusieurs équations et la propagation des incertitudes ne sont pas implémentés. Les valeurs utilisent `Double`. Les résultats s’affichent avec six chiffres significatifs par défaut, de 3 à 12 dans les **Réglages** (les nombres entiers inférieurs à 10⁹ gardent tous leurs chiffres) ; les calculs, les valeurs saisies, les constantes de Références et les messages d’égalité non vérifiée en gardent dix.
 
-Les erreurs de syntaxe, variables inconnues (avec un renvoi vers **Références › Unités**), doublons, dépendances circulaires, domaines de fonctions, divisions par zéro et dépassements numériques sont signalés par ligne, souvent avec une correction : deux déclarations de `E` proposent `==`, un nom avec une espace ou mal orthographié son écriture correcte. Si la déclaration dont dépend une ligne est en erreur, cette ligne l’indique (« La déclaration de « x » (ligne 1) contient une erreur. »). Des limites de taille et de profondeur protègent l’éditeur des expressions excessives.
+Les erreurs de syntaxe, variables inconnues (avec un renvoi vers **Références › Unités**), doublons, dépendances circulaires, domaines de fonctions, divisions par zéro et dépassements numériques sont signalés par ligne, souvent avec une correction : deux déclarations de `E` proposent `==`, un nom avec une espace ou mal orthographié son écriture correcte, un titre sans `#` ce signe. Si la déclaration dont dépend une ligne est en erreur, cette ligne l’indique (« La déclaration de « x » (ligne 1) contient une erreur. »). Des limites de taille et de profondeur protègent l’éditeur des expressions excessives.
 
 ## Structure et validation
 

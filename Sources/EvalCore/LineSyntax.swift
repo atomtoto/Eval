@@ -95,6 +95,13 @@ public struct LineSyntax: Sendable, Equatable {
     /// `==` asks for a comparison; a single `=` declares or states an equality.
     public var isComparison: Bool { separatorRange.map { source[$0] == "==" } ?? false }
 
+    /// The unit of an arrow written inside parentheses, as in `(E → kWh) * 2`.
+    var unitInParentheses: String? {
+        guard let arrowRange, let conversion, let end = conversion.firstIndex(of: ")"), !conversion[..<end].contains("("),
+              source[bodyRange.lowerBound..<arrowRange.lowerBound].reduce(0, { $0 + ($1 == "(" ? 1 : $1 == ")" ? -1 : 0) }) > 0 else { return nil }
+        return conversion[..<end].trimmingCharacters(in: .whitespaces)
+    }
+
     /// Adds, replaces or removes (`nil` or blank) the display conversion, keeping
     /// the body, the spacing and the comment verbatim. A blank body gains none.
     public func replacingConversion(_ symbol: String?) -> String {

@@ -68,7 +68,7 @@ public enum RecognizedMath {
         text = latexFree(text)
         let replacements: [(String, String)] = [
             ("−", "-"), ("–", "-"), ("—", "-"), ("**", "^"), ("⋅", "·"), ("∗", "*"),
-            ("•", "·"), ("∙", "·"), ("≡", "=="), ("：", ":"), ("‘", "’"), ("√ ", "√")
+            ("•", "·"), ("∙", "·"), ("≡", "=="), ("：", ":"), ("‘", "’"), ("´", "′"), ("√ ", "√")
         ]
         for (from, to) in replacements { text = text.replacingOccurrences(of: from, with: to) }
         text = digitLookAlikes(text)
@@ -116,7 +116,7 @@ public enum RecognizedMath {
     /// becomes `v =`. A name the lines or the sheet (`declared`) use as written stays.
     public static func harmonizingCase(_ lines: [String], declared: Set<String>) -> [String] {
         func names(in line: String) -> Set<String> {
-            Set(line.matches(of: /[\p{L}_][\p{L}\p{N}_]*/).map { String($0.output) })
+            Set(line.matches(of: /[\p{L}_][\p{L}\p{N}_'’′]*/).map { String($0.output) })
         }
         return lines.enumerated().map { index, line in
             let syntax = LineSyntax(line)

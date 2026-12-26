@@ -87,8 +87,10 @@ final class LineAdvisor {
             { self.requestedConstant(line) },
             { self.exponentialReadAsCharge(line) },
             { self.variablesReadAsUnits(line, outcome) },
+            { self.productReadAsUnit(line, outcome) },
+            { self.productReadAsName(line) },
             { self.unitsReadAsVariables(line, outcome) },
-            { self.constantsReadForUnits(line) },
+            { self.constantsReadForUnits(line, outcome) },
             { self.pointBeforePowerOfTen(line) },
             { self.groupedThousands(line) },
             { self.addedPercentage(line) },
@@ -107,7 +109,7 @@ final class LineAdvisor {
     // MARK: - Reading a corrected line
 
     /// The line with its replacements; `shown` is the part that the button writes.
-    /// Nil when the result does not read back.
+    /// Nil when the result does not read back, or no longer has a valid unit after its arrow.
     func correction(_ line: ParsedLine, _ edits: [LineEdit], showing shown: Range<Int>) -> LineCorrection? {
         guard !edits.isEmpty else { return nil }
         let characters = Array(line.source)
@@ -121,7 +123,8 @@ final class LineAdvisor {
             return text + String(characters[index..<range.upperBound])
         }
         let source = written(0..<characters.count)
-        guard source != line.source, reading(source) != nil else { return nil }
+        guard source != line.source, let reading = reading(source),
+              reading.conversionIssue == nil || line.conversionIssue != nil else { return nil }
         return LineCorrection(text: written(shown).trimmingCharacters(in: .whitespaces), source: source)
     }
 
@@ -158,15 +161,15 @@ final class LineAdvisor {
     // MARK: - Names
 
     /// The line that gives its meaning to a name in `line`: its declaration, or the line that asks for it.
-    private func origin(of name: String, in line: ParsedLine) -> ParsedLine? {
+    func origin(of name: String, in line: ParsedLine) -> ParsedLine? {
         resolver.declarations(of: name).first { $0.id != line.id }
             ?? lines.first { $0.id != line.id && $0.requestedName == name && !isCatalogued(name) }
     }
 
-    private func isCatalogued(_ name: String) -> Bool { ConstantCatalog.lookup(name) != nil }
+    func isCatalogued(_ name: String) -> Bool { ConstantCatalog.lookup(name) != nil }
 
     /// Whether a name stands for something of the sheet: declared, asked for or a parameter.
-    private func isOwn(_ name: String, in line: ParsedLine) -> Bool {
+    func isOwn(_ name: String, in line: ParsedLine) -> Bool {
         line.function?.parameters.contains(name) == true || origin(of: name, in: line) != nil
     }
 
@@ -212,6 +215,14 @@ final class LineAdvisor {
         product(lines[index], outcomes[index], isScanned: true)?.correction.source
     }
 
+    /// A line read in a photo with the signs inside its names, `m * g * h` for `mgh`, or nil when it has none.
+    func separatedNames(at index: Int) -> String? {
+        let (line, outcome) = (lines[index], outcomes[index])
+        guard line.issue == nil else { return nil }
+        return (productReadAsName(line)?.corrections.first ?? separatedUnknownNames(line)
+            ?? productReadAsUnit(line, outcome)?.corrections.first)?.source
+    }
+
     /// The line as a product of its variables, when they make more sense than the units, and
     /// the symbols that change their meaning. By hand, every number may multiply a name.
     private func product(_ line: ParsedLine, _ outcome: LineOutcome,
@@ -249,9 +260,11 @@ final class LineAdvisor {
             } else {
                 return nil
             }
+            // 1/2 m v² shows its 1.
+            let start = member.divides(suffix.number) ? member.operandStart(before: suffix.number - 1) : suffix.number
             return Suspect(trigger: trigger, symbols: symbols,
                            edits: chain.factors.map { member.gap(before: $0, " * ") },
-                           range: member.characters(suffix.number..<chain.end),
+                           range: member.characters(start..<chain.end),
                            isComplete: units.allSatisfy { isOwn($0, in: line) || isCatalogued($0) })
         }
     }
@@ -280,7 +293,7 @@ final class LineAdvisor {
         }
     }
 
-    private func readAsUnits(_ symbols: [String], _ origins: [ParsedLine], in line: ParsedLine) -> String {
+    func readAsUnits(_ symbols: [String], _ origins: [ParsedLine], in line: ParsedLine) -> String {
         guard symbols.count == 1, let symbol = symbols.first else {
             let list = Self.enumeration(symbols)
             guard !origins.isEmpty else {
@@ -346,15 +359,25 @@ final class LineAdvisor {
         }
     }
 
-    /// `m = 500g`, `t = 2h`: without a space, g is gravity and h the Planck constant.
-    private func constantsReadForUnits(_ line: ParsedLine) -> LineAdvice? {
-        guard let name = line.name, let member = line.members.last, let attached = member.attachedUnits,
-              attached.symbols.count == 1, let symbol = attached.symbols.first,
-              !resolver.isDeclared(symbol), let constant = ConstantCatalog.lookup(symbol),
-              let unit = UnitCatalog.lookup(symbol) else { return nil }
-        // a = 3g is an acceleration.
-        guard symbol != "g" || !["a", "g", "A", "G", "γ"].contains(where: name.hasPrefix) else { return nil }
-        guard let correction = correction(line, [member.gap(before: attached.start, " ")], showing: member.characters) else { return nil }
+    /// `m = 500g`, `t = 2h`, `1,5h + 20min`: without a space, g is gravity and h the Planck constant.
+    private func constantsReadForUnits(_ line: ParsedLine, _ outcome: LineOutcome) -> LineAdvice? {
+        guard line.right == nil, line.function == nil, let member = line.members.last else { return nil }
+        let indices = member.nameIndices.filter { index in
+            guard index > 0, case .number = member.tokens[index - 1].kind, !member.isSpaced(index),
+                  let name = member.name(at: index) else { return false }
+            return !resolver.isDeclared(name) && isCatalogued(name) && UnitCatalog.lookup(name) != nil
+        }
+        guard let first = indices.first, let symbol = member.name(at: first), let constant = ConstantCatalog.lookup(symbol),
+              let unit = UnitCatalog.lookup(symbol),
+              let correction = correction(line, indices.map { member.gap(before: $0, " ") }, showing: member.characters),
+              let value = reading(correction.source).flatMap(value(of:)) else { return nil }
+        if member.attachedUnits != nil || member.isSumOfUnits {
+            // a = 3g is an acceleration.
+            guard symbol != "g" || !["a", "g", "A", "G", "γ"].contains(where: (line.name ?? "").hasPrefix) else { return nil }
+        } else {
+            // In a longer formula, only if the units make more sense.
+            guard outcome.isFailure || outcome.quantity?.dimension.isUsual == false, value.dimension.isUsual else { return nil }
+        }
         let (constantName, unitName) = (Self.midSentence(constant.name), unit.name.lowercased())
         return LineAdvice(localized(
             "\(symbol) est lu comme une constante (\(constantName)). Pour l’unité \(unitName), laissez un espace.",

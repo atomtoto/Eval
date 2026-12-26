@@ -332,6 +332,12 @@ struct ParsedLine {
                     en: "The expression to convert is missing before →.",
                     es: "Falta la expresión que convertir antes de →."))
             }
+            if let unit = syntax.unitInParentheses {
+                throw CalculationError.invalid(localized(
+                    "→ convertit le résultat de la ligne, pas une partie du calcul. Pour un nombre de \(unit), divisez par 1 \(unit).",
+                    en: "→ converts the result of the line, not a part of it. For a number of \(unit), divide by 1 \(unit).",
+                    es: "→ convierte el resultado de la línea, no una parte del cálculo. Para un número de \(unit), divide entre 1 \(unit)."))
+            }
             if let separator = syntax.separatorRange {
                 try parseSides(separator, names: names)
             } else {
@@ -1620,10 +1626,22 @@ final class Resolver {
             if !Self.notationSymbols.contains(unit.id) { note([Used(unit)]) }
             return Measured(unit.quantity)
         }
+        if let derivative = derivative(name) { throw derivative }
         throw CalculationError.invalid(Diagnostics.unknownSymbol(name, inEquation: equationNames.contains(name)))
     }
 
     private static let notationSymbols: Set<String> = ["%", "deg"]
+
+    /// The error of `f'(2)` in a sheet that only defines f.
+    private func derivative(_ name: String) -> CalculationError? {
+        let primes = name.reversed().prefix(while: ExpressionParser.isPrime).count
+        guard primes > 0, let function = lines.lazy.compactMap(\.function).first(where: { $0.name == name.dropLast(primes) }) else { return nil }
+        let signature = name + function.signature.dropFirst(function.name.count), parameter = function.parameters.first ?? "x"
+        return .invalid(localized(
+            "Eval ne calcule pas les dérivées. Définissez \(signature) sur une ligne, par exemple \(signature) = 2\(parameter).",
+            en: "Eval does not calculate derivatives. Define \(signature) on a line, for example \(signature) = 2\(parameter).",
+            es: "Eval no calcula derivadas. Define \(signature) en una línea, por ejemplo \(signature) = 2\(parameter)."))
+    }
 
     private func note(_ symbols: [Used]) {
         for symbol in symbols where !trails[trails.count - 1].contains(where: { $0.key == symbol.key }) {

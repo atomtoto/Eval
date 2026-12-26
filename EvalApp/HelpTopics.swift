@@ -42,7 +42,7 @@ extension HelpSection {
             .text("Au-dessus du clavier, une barre insère =, + − × et des parenthèses à l’endroit du curseur. Son menu Insérer ajoute une fraction, une puissance, une racine, ÷, ², ³, π, deg ou une variable de la feuille, et ouvre Constantes et unités. Le bouton scanner lit une formule sur papier ; Terminé ferme le clavier."),
             .text("Avant iOS 18, la barre insère en fin de ligne."),
             .text("Une note commence par # (titre) ou // (texte secondaire). Les variables peuvent dépendre d’autres variables, et chaque nom se déclare une seule fois."),
-            .text("Le nom d’une lettre grecque s’affiche comme cette lettre : theta devient θ, lambda_1 devient λ₁. Les deux façons d’écrire désignent la même variable."),
+            .text("Le nom d’une lettre grecque s’affiche comme cette lettre : theta devient θ, lambda_1 devient λ₁. Les deux façons d’écrire désignent la même variable. Un nom peut aussi porter un prime, comme OA' ou f'."),
             .text("Modifier en texte, dans le menu Actions de la feuille, ouvre toute la feuille dans un seul champ.")
         ]),
         HelpTopic(title: "Écriture mathématique", symbol: "x.squareroot", items: [
@@ -63,8 +63,8 @@ extension HelpSection {
             .text("La virgule et le point sont acceptés pour les décimales, et les milliers peuvent être séparés : 2 500,5. La notation scientifique s’écrit 1,5e-3 ou 1,5 × 10^-3. Les noms et les symboles respectent les majuscules."),
             .text("Séparez la valeur et son unité par un espace : 5 m est toujours une longueur, alors que 5m vaut 5 fois m si la feuille déclare m. N’espacez pas les opérateurs d’une unité composée : 2 kg*m/s²."),
             .text("Une valeur sans unité est sans dimension. Pour vérifier une formule physique, attribuez les unités aux grandeurs concernées."),
-            .text("Eval connaît aussi atm, Torr, mmHg, mbar, hPa, cal, kcal, Wh, kWh, Ah, Å, ly, pc, ft, mi, Da, lb, jour, an, tr, rpm, %, ppm, ml, cl, kohm… La liste complète se trouve dans Références › Unités."),
-            .text("Les noms t, d, a, u, j, in, kn, psi et G ne sont pas des unités : vous pouvez les utiliser comme variables. Si Eval lit un symbole non déclaré comme une unité (par exemple T comme tesla), il le signale dans Symboles lus comme des unités ; déclarez-le pour en faire une variable.")
+            .text("Eval connaît aussi atm, Torr, mmHg, mbar, hPa, cal, kcal, Wh, kWh, Ah, Å, ly, pc, ft, pouce, mi, ha, Da, lb, oz, tonne, jour, semaine, an, mph, nœud, tr, rpm, %, ppm, ml, cl, kohm… La liste complète se trouve dans Références › Unités."),
+            .text("Les noms t, d, a, u, j, in, kn, psi et G ne sont pas des unités : vous pouvez les utiliser comme variables. Pour ces unités, écrivez leur nom : 2 tonnes, 3 jours, 5 pouces, 10 nœuds. Si Eval lit un symbole non déclaré comme une unité (par exemple T comme tesla), il le signale dans Symboles lus comme des unités ; déclarez-le pour en faire une variable.")
         ]),
         HelpTopic(title: "Durées et températures", symbol: "clock", items: [
             .example("d = 1 h 30 min\nd → min", "Une durée s’écrit comme elle se dit : 1 h 30 min, 1h30 ou 2 min 15 s. Ici, d vaut 90 min. Une longueur aussi : 5 m 20 cm."),
@@ -80,6 +80,7 @@ extension HelpSection {
         HelpTopic(title: "Avertissements et corrections", symbol: "lightbulb", items: [
             .text("Quand une ligne peut se lire de deux façons, Eval la calcule et explique en dessous comment il l’a lue. Un bouton la réécrit autrement ; Annuler rétablit la vôtre."),
             .example("m = 80 kg\nv = 5 m/s\nE = 0,5 m v² =", "0,5 m se lit 0,5 mètre, même si m est une masse ici. Eval le signale et propose 0,5 * m * v²."),
+            .example("m = 2 kg\nh = 3 m\nE = mgh =", "Eval lit mgh comme un seul nom et propose m * g * h."),
             .example("theta = 30\nsin(theta) =", "Un angle sans unité est en radians : Eval propose d’écrire sin(theta°)."),
             .text("Un message cite une ligne par son numéro, qui s’affiche alors devant les lignes. Voir la ligne y conduit. Le réglage Numéros de ligne les affiche toujours.")
         ]),

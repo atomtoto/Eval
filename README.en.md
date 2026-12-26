@@ -25,7 +25,7 @@ E =
 The last line shows **E = 1000 J**.
 
 - **Sheets** are listed in the **Calculate** tab, sorted by date or title, with folders, a search field and 23 examples. A deleted sheet comes back with **Undo**, or for 30 days from **Recently Deleted**. **Export All Sheets** makes a file that **Import Sheets…** reads back. Sheets do not sync between devices.
-- **Readings that may surprise** are explained under the line, with a button that rewrites it. Next to `m = 80 kg`, `0.5 m v²` reads as 0.5 metre: Eval offers `0.5 * m * v²`. The same goes for an angle read in radians, a constant that the sheet does not declare, or `200 + 10 %`.
+- **Readings that may surprise** are explained under the line, with a button that rewrites it. Next to `m = 80 kg`, `0.5 m v²` reads as 0.5 metre: Eval offers `0.5 * m * v²`. The same goes for an angle read in radians, a constant that the sheet does not declare, or `200 + 10 %`. A product without signs is one name: for `mgh`, Eval offers `m * g * h`.
 - **Ruler:** touch and hold a tinted value, then drag to change it. Every result follows.
 - **Plot:** touch and hold a line, then choose **Plot Against**. Pinch to zoom, and add up to three other curves of the same dimension.
 - **Simplify** appears above the menu of a formula that has a shorter form.

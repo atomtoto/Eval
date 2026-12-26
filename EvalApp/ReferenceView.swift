@@ -157,7 +157,7 @@ struct ReferenceCatalogView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Séparez la valeur de son unité par un espace : 7,2 m/s². Combinez les unités avec des opérateurs sans espaces : kg*m/s². Une température s’écrit en K, en °C ou en °F.")
                         Text("Pour afficher un résultat dans une autre unité, ajoutez → et l’unité en fin de ligne : E → kWh. Les préfixes SI (k, m, µ…) s’ajoutent aux unités qui les acceptent.")
-                        Text("Les lettres t, d, a et u ne sont pas des unités : elles restent libres comme noms de variables. Pour une durée, écrivez s, min, h, jour ou an.")
+                        Text("Les lettres t, d, a et u ne sont pas des unités : elles restent libres comme noms de variables. Écrivez tonne, jour, an ou Da.")
                     }
                 }
             }

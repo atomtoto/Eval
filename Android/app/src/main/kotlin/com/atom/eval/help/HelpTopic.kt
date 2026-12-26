@@ -77,8 +77,9 @@ enum class HelpTopic(@param:StringRes val title: Int, vararg val items: HelpItem
         R.string.help_advice,
         text(R.string.help_advice_1),
         example("m = 80 kg\nv = 5 m/s\nE = 0,5 m v² =", R.string.help_advice_2),
-        example("theta = 30\nsin(theta) =", R.string.help_advice_3),
-        text(R.string.help_advice_4),
+        example("m = 2 kg\nh = 3 m\nE = mgh =", R.string.help_advice_3),
+        example("theta = 30\nsin(theta) =", R.string.help_advice_4),
+        text(R.string.help_advice_5),
     ),
     Functions(
         R.string.help_functions,
