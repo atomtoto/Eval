@@ -23,28 +23,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    runs-on: xcode-27
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Build for the simulator
-        shell: bash
-        run: |
-          set +e
-          xcodebuild -version
-          xcodebuild build -project Eval.xcodeproj -scheme Eval -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES > build.log 2>&1
-          status=$?
-          echo "xcodebuild: $status"
-          grep -E ": (error|warning): |^error: |BUILD (SUCCEEDED|FAILED)" build.log | sort -u | grep -v "/SourcePackages/" \
-            | sed "s|$GITHUB_WORKSPACE/||" | head -120
-          exit $status
-      - name: Available simulators
-        if: success()
-        run: xcrun simctl list devices available | head -60
-
   translations:
     runs-on: xcode-27
     timeout-minutes: 45
@@ -67,13 +45,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: iPhone, device: 'iPhone 17e', checks: PhoneChecks }
-          - { name: iPad, device: 'iPad (A16)', checks: PadChecks }
+          - { name: iPhone-1, device: 'iPhone 17e', checks: 'PhoneChecks/test01FirstLaunch PhoneChecks/test02ListOpensAndDeletes PhoneChecks/test03Folders PhoneChecks/test04Readings PhoneChecks/test13Empty' }
+          - { name: iPhone-2, device: 'iPhone 17e', checks: 'PhoneChecks/test05Plot PhoneChecks/test06Help PhoneChecks/test07References PhoneChecks/test12Math' }
+          - { name: iPhone-3, device: 'iPhone 17e', checks: 'PhoneChecks/test08TextEditor PhoneChecks/test09Scanner PhoneChecks/test10Languages PhoneChecks/test11LargeText' }
+          - { name: iPad, device: 'iPad (A16)', checks: 'PadChecks' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Drive the app
         shell: bash
-        run: bash .github/ios-checks/run.sh "${{ matrix.device }}" "${{ matrix.checks }}"
+        run: bash .github/ios-checks/run.sh "${{ matrix.device }}" ${{ matrix.checks }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

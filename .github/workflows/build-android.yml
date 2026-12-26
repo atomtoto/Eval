@@ -1,6 +1,6 @@
 name: Build Android
 
-# Compiles the Android app and tests its bridge. Nothing is signed nor published.
+# Compiles the Android app. Nothing is signed nor published.
 on:
   workflow_dispatch:
   push:
@@ -21,41 +21,52 @@ concurrency:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, xcode-27]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    runs-on: xcode-27
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - id: apk
+        uses: actions/cache@v4
+        with:
+          path: apk
+          key: apk-x86_64-${{ hashFiles('Android/**', 'Sources/**', 'Package.swift') }}
       - uses: skiptools/actions/setup-skip@v1
+        if: steps.apk.outputs.cache-hit != 'true'
         with:
           install-swift-android-sdk: 'true'
-      - name: Versions
-        if: always()
-        shell: bash
-        run: |
-          set +e
-          skip version; swift --version; java -version; echo "ANDROID_HOME=$ANDROID_HOME"
-          ls "$ANDROID_HOME" "$ANDROID_HOME/platforms" "$ANDROID_HOME/ndk" 2>/dev/null
-          ls -d ~/.swiftpm/swift-sdks/* ~/Library/org.swift.swiftpm/swift-sdks/* 2>/dev/null
-          df -h . | tail -1
       - name: Build the app
+        if: steps.apk.outputs.cache-hit != 'true'
         shell: bash
         working-directory: Android
         run: |
           set +e
+          # The emulator of the checks is an x86_64 one, when Skip would build for this Mac's processor.
+          mkdir -p "$RUNNER_TEMP/shim"
+          printf '#!/bin/bash\nreal=%q\nlog=%q\n' "$(command -v skip)" "$RUNNER_TEMP/skip.log" > "$RUNNER_TEMP/shim/skip"
+          cat >> "$RUNNER_TEMP/shim/skip" <<'EOF'
+          args=(); next=
+          for arg in "$@"; do
+            [ -n "$next" ] && arg=x86_64; next=
+            [ "$1 $2" = "android build" ] && [ "$arg" = "--arch" ] && next=1
+            args+=("$arg")
+          done
+          echo "skip $* => ${args[*]}" >> "$log"
+          exec "$real" "${args[@]}"
+          EOF
+          chmod +x "$RUNNER_TEMP/shim/skip"
+          export PATH="$RUNNER_TEMP/shim:$PATH"
           ./gradlew :app:assembleDebug --console=plain > ../gradle.log 2>&1
           status=$?
           echo "gradle: $status"
-          grep -E "error:|warning:|^e: |^w: |FAILURE|BUILD |went wrong" ../gradle.log | sort -u | sed "s|$GITHUB_WORKSPACE/||g" | head -120
-          echo "---- end of the log"
-          tail -60 ../gradle.log
+          cut -c1-600 "$RUNNER_TEMP/skip.log" | grep "android build"
+          grep -n -- '--arch\|"skip"' EvalBridge/.build/plugins/outputs/evalbridge/EvalBridge/destination/skipstone/EvalBridge/build.gradle.kts | cut -c1-300
+          grep -E "error:|^e: |^w: .*app/src|FAILURE|BUILD |went wrong" ../gradle.log | sort -u | sed "s|$GITHUB_WORKSPACE/||g" | head -120
+          [ $status = 0 ] || tail -40 ../gradle.log
+          mkdir -p ../apk && cp app/build/outputs/apk/debug/*.apk ../apk/
+          unzip -l ../apk/*.apk | grep "lib/" | awk '{print $1, $4}' | head -40
           exit $status
       - uses: actions/upload-artifact@v4
-        if: success()
         with:
-          name: apk-${{ matrix.os }}
-          path: Android/app/build/outputs/apk/debug/*.apk
+          name: apk
+          path: apk
           retention-days: 3

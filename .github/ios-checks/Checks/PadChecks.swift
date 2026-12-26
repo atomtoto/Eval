@@ -9,10 +9,10 @@ final class PadChecks: Checks {
         let sidebar = app.navigationBars.buttons.element(boundBy: 0)
         sidebar.tap()
         shot("P1 list beside the sheet")
-        tap(starting("Lectures", in: app.cells), "Lectures")
+        tap(row("Lectures"), "Lectures")
         appears(app.navigationBars["Lectures"], "a tap opens a sheet")
         shot("P2 another sheet")
-        starting("Courbes", in: app.cells).press(forDuration: 1.2)
+        row("Courbes").press(forDuration: 1.2)
         shot("P3 menu of a sheet")
     }
 
@@ -37,7 +37,7 @@ final class PadChecks: Checks {
         tap(button("Options de la liste"), "Options de la liste")
         tap(button("Sélectionner des feuilles"), "Sélectionner des feuilles")
         shot("P6 selecting")
-        starting("Courbes", in: app.cells).tap()
+        row("Courbes").tap()
         shot("P7 one chosen")
     }
 }

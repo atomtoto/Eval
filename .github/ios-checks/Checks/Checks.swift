@@ -91,6 +91,11 @@ class Checks: XCTestCase {
 
     func button(_ label: String) -> XCUIElement { app.buttons[label].firstMatch }
 
+    /// The row of a list that shows a text: its label is on an element inside the cell.
+    func row(_ text: String) -> XCUIElement {
+        app.cells.containing(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
+    }
+
     /// An element whose label begins with a text.
     func starting(_ text: String, in query: XCUIElementQuery? = nil) -> XCUIElement {
         (query ?? app.descendants(matching: .any)).matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
