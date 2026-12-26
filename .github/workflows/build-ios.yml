@@ -1,0 +1,41 @@
+name: Build iOS
+
+# Compiles the app for the simulator. Nothing is signed nor published.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/clever-gates-mae7w7]
+    paths:
+      - 'EvalApp/**'
+      - 'EvalExtension/**'
+      - 'Shared/**'
+      - 'Sources/**'
+      - 'Package.swift'
+      - 'Eval.xcodeproj/**'
+      - '.github/workflows/build-ios.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild build -project Eval.xcodeproj -scheme Eval -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES > build.log 2>&1 || status=$?
+          # Each distinct problem of the app's own files becomes an annotation.
+          grep -E "^/.*: (error|warning): " build.log | sort -u | grep -v "/SourcePackages/" | head -50 \
+            | sed -E "s|^$GITHUB_WORKSPACE/||; s|^([^:]+):([0-9]+):([0-9]+): (error\|warning): (.*)$|::\4 file=\1,line=\2,col=\3::\5|"
+          grep -E "error:|BUILD (SUCCEEDED|FAILED)" build.log | sort -u | head -40
+          exit ${status:-0}
