@@ -83,7 +83,7 @@ public struct NotebookEngine: Sendable {
     func evaluate(_ source: String, advises: Bool) -> NotebookEvaluation {
         let sourceLines = source.replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n").components(separatedBy: "\n")
-        guard source.count <= Self.maximumLength, sourceLines.count <= Self.maximumLines else { return Self.overLimit(sourceLines) }
+        guard Self.accepts(sourceLines) else { return Self.overLimit(sourceLines) }
         let sheet = evaluatedSheet(sourceLines)
         let resolver = sheet.resolver
         let variables = resolver.orderedNames.compactMap { name -> ResolvedVariable? in
@@ -98,20 +98,13 @@ public struct NotebookEngine: Sendable {
         return NotebookEvaluation(lines: lines, constants: constants, variables: variables, symbolUnits: units, names: sheet.names)
     }
 
-    /// Lines read in a photo that go to a sheet, with the signs that handwriting leaves out:
-    /// `0,5 m v²` is a product where m is a mass, but `5 m/s` stays a speed.
-    static func writingProducts(of lines: [String], in sheet: [String]) -> [String] {
-        let all = sheet + lines
-        guard all.count <= maximumLines, all.reduce(0, { $0 + $1.count + 1 }) <= maximumLength else { return lines }
-        let advisor = Self().evaluatedSheet(all).advisor
-        return lines.enumerated().map { advisor.writtenProduct(at: sheet.count + $0.offset) ?? $0.element }
+    /// Whether a sheet is short enough: at most 500 lines and 100,000 characters.
+    static func accepts(_ lines: [String]) -> Bool {
+        lines.count <= 500 && lines.reduce(lines.count - 1) { $0 + $1.count } <= 100_000
     }
 
-    private static let maximumLines = 500
-    private static let maximumLength = 100_000
-
     /// The lines of a sheet with their values.
-    private struct EvaluatedSheet {
+    struct EvaluatedSheet {
         let lines: [ParsedLine]
         let outcomes: [LineOutcome]
         let resolver: Resolver
@@ -121,7 +114,7 @@ public struct NotebookEngine: Sendable {
         var advisor: LineAdvisor { LineAdvisor(lines: lines, outcomes: outcomes, resolver: resolver, names: names) }
     }
 
-    private func evaluatedSheet(_ sourceLines: [String]) -> EvaluatedSheet {
+    func evaluatedSheet(_ sourceLines: [String]) -> EvaluatedSheet {
         let syntaxes = sourceLines.map(LineSyntax.init)
         let names = SheetNames(lines: syntaxes)
         let numbers = SheetNumbering.numbers(of: sourceLines)
@@ -356,7 +349,7 @@ struct ParsedLine {
         let (before, after) = (syntax.bodyRange.lowerBound..<separator.lowerBound, separator.upperBound..<syntax.bodyRange.upperBound)
         if let declared = syntax.definitionName {
             kind = .definition
-            name = declared
+            name = names.spelling(of: declared)
         } else if let defined = SheetFunction(definedBy: syntax), names.functions[defined.name] != nil {
             kind = .definition
             function = defined
@@ -375,8 +368,8 @@ struct ParsedLine {
                 es: "Falta el valor de «\(declared)» después del signo =.")) }
             if let unit = syntax.unknownUnit {
                 unknown = try UnknownSpec(unit: unit)
-            } else if function != nil {
-                functionBody = try parse(after, role: .unknown, names: names)
+            } else if let function {
+                functionBody = try parse(after, role: .unknown, names: names.inside(function))
             } else {
                 left = try parse(after, role: Temperature.namesDifference(declared) ? .difference : .temperature, names: names)
             }

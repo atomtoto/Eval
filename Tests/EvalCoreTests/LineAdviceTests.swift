@@ -152,6 +152,7 @@ final class LineAdviceTests: XCTestCase {
         assertCorrection("vitesse = 12 m/s", "Vitesse * 2 =", writes: "vitesse * 2", gives: "24 m·s⁻¹")
         assertCorrection("vitesse = 12 m/s", "vitese * 2 =", writes: "vitesse * 2", gives: "24 m·s⁻¹")
         assertCorrection("énergie = 12 J", "energie * 2 =", writes: "énergie * 2", gives: "24 J")
+        for name in ["v₀", "v0", "V_0"] { assertCorrection("v_0 = 5 m/s", "\(name) * 2 s =", writes: "v_0 * 2 s", gives: "10 m") }
         assertCorrection("80 Kg =", writes: "80 kg", gives: "80 kg")
         assertCorrection("5 kw =", writes: "5 kW", gives: "5000 W")
         assertCorrection("90 kmh =", writes: "90 km/h", gives: "25 m·s⁻¹")
@@ -161,6 +162,23 @@ final class LineAdviceTests: XCTestCase {
         assertCorrection("ln2 =", writes: "ln(2)", gives: "0,693147")
         // Two short names one letter apart are two names.
         XCTAssertNil(line(["x1 = 2", "x2 * 3"]).advice)
+    }
+
+    func testALetterInTheOtherCase() {
+        assertCorrection("m = 80 kg", "V = 5 m/s", "E = 0,5 * m * v² =", writes: "0,5 * m * V²", gives: "1000 J")
+        assertCorrection("m = 80 kg", "v = 5 m/s", "E = 0,5 * m * V² =", writes: "0,5 * m * v²", gives: "1000 J",
+                         says: "V est lu comme l’unité volt, car la feuille ne déclare pas V.")
+        assertCorrection("K = 200 N/m", "x = 2 cm", "F = k * x =", writes: "K * x", gives: "4 N",
+                         says: "k est lu comme une constante (constante de Boltzmann), car la feuille ne déclare pas k.")
+        assertCorrection("m = 2 g", "E = m * C² =", writes: "m * c²", gives: "1,79751 × 10¹⁴ J")
+        // m/s times a tesla is an electric field, but the sheet declares t.
+        assertCorrection("v = 3 m/s", "t = 5 s", "d = v * T =", writes: "v * t", gives: "15 m",
+                         says: "T est lu comme l’unité tesla, car la feuille ne déclare pas T.")
+        // A volume is no speed, and nothing is said of a letter that gives no usual quantity.
+        let volume = line(["m = 80 kg", "V = 10 m³", "E = 0,5 * m * v² ="])
+        XCTAssertEqual(volume.advice?.corrections.count ?? 0, 0)
+        let gas = line(["t = 5 s", "P * V = 2 mol * R * T"])
+        XCTAssertEqual(gas.advice?.corrections.count ?? 0, 0)
     }
 
     func testRepairedSyntax() {

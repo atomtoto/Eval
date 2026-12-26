@@ -923,7 +923,7 @@ struct ExpressionParser {
                         offset = end
                     }
                 } else {
-                    result.append(Token(kind: .identifier(name), column: column, hasLeadingWhitespace: isSpaced))
+                    result.append(Token(kind: .identifier(names.spelling(of: name)), column: column, hasLeadingWhitespace: isSpaced))
                 }
             } else {
                 throw failure(localized(

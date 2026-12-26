@@ -604,7 +604,9 @@ public enum ConstantCatalog: Sendable {
         "Phi0": "Phi_0", "phi_0": "Phi_0", "Φ0": "Phi_0", "Φ₀": "Phi_0",
         "sigma": "sigma_SB", "σ": "sigma_SB", "σ_SB": "sigma_SB", "Stefan_Boltzmann": "sigma_SB",
         "lambda_Compton": "lambda_C", "λ_C": "lambda_C", "σ_T": "sigma_T",
-        "ν_Cs": "nu_Cs", "AU": "au", "ua": "au", "τ": "tau"
+        "ν_Cs": "nu_Cs", "AU": "au", "ua": "au", "τ": "tau",
+        // For a sheet that uses the letter for something else.
+        "G_const": "G", "e_const": "e", "h_const": "h", "R_const": "R", "alpha_const": "alpha", "tau_const": "tau"
     ]
 
     private static func constant(

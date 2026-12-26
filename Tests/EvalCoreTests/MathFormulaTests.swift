@@ -168,6 +168,11 @@ final class MathFormulaTests: XCTestCase {
         XCTAssertEqual(MathNotation.formula("sqrt = 2"), .row([.atom("sqrt"), .atom(" = "), .value(.atom("2"))]))
     }
 
+    func testAGreekLetterIsDrawnWithItsSubscript() {
+        for source in ["mu_0", "μ_0"] { XCTAssertEqual(MathNotation.formula(source), .atom("μ₀"), source) }
+        XCTAssertEqual(MathNotation.formula("μ_r"), .atom("μ_r"))
+    }
+
     func testGreekAliasesDoNotAlterParserOrEvaluation() throws {
         XCTAssertEqual(MathNotation.formula("lambda = alpha*beta"), .row([
             .atom("λ"), .atom(" = "), .atom("α"), .atom(" · "), .atom("β")

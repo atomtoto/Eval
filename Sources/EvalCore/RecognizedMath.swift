@@ -98,9 +98,9 @@ public enum RecognizedMath {
         return result
     }
 
-    /// The lines as the sheet they go to reads them: a request takes the case of the name it
-    /// asks for, and a product takes its signs. In the sheet, `0,5 m` is half a metre, but
-    /// written by hand in `0,5 m v²`, beside `m = 80 kg`, it is half the mass.
+    /// The lines as the sheet they go to reads them: a name keeps one case, and a product takes
+    /// its signs. In the sheet, `0,5 m` is half a metre, but written by hand in `0,5 m v²`,
+    /// beside `m = 80 kg`, it is half the mass.
     public static func fitting(_ lines: [String], to sheet: String) -> [String] {
         let own = Set(lines.compactMap { LineSyntax($0).definitionName })
         // A name declared again in the photo counts there: declared twice, it would have no value.
@@ -108,7 +108,7 @@ public enum RecognizedMath {
             LineSyntax(line).definitionName.map { !own.contains($0) } ?? true
         }
         let declared = Set(context.compactMap { LineSyntax($0).definitionName })
-        return NotebookEngine.writingProducts(of: harmonizingCase(lines, declared: declared), in: context)
+        return ScannedLines.fitting(harmonizingCase(lines, declared: declared), in: context)
     }
 
     /// Lines whose request asks for a name in the other case than the one written

@@ -266,8 +266,10 @@ public final class SheetSession {
     }
 
     /// Adds a formula from the catalog at the end, as one undo step « Ajouter une formule ».
+    /// A constant whose symbol the sheet declares goes by another of its names.
     @discardableResult
     public func appendFormula(_ expression: String) -> UUID? {
+        let expression = ConstantCatalog.lookup(expression).map(SheetNames(source: source).name(of:)) ?? expression
         var lineID: UUID?
         recording(localized("Ajouter une formule", en: "Add Formula", es: "Añadir una fórmula")) {
             lineID = append(expression)

@@ -113,6 +113,44 @@ final class RecognizedMathTests: XCTestCase {
         XCTAssertEqual(RecognizedMath.harmonizingCase(["V ="], declared: []), ["V ="])
     }
 
+    func testANameKeepsOneCaseInAPhoto() {
+        // Recognizers like a line to start with a capital.
+        XCTAssertEqual(RecognizedMath.fitting(["m = 80 kg", "V=5 m/s", "E = 0,5 m v²"], to: "d = 12 m"),
+                       ["m = 80 kg", "v=5 m/s", "E = 0,5 * m * v²"])
+        XCTAssertEqual(RecognizedMath.fitting(["X = 4", "y = 2x + 3 ="], to: ""), ["x = 4", "y = 2x + 3 ="])
+        XCTAssertEqual(RecognizedMath.fitting(["x = 4", "y = 2X + 3 ="], to: ""), ["x = 4", "y = 2x + 3 ="])
+        XCTAssertEqual(RecognizedMath.fitting(["K = 200 N/m", "F = k * x ="], to: "x = 2 cm"), ["k = 200 N/m", "F = k * x ="])
+        XCTAssertEqual(RecognizedMath.fitting(["V0 = 3 m/s", "v = v0 + g * t ="], to: "t = 2 s"), ["v0 = 3 m/s", "v = v0 + g * t ="])
+        XCTAssertEqual(RecognizedMath.fitting(["f(X) = 3x + 2", "f(2) ="], to: ""), ["f(x) = 3x + 2", "f(2) ="])
+        XCTAssertEqual(RecognizedMath.fitting(["f(x) = 3X + 2", "f(2) ="], to: ""), ["f(x) = 3x + 2", "f(2) ="])
+        XCTAssertEqual(RecognizedMath.fitting(["V = 5 m/s", "K = 3 N/m", "X = 2 cm", "F = k * x", "E = 0,5 m v²", "P = m * v", "C = 3 µF",
+                                               "q = c * u", "u = 12 V", "W = q * U", "s = 3 m²", "p = F / S"], to: "m = 80 kg"),
+                       ["v = 5 m/s", "k = 3 N/m", "x = 2 cm", "F = k * x", "E = 0,5 * m * v²", "P = m * v", "c = 3 µF",
+                        "q = c * u", "u = 12 V", "W = q * u", "s = 3 m²", "p = F / s"])
+        XCTAssertEqual(RecognizedMath.fitting(["v = 5 m/s", "p = F / s"], to: "F = 3 N\nS = 3 m²"), ["v = 5 m/s", "p = F / S"])
+        // The sheet decides.
+        XCTAssertEqual(RecognizedMath.fitting(["E = 0,5 m V²"], to: "m = 80 kg\nv = 5 m/s"), ["E = 0,5 * m * v²"])
+        XCTAssertEqual(RecognizedMath.fitting(["E = 0,5 m v²"], to: "m = 80 kg\nV = 5 m/s"), ["E = 0,5 * m * V²"])
+        XCTAssertEqual(RecognizedMath.fitting(["V = 5 m/s"], to: "m = 80 kg\nE = 0,5 * m * v² ="), ["v = 5 m/s"])
+        XCTAssertEqual(RecognizedMath.fitting(["E = m * C²"], to: "m = 2 kg"), ["E = m * c²"])
+    }
+
+    func testNamesThatMakeSenseKeepTheirCase() {
+        for (lines, sheet) in [
+            // A volume is no speed, even beside a name that changes.
+            (["V = 10 m³", "E = 0,5 * m * v²"], "m = 80 kg"),
+            (["P = 3 W", "p = 2 bar", "y = z + 1"], "t = 2 s"),
+            (["v = 5 m/s", "V = 3 m³", "d = v * t =", "Q = V / t ="], "t = 2 s"),
+            (["U = 12 V", "R = U / I ="], "v = 5 m/s\nI = 2 A"),
+            (["a = 9,81 m s⁻²", "S = 5 m²", "p = F / S"], "P = 3 W"),
+            (["C = 3 µF", "E = m * c²"], "m = 2 kg")
+        ] {
+            XCTAssertEqual(RecognizedMath.fitting(lines, to: sheet), lines)
+        }
+        XCTAssertEqual(RecognizedMath.fitting(["V = 10 m³", "E = 0,5 * m * v²", "X = 2", "y = 2x + 3 ="], to: "m = 80 kg"),
+                       ["V = 10 m³", "E = 0,5 * m * v²", "x = 2", "y = 2x + 3 ="])
+    }
+
     func testRecognizedLinesEvaluate() {
         let lines = RecognizedMath.lines(from: [fragment("3x2+2x-3=0", raised: [2]), fragment("x=", y: 0.7)])
         let evaluation = NotebookEngine.evaluate(lines.joined(separator: "\n"))

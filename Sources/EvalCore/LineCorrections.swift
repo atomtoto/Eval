@@ -233,7 +233,7 @@ extension LineAdvisor {
             ?? repairedSyntax(line) ?? exponential(line) {
             return LineAdvice(corrections: [correction])
         }
-        return LineAdvice(corrections: respelledNames(line) + [respelledTarget(line)])
+        return LineAdvice(corrections: respelledNames(line, outcome) + [respelledTarget(line)])
     }
 
     private func characters(_ range: Range<String.Index>, in line: ParsedLine) -> Range<Int> {
@@ -315,10 +315,11 @@ extension LineAdvisor {
     // MARK: Unknown names
 
     /// What the first name without a meaning was probably meant to be.
-    private func respelledNames(_ line: ParsedLine) -> [LineCorrection?] {
+    private func respelledNames(_ line: ParsedLine, _ outcome: LineOutcome) -> [LineCorrection?] {
         for member in line.members {
             for index in member.nameIndices {
                 guard let name = member.name(at: index), !isKnown(name, in: line) else { continue }
+                if let correction = inOtherCase(name, in: line, outcome) { return [correction] }
                 return edits(for: name, at: index, in: member).map { correction(line, [$0], showing: member.characters) }
                     + [conversionWord(name, at: index, in: member, line)]
             }
@@ -384,7 +385,7 @@ extension LineAdvisor {
         return correction(line, [LineEdit(range: range, text: " → ")], showing: body(of: line))
     }
 
-    /// A declared name that differs by its case, its accents, its underscores or one letter.
+    /// A declared name that differs by its case, its accents, its underscores, its subscripts or one letter.
     private func similarName(_ name: String) -> String? {
         let folded = Self.folded(name)
         if name.count > 1, let same = foldedVariables.first(where: { $0.folded == folded }) { return same.name }
@@ -407,7 +408,9 @@ extension LineAdvisor {
     }
 
     static func folded(_ name: String) -> String {
-        name.replacingOccurrences(of: "_", with: "").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        // The compatibility mapping writes v₀ as v0.
+        name.replacingOccurrences(of: "_", with: "").precomposedStringWithCompatibilityMapping
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 
     /// One letter added, removed or replaced, or two neighbours swapped.

@@ -32,21 +32,62 @@ public struct SheetNames: Hashable, Sendable {
     var functions: [String: SheetFunction] = [:]
     /// The names asked for alone, as in `x =`.
     private var requested: Set<String> = []
+    /// The names above that hold Greek letters, by what they look like: the first one written.
+    private var greekNames: [String: String] = [:]
 
     public init() {}
 
+    /// The names that a sheet declares, from its text.
+    public init(source: String) {
+        self.init(lines: source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map { LineSyntax(String($0)) })
+    }
+
     /// The names that the lines of a sheet declare. A name declared as a variable is not a function.
     init(lines: [LineSyntax]) {
-        variables = Set(lines.compactMap(\.definitionName))
-        requested = Set(lines.compactMap { line in
-            let body = line.body.trimmingCharacters(in: .whitespaces)
-            return line.requestsValue && ExpressionParser.isIdentifier(body) ? body : nil
-        })
+        let declared = lines.compactMap(\.definitionName)
+        variables = Set(declared)
         for line in lines {
             guard let function = SheetFunction(definedBy: line), !variables.contains(function.name),
                   functions[function.name] == nil else { continue }
             functions[function.name] = function
         }
+        let asked = lines.compactMap { line in
+            let body = line.body.trimmingCharacters(in: .whitespaces)
+            return line.requestsValue && ExpressionParser.isIdentifier(body) ? body : nil
+        }
+        requested = Set(asked)
+        for name in declared + functions.keys.sorted() + asked {
+            guard let appearance = MathNotation.greekAppearance(of: name), greekNames[appearance] == nil else { continue }
+            greekNames[appearance] = name
+        }
+    }
+
+    /// The name that a word stands for. `theta` and `θ` look alike on the sheet, so they are one
+    /// name, written as the sheet first does, even when it is also the name of a constant.
+    func spelling(of word: String) -> String {
+        guard !greekNames.isEmpty, let name = MathNotation.greekAppearance(of: word).flatMap({ greekNames[$0] }) else { return word }
+        // 5 Ω stays a resistance where Omega is declared.
+        return variables.contains(word) || UnitCatalog.lookup(word) == nil ? name : word
+    }
+
+    /// The names inside the formula of a function, whose parameters come before those of the sheet.
+    func inside(_ function: SheetFunction) -> SheetNames {
+        var names = self
+        for parameter in function.parameters {
+            guard let appearance = MathNotation.greekAppearance(of: parameter) else { continue }
+            names.greekNames[appearance] = parameter
+        }
+        return names
+    }
+
+    /// How to write a constant in the sheet: by its symbol, or by another of its names when the
+    /// sheet declares that one, such as `c0` where `c` is a concentration.
+    public func name(of constant: ConstantDefinition) -> String {
+        let names = [constant.id] + ConstantCatalog.aliases(for: constant)
+        return names.first { name in
+            let name = spelling(of: name)
+            return !variables.contains(name) && functions[name] == nil
+        } ?? constant.id
     }
 
     /// The functions that the sheet defines, by name.

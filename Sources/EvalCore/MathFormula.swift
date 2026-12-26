@@ -237,12 +237,26 @@ public enum MathNotation {
         "Pi": "Π", "Sigma": "Σ", "Upsilon": "Υ", "Phi": "Φ", "Psi": "Ψ", "Omega": "Ω",
         "hbar": "ℏ"
     ]
+    private static let greekLetters = Set(greek.values)
+
+    /// Signs that look like letters of `greek`, such as ∆, which Mac keyboards type for Δ.
+    private static let lookalikes: [Character: Character] = ["∆": "Δ", "µ": "μ", "ϵ": "ε", "ϑ": "θ", "ϕ": "φ", "ħ": "ℏ"]
+
+    /// What a name with a Greek letter looks like on the sheet: the same for `theta` and `θ`, or for
+    /// `mu_0`, `μ_0` and `μ₀`. Nil for any other name.
+    static func greekAppearance(of name: String) -> String? {
+        let isASCII = name.utf8.allSatisfy { $0 < 0x80 }
+        let drawn = symbol(isASCII ? name : String(name.map { lookalikes[$0] ?? $0 }))
+        // Only `symbol` turns an ASCII name into something else.
+        if isASCII { return drawn == name ? nil : drawn }
+        return drawn.contains { greekLetters.contains(String($0)) } ? drawn : nil
+    }
 
     private static func symbol(_ identifier: String) -> String {
         if let exact = greek[identifier] { return exact }
-        let pieces = identifier.split(separator: "_", omittingEmptySubsequences: false)
-        if pieces.count == 2, let base = greek[String(pieces[0])], !pieces[1].isEmpty,
-           pieces[1].allSatisfy({ "0123456789".contains($0) }) {
+        let pieces = identifier.split(separator: "_", omittingEmptySubsequences: false).map(String.init)
+        if pieces.count == 2, let base = greek[pieces[0]] ?? (greekLetters.contains(pieces[0]) ? pieces[0] : nil),
+           !pieces[1].isEmpty, pieces[1].allSatisfy({ "0123456789".contains($0) }) {
             let subscripts = Array("₀₁₂₃₄₅₆₇₈₉")
             let suffix = pieces[1].compactMap { $0.wholeNumberValue }.map { String(subscripts[$0]) }.joined()
             return base + suffix

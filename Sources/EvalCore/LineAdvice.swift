@@ -517,14 +517,15 @@ final class LineAdvisor {
                       !isCatalogued(symbol), let unit = UnitCatalog.lookup(symbol),
                       readsOwnNames(line, besides: symbol) else { continue }
                 explained.insert(symbol)
+                let correction = inOtherCase(symbol, in: line, outcome)
                 let advice = localized(
                     "\(symbol) est lu comme l’unité \(unit.name.lowercased()), car la feuille ne déclare pas \(symbol).",
                     en: "\(symbol) is read as the unit \(unit.name.lowercased()), because the sheet does not declare \(symbol).",
                     es: "\(symbol) se lee como la unidad \(unit.name.lowercased()), porque la hoja no declara \(symbol).")
-                return LineAdvice(line.kind != .equation ? advice : advice + localized(
+                return LineAdvice(line.kind != .equation || correction != nil ? advice : advice + localized(
                     " Pour calculer \(symbol), ajoutez une ligne \(symbol) =.",
                     en: " To calculate \(symbol), add a line \(symbol) =.",
-                    es: " Para calcular \(symbol), añade una línea \(symbol) =."))
+                    es: " Para calcular \(symbol), añade una línea \(symbol) =."), corrections: [correction])
             }
         }
         return nil
@@ -550,8 +551,27 @@ final class LineAdvisor {
                 return LineAdvice(localized(
                     "\(name) est lu comme une constante (\(constantName)), car la feuille ne déclare pas \(name).",
                     en: "\(name) is read as a constant (\(constantName)), because the sheet does not declare \(name).",
-                    es: "\(name) se lee como una constante (\(constantName)), porque la hoja no declara \(name)."))
+                    es: "\(name) se lee como una constante (\(constantName)), porque la hoja no declara \(name)."),
+                    corrections: [inOtherCase(name, in: line, outcome)])
             }
+        }
+        return nil
+    }
+
+    /// `V` instead of `v`: a letter that the sheet declares in the other case, or a constant when
+    /// the line gives no usual quantity. Both cases often have a meaning, so it is offered only
+    /// if the line then gives one.
+    func inOtherCase(_ name: String, in line: ParsedLine, _ outcome: LineOutcome) -> LineCorrection? {
+        let other = name.first?.isUppercase == true ? name.lowercased() : name.uppercased()
+        let isOdd = outcome.isFailure || outcome.quantity?.dimension.isUsual == false
+        guard name.count == 1, other != name, resolver.isDeclared(other) || (isOdd && isCatalogued(other)) else { return nil }
+        for member in line.members {
+            let edits = member.nameIndices.filter { member.name(at: $0) == name }.map { index in
+                LineEdit(range: member.characters(index..<index + 1), text: other)
+            }
+            guard let correction = correction(line, edits, showing: member.characters),
+                  let value = reading(correction.source).flatMap(value(of:)), value.dimension.isUsual else { continue }
+            return correction
         }
         return nil
     }

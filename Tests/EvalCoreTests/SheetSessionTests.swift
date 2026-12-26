@@ -297,6 +297,13 @@ final class SheetSessionTests: XCTestCase {
         XCTAssertFalse(sheet.canUndo)
     }
 
+    func testAFormulaOfTheCatalogKeepsItsMeaningInTheSheet() {
+        let sheet = makeSession("h = 3 m")
+        sheet.appendFormula("h")
+        sheet.appendFormula("1 km/h")
+        XCTAssertEqual(sheet.source, "h = 3 m\nh_const =\n1 km/h =")
+    }
+
     func testActionsThatChangeNothingLeaveNoStep() {
         let sheet = makeSession("a = 1\nb = 2")
         sheet.removeLine(id: UUID())

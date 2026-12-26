@@ -177,6 +177,50 @@ final class NotationTests: XCTestCase {
         XCTAssertEqual(value("T"), "1 T")
     }
 
+    // MARK: Names
+
+    func testAGreekLetterAndItsNameAreOneName() {
+        XCTAssertEqual(value("θ = 30°", "sin(theta)"), "0,5")
+        XCTAssertEqual(value("lambda_1 = 500 nm", "λ_1 ="), "500 nm")
+        XCTAssertEqual(value("μ₀ = 2", "mu_0 * 3"), "6")
+        XCTAssertEqual(value("µ = 0,3", "10 N * mu"), "3 N")
+        XCTAssertEqual(value("∆T = 5 K", "ΔT ="), "5 K")
+        XCTAssertEqual(value("φ(x) = x²", "phi(3)"), "9")
+        XCTAssertEqual(value("5 V = θ", "theta ="), "5 V")
+        // The sheet comes before the constants, whichever spelling it uses.
+        XCTAssertEqual(value("α = 30°", "sin(alpha)"), "0,5")
+        XCTAssertEqual(value("sigma = 3", "2 σ"), "6")
+        // A unit stays a unit.
+        XCTAssertEqual(value("Omega = 3 rad/s", "R = 5 Ω", "R ="), "5 Ω")
+        XCTAssertTrue(message("θ = 30°", "sin(phi)")?.contains("« phi »") == true)
+        // The parameter of a function comes before a name of the sheet.
+        XCTAssertEqual(value("theta = 30°", "f(θ) = sin(θ)", "f(90°)"), "1")
+        XCTAssertEqual(value("f(theta) = 2 θ", "f(4)"), "8")
+        // Declared in both spellings, the name is declared twice.
+        for line in evaluate("α = 1", "alpha = 2", "2 * alpha =").lines {
+            XCTAssertTrue(line.message?.contains("« α » est déclaré plusieurs fois (lignes 1, 2)") == true, line.message ?? "")
+        }
+    }
+
+    func testAConstantTakesANameThatTheSheetLeavesFree() throws {
+        func name(_ id: String, _ source: String) throws -> String {
+            SheetNames(source: source).name(of: try XCTUnwrap(ConstantCatalog.lookup(id)))
+        }
+        XCTAssertEqual(try name("c", "m = 80 kg"), "c")
+        XCTAssertEqual(try name("c", "c = 0,1 mol/L"), "c0")
+        XCTAssertEqual(try name("c", "c0 = 1 mol/L\nc(x) = x + 1"), "c_0")
+        XCTAssertEqual(try name("h", "h = 3 m"), "h_const")
+        XCTAssertEqual(try name("alpha", "α = 30°"), "alpha_const")
+        // Every single letter has another name.
+        for constant in ConstantCatalog.all where constant.id.count == 1 || ["alpha", "tau"].contains(constant.id) {
+            let source = "\(constant.id) = 5"
+            let other = try name(constant.id, source)
+            XCTAssertNotEqual(other, constant.id)
+            let quantity = NotebookEngine.evaluate("\(source)\n\(other) =").lines[1].quantity
+            XCTAssertEqual(quantity?.value, constant.quantity.value, constant.id)
+        }
+    }
+
     func testTheNumbersOfAMessageAreThoseOfTheLinesShown() {
         let lines = evaluate("# Titre", "", "a = 2", "", "a = 3").lines
         XCTAssertEqual(lines.map(\.number), [1, nil, 2, nil, 3])
