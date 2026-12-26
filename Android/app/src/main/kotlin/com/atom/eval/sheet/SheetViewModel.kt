@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.atom.eval.data.SheetStore
 import eval.bridge.ConstantItem
+import eval.bridge.DeclaredNames
 import eval.bridge.LineMenu
 import eval.bridge.LineState
 import eval.bridge.PlotInput
+import eval.bridge.PlotInterval
 import eval.bridge.RulerRange
 import eval.bridge.RulerState
 import eval.bridge.SheetEditor
@@ -17,6 +19,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -35,6 +38,10 @@ data class SheetUiState(
     val symbolUnits: List<UnitItem> = emptyList(),
     /** The names declared in the sheet, for « Insérer ». */
     val declaredNames: List<String> = emptyList(),
+    /** The names the sheet gives a meaning to, to draw its formulas: `f(3)` calls a function of the sheet. */
+    val names: DeclaredNames? = null,
+    /** A message names a line by its number: the numbers then show. */
+    val citesLines: Boolean = false,
     /** Shown once an evaluation takes longer than [SheetEditor.progressDelayMillis]. */
     val isEvaluating: Boolean = false,
     /** The ruler open under the sheet, if any. */
@@ -52,7 +59,14 @@ data class SheetUiState(
  * thread, after a pause in typing, as on iOS.
  */
 class SheetViewModel(private val store: SheetStore, val sheetId: String) : ViewModel() {
-    private val editor: SheetEditor? = store.requireLibrary().openEditor(sheetId)
+    private var openEditor: SheetEditor? = null
+    /**
+     * The editor of the sheet, null while the sheet is deleted. The library closes it with a
+     * deletion or a change of language, and opens another one after that.
+     */
+    private val editor: SheetEditor?
+        get() = openEditor?.takeUnless { it.isClosed }
+            ?: store.requireLibrary().openEditor(sheetId).also { openEditor = it }
     private val engine = Dispatchers.Default.limitedParallelism(1)
     private val _state = MutableStateFlow(SheetUiState())
     private var evaluation: Job? = null
@@ -62,6 +76,12 @@ class SheetViewModel(private val store: SheetStore, val sheetId: String) : ViewM
     val state: StateFlow<SheetUiState> = _state.asStateFlow()
 
     init {
+        read()
+        // The list renames this sheet or brings it back, and Références adds lines to it.
+        viewModelScope.launch { store.outsideChanges.drop(1).collect { read() } }
+    }
+
+    private fun read() {
         publish()
         scheduleEvaluation()
     }
@@ -101,9 +121,18 @@ class SheetViewModel(private val store: SheetStore, val sheetId: String) : ViewM
 
     fun lineMenu(lineId: String): LineMenu? = editor?.lineMenu(lineId)
 
+    /**
+     * Writes the line as a note proposes, or goes to the line it names. Returns the new text of
+     * the line when it is being edited, for its field.
+     */
+    fun applyRemedy(lineId: String, remedyId: String): String? {
+        edit { applyRemedy(lineId, remedyId) }
+        return _state.value.lines.firstOrNull { it.id == lineId && it.isEditing }?.source
+    }
+
     /** Reads the sheet again, after a setting that changes how results are written. */
     fun refresh() {
-        publish()
+        read()
         store.changed()
     }
 
@@ -136,12 +165,17 @@ class SheetViewModel(private val store: SheetStore, val sheetId: String) : ViewM
 
     fun suggestedRulerSettings(lineId: String): RulerRange? = editor?.suggestedRulerSettings(lineId)
 
-    /** What the plot of a line needs; the interval only counts for a name the sheet does not declare. */
-    fun plotInput(request: PlotRequest, lower: Double, upper: Double): PlotInput? {
-        val editor = editor ?: return null
-        request.variableLineId?.let { return editor.plotInput(request.resultLineId, it) }
-        return request.freeVariable?.let { editor.freeVariablePlotInput(request.resultLineId, it, lower, upper) }
+    /** The interval a plot starts with: the one saved for its variable, or −10 to 10 for an undeclared name. */
+    fun plotInterval(request: PlotRequest): PlotInterval? = editor?.plotInterval(request.variableLineId)
+
+    /** Keeps the interval of a plot with its declared variable, as the settings of the ruler do. */
+    fun setPlotInterval(request: PlotRequest, lower: Double, upper: Double) {
+        request.variableLineId?.let { edit { setPlotInterval(it, lower, upper) } }
     }
+
+    /** What the plot of a line needs. */
+    fun plotInput(request: PlotRequest, lower: Double, upper: Double): PlotInput? =
+        editor?.plotInput(request.resultLineId, request.variableLineId, request.undeclaredName, lower, upper)
 
     /** What TalkBack announces after an adjustment of the ruler, once the results are in. */
     fun takeAnnouncement(): String? = editor?.takeAnnouncement()
@@ -178,7 +212,8 @@ class SheetViewModel(private val store: SheetStore, val sheetId: String) : ViewM
 
     override fun onCleared() {
         // Leaving the sheet validates the line being edited, as on iOS.
-        if (editor?.editingLineId != null) {
+        val editor = openEditor ?: return
+        if (editor.editingLineId != null) {
             editor.endEditing()
             store.changed()
         }
@@ -195,6 +230,7 @@ class SheetViewModel(private val store: SheetStore, val sheetId: String) : ViewM
     private fun publish() {
         val editor = editor ?: return
         val reveal = editor.revealRequest
+        val names = editor.names
         _state.update {
             it.copy(
                 title = editor.title,
@@ -208,6 +244,9 @@ class SheetViewModel(private val store: SheetStore, val sheetId: String) : ViewM
                 constants = editor.recognizedConstants(),
                 symbolUnits = editor.symbolUnits(),
                 declaredNames = editor.declaredNames,
+                // The same object while the names are the same, so that formulas are not drawn again.
+                names = if (it.names == names) it.names else names,
+                citesLines = editor.citesLines,
                 ruler = editor.activeRulerLineId?.let(editor::ruler),
                 revealRequestId = reveal?.id,
                 revealLineId = reveal?.lineId,
@@ -220,12 +259,13 @@ class SheetViewModel(private val store: SheetStore, val sheetId: String) : ViewM
      * one evaluation at a time, again at once while the text changed meanwhile.
      */
     private fun scheduleEvaluation() {
-        val editor = editor ?: return
         // A running evaluation is followed by another one if the text changed.
-        if (isEvaluating || !editor.needsEvaluation) return
+        if (isEvaluating || editor?.needsEvaluation != true) return
         evaluation?.cancel()
         evaluation = viewModelScope.launch {
-            while (editor.needsEvaluation) {
+            while (true) {
+                // The library may have closed the editor of the evaluation before.
+                val editor = editor?.takeIf { it.needsEvaluation } ?: break
                 val request = editor.evaluationRequest()
                 // A newer change cancels this wait and starts a new one.
                 if (request.isDebounced) delay(SheetEditor.typingDelayMillis)

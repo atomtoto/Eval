@@ -1,26 +1,32 @@
 package com.atom.eval.sheet
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import com.atom.eval.ui.icons.MaterialSymbols as Icons
-import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Tune
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -30,8 +36,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,29 +55,45 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.atom.eval.R
+import com.atom.eval.ui.icons.MaterialSymbols as Icons
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Close
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Tune
+import eval.bridge.NumberText
 import eval.bridge.RulerState
 import eval.bridge.SheetEditor
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * The ruler of a declared number, under the sheet (iOS VariableSliderView): the value
- * in words, the ruler and its settings. The results above follow the drag.
+ * in words, the ruler and its settings. It is the bottom bar of the sheet's screen, not a
+ * sheet over it, so that every line stays readable and its result follows the drag.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RulerSheet(ruler: RulerState, viewModel: SheetViewModel, onDismiss: () -> Unit) {
-    var showsSettings by rememberSaveable { mutableStateOf(false) }
-    // Without a scrim, so that the lines and their results stay in view.
-    ModalBottomSheet(onDismissRequest = onDismiss, scrimColor = Color.Transparent) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+fun RulerPanel(ruler: RulerState, viewModel: SheetViewModel, onDismiss: () -> Unit) {
+    var showsSettings by rememberSaveable(ruler.lineId) { mutableStateOf(false) }
+    val title = stringResource(R.string.ruler_of, ruler.name)
+    BackHandler(onBack = onDismiss)
+
+    Surface(
+        shape = BottomSheetDefaults.ExpandedShape,
+        color = BottomSheetDefaults.ContainerColor,
+        modifier = Modifier.fillMaxWidth().semantics { paneTitle = title },
+    ) {
+        Column(
+            Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 16.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "${ruler.name} = ${ruler.valueText}",
@@ -81,22 +103,27 @@ fun RulerSheet(ruler: RulerState, viewModel: SheetViewModel, onDismiss: () -> Un
                 IconButton(onClick = { showsSettings = true }) {
                     Icon(Icons.Outlined.Tune, contentDescription = stringResource(R.string.ruler_settings))
                 }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close))
+                }
             }
-            Ruler(
-                value = ruler.value,
-                step = ruler.step,
-                label = ruler.name,
-                spokenValue = ruler.spokenValue,
-                onStart = { viewModel.beginRulerGesture(ruler.lineId) },
-                onChange = { viewModel.adjustVariable(ruler.lineId, it) },
-                onEnd = viewModel::endRulerGesture,
-                onStep = { viewModel.stepVariable(ruler.lineId, it) },
-            )
-            Text(
-                stringResource(if (ruler.usesAutomaticStep) R.string.ruler_step_automatic else R.string.ruler_step, ruler.spokenStep),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Ruler(
+                    value = ruler.value,
+                    step = ruler.step,
+                    label = ruler.name,
+                    spokenValue = ruler.spokenValue,
+                    onStart = { viewModel.beginRulerGesture(ruler.lineId) },
+                    onChange = { viewModel.adjustVariable(ruler.lineId, it) },
+                    onEnd = viewModel::endRulerGesture,
+                    onStep = { viewModel.stepVariable(ruler.lineId, it) },
+                )
+                Text(
+                    stringResource(if (ruler.usesAutomaticStep) R.string.ruler_step_automatic else R.string.ruler_step, ruler.spokenStep),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
     if (showsSettings) RulerSettingsDialog(ruler, viewModel) { showsSettings = false }
@@ -202,16 +229,16 @@ private fun Ruler(
 @Composable
 private fun RulerSettingsDialog(ruler: RulerState, viewModel: SheetViewModel, onDismiss: () -> Unit) {
     var automatic by rememberSaveable { mutableStateOf(ruler.usesAutomaticStep) }
-    var step by rememberSaveable { mutableStateOf(number(ruler.step)) }
-    var lower by rememberSaveable { mutableStateOf(number(ruler.lowerBound)) }
-    var upper by rememberSaveable { mutableStateOf(number(ruler.upperBound)) }
+    var step by rememberSaveable { mutableStateOf(NumberText.editable(ruler.step)) }
+    var lower by rememberSaveable { mutableStateOf(NumberText.editable(ruler.lowerBound)) }
+    var upper by rememberSaveable { mutableStateOf(NumberText.editable(ruler.upperBound)) }
     var invalid by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.ruler_settings)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.ruler_automatic_step)) },
                     trailingContent = { Switch(checked = automatic, onCheckedChange = { automatic = it }) },
@@ -225,9 +252,9 @@ private fun RulerSettingsDialog(ruler: RulerState, viewModel: SheetViewModel, on
                 TextButton(onClick = {
                     viewModel.suggestedRulerSettings(ruler.lineId)?.let {
                         automatic = true
-                        lower = number(it.lowerBound)
-                        upper = number(it.upperBound)
-                        step = number(it.step)
+                        lower = NumberText.editable(it.lowerBound)
+                        upper = NumberText.editable(it.upperBound)
+                        step = NumberText.editable(it.step)
                     }
                 }) { Text(stringResource(R.string.ruler_restore)) }
             }
@@ -236,9 +263,9 @@ private fun RulerSettingsDialog(ruler: RulerState, viewModel: SheetViewModel, on
             TextButton(onClick = {
                 val saved = viewModel.setRulerSettings(
                     ruler.lineId,
-                    parse(lower) ?: Double.NaN,
-                    parse(upper) ?: Double.NaN,
-                    if (automatic) ruler.automaticStep else parse(step) ?: Double.NaN,
+                    NumberText.parse(lower) ?: Double.NaN,
+                    NumberText.parse(upper) ?: Double.NaN,
+                    if (automatic) ruler.automaticStep else NumberText.parse(step) ?: Double.NaN,
                     automatic,
                 )
                 if (saved) onDismiss() else invalid = true
@@ -255,16 +282,8 @@ private fun NumberField(label: Int, value: String, onChange: (String) -> Unit) {
         onValueChange = onChange,
         label = { Text(stringResource(label)) },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        // Not a decimal keyboard, where the minus sign may be missing.
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth(),
     )
 }
-
-/** A number as French text, with a decimal comma. */
-private fun number(value: Double): String =
-    if (value == value.roundToLongOrNull()?.toDouble()) value.toLong().toString() else value.toString().replace('.', ',')
-
-private fun Double.roundToLongOrNull(): Long? = if (isFinite() && abs(this) < 1e15) kotlin.math.round(this).toLong() else null
-
-/** A number typed with a comma or a point; null when it is not one. */
-private fun parse(text: String): Double? = text.trim().replace(',', '.').replace('−', '-').toDoubleOrNull()

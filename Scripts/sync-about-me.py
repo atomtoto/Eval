@@ -24,7 +24,9 @@ PORTFOLIO = "Sources/AtomShared/PortfolioLink.swift"
 STRINGS = "Sources/AtomShared/Resources/Localizable.xcstrings"
 KOTLIN = REPO / "Android/app/src/main/kotlin/com/atom/eval/about/AboutMeContent.kt"
 APP_CASE = "eval"
-LANGUAGE = "fr"
+# Atom-Shared is written in English and translated into French; the others read it in English.
+SOURCE_LANGUAGE = "en"
+LANGUAGES = {"en": "english", "fr": "french"}
 
 LITERAL = r'((?:[^"\\]|\\.)*)'
 STR = r'"' + LITERAL + r'"'
@@ -33,6 +35,12 @@ SCALAR = r'([^"\\]*)'
 
 class Failure(Exception):
     pass
+
+
+@dataclass
+class Catalog:
+    strings: dict
+    language: str
 
 
 @dataclass
@@ -50,7 +58,6 @@ class App:
 
 @dataclass
 class Content:
-    version: str
     title: str
     greeting: str
     greeting_emoji: str | None
@@ -130,16 +137,18 @@ def unescape(raw: str, where: str) -> str:
     return "".join(out)
 
 
-def localized(strings: dict, raw: str, app_name: str, where: str) -> str:
+def localized(catalog: Catalog, raw: str, app_name: str, where: str) -> str:
     if raw.count(r"\(") != raw.count(r"\(app.name)"):
         raise Failure(f"{where} interpolates something other than app.name.")
     key = unescape(raw.replace(r"\(app.name)", "%@"), where)
-    entry = strings.get(key)
+    entry = catalog.strings.get(key)
     if entry is None:
         raise Failure(f"Atom-Shared's Localizable.xcstrings has no entry for {key!r} ({where}).")
-    value = entry.get("localizations", {}).get(LANGUAGE, {}).get("stringUnit", {}).get("value")
+    value = entry.get("localizations", {}).get(catalog.language, {}).get("stringUnit", {}).get("value")
+    if value is None and catalog.language == SOURCE_LANGUAGE:
+        value = key
     if value is None:
-        raise Failure(f"Atom-Shared's Localizable.xcstrings has no {LANGUAGE} value for {key!r} ({where}).")
+        raise Failure(f"Atom-Shared's Localizable.xcstrings has no {catalog.language} value for {key!r} ({where}).")
     return value.replace("%@", app_name)
 
 
@@ -207,7 +216,7 @@ def sections_of(view: str) -> list[Section]:
     return sections
 
 
-def parse(view: str, portfolio: str, strings: dict, version: str) -> Content:
+def parse(view: str, portfolio: str, catalog: Catalog) -> Content:
     view = strip_comments(view)
     names = {match.group(1): match.group(2) for match in re.finditer(r"case \.(\w+): " + '"' + SCALAR + '"', view)}
     if APP_CASE not in names:
@@ -242,7 +251,7 @@ def parse(view: str, portfolio: str, strings: dict, version: str) -> Content:
     if not greeting:
         raise Failure("The intro no longer greets with a Label { Text(localized(…)) } icon: { Text(…) }.")
     covered.append((intro.start + greeting.start(), intro.start + greeting.end()))
-    greeting_text = localized(strings, greeting.group(1), app_name, "the greeting")
+    greeting_text = localized(catalog, greeting.group(1), app_name, "the greeting")
     greeting_emoji = unescape(greeting.group(2), "the greeting emoji")
 
     variant = re.search(
@@ -262,11 +271,12 @@ def parse(view: str, portfolio: str, strings: dict, version: str) -> Content:
             raise Failure("The intro has no Text(localized(…)).")
         covered.append((intro.start + plain.start(), intro.start + plain.end()))
         chosen = plain.group(1)
-    introduction = localized(strings, chosen, app_name, "the introduction")
+    introduction = localized(catalog, chosen, app_name, "the introduction")
 
-    portfolio_url = re.search(r'static let french = URL\(string: "([^"]+)"\)', strip_comments(portfolio))
+    page = LANGUAGES[catalog.language]
+    portfolio_url = re.search(r"static let " + page + r' = URL\(string: "([^"]+)"\)', strip_comments(portfolio))
     if not portfolio_url:
-        raise Failure("PortfolioLink.swift has no french URL.")
+        raise Failure(f"PortfolioLink.swift has no {page} URL.")
     portfolio_title = re.search(
         r"(?<!\w)LinkPreview\(destination: PortfolioLink\.destination\(locale: locale\), title: localized\(\s*"
         + STR
@@ -276,7 +286,7 @@ def parse(view: str, portfolio: str, strings: dict, version: str) -> Content:
     if not portfolio_title:
         raise Failure("The links section no longer opens the portfolio with LinkPreview(_:title:).")
     covered.append((links.start + portfolio_title.start(), links.start + portfolio_title.end()))
-    external = [Link(localized(strings, portfolio_title.group(1), app_name, "the portfolio title"), portfolio_url.group(1))]
+    external = [Link(localized(catalog, portfolio_title.group(1), app_name, "the portfolio title"), portfolio_url.group(1))]
 
     addresses = list(re.finditer(r'Link\(destination: URL\(string: "([^"]+)"\)!\)', links.body))
     if not addresses:
@@ -312,8 +322,8 @@ def parse(view: str, portfolio: str, strings: dict, version: str) -> Content:
         if not site:
             raise Failure("The One BMS section no longer lists its website with LabeledContent.")
         covered.append((one_bms.start + site.start(), one_bms.start + site.end()))
-        site_value = localized(strings, site.group(1), app_name, "the One BMS website value")
-        site_title = localized(strings, site.group(2), app_name, "the One BMS website title")
+        site_value = localized(catalog, site.group(1), app_name, "the One BMS website value")
+        site_title = localized(catalog, site.group(2), app_name, "the One BMS website title")
         paragraphs = [
             paragraph
             for paragraph in re.finditer(r"Text\(localized\(\s*" + STR + r"\s*\)\)", one_bms.body)
@@ -323,7 +333,7 @@ def parse(view: str, portfolio: str, strings: dict, version: str) -> Content:
             raise Failure("The One BMS section has no Text(localized(…)).")
         for paragraph in paragraphs:
             covered.append((one_bms.start + paragraph.start(), one_bms.start + paragraph.end()))
-        one_bms_paragraphs = [localized(strings, p.group(1), app_name, "a One BMS paragraph") for p in paragraphs]
+        one_bms_paragraphs = [localized(catalog, p.group(1), app_name, "a One BMS paragraph") for p in paragraphs]
 
     apps_header = apps.header
     if apps_header is None:
@@ -343,7 +353,7 @@ def parse(view: str, portfolio: str, strings: dict, version: str) -> Content:
         other_apps.append(
             App(
                 unescape(call.group(1), "an app name"),
-                localized(strings, call.group(2), app_name, "an app description"),
+                localized(catalog, call.group(2), app_name, "an app description"),
                 call.group(4),
             )
         )
@@ -381,21 +391,20 @@ def parse(view: str, portfolio: str, strings: dict, version: str) -> Content:
                 )
 
     return Content(
-        version=version,
-        title=localized(strings, title.group(1), app_name, "the title"),
+        title=localized(catalog, title.group(1), app_name, "the title"),
         greeting=greeting_text,
         greeting_emoji=greeting_emoji or None,
         introduction=introduction,
-        links_header=localized(strings, links.header or "", app_name, "the links header"),
+        links_header=localized(catalog, links.header or "", app_name, "the links header"),
         links=external,
-        one_bms_header=localized(strings, one_bms.header or "", app_name, "the One BMS header"),
+        one_bms_header=localized(catalog, one_bms.header or "", app_name, "the One BMS header"),
         one_bms_paragraphs=one_bms_paragraphs,
         one_bms_site_title=site_title,
         one_bms_site_value=site_value,
-        apps_header=localized(strings, apps_header, app_name, "the apps header"),
+        apps_header=localized(catalog, apps_header, app_name, "the apps header"),
         apps=other_apps,
-        thanks=localized(strings, thanks.group(1), app_name, "the closing thanks"),
-        feedback=localized(strings, feedback.group(1), app_name, "the feedback label"),
+        thanks=localized(catalog, thanks.group(1), app_name, "the closing thanks"),
+        feedback=localized(catalog, feedback.group(1), app_name, "the feedback label"),
     )
 
 
@@ -404,9 +413,38 @@ def kotlin(value: str) -> str:
     return f'"{escaped}"'
 
 
-def kotlin_file(content: Content) -> str:
+def kotlin_value(content: Content) -> list[str]:
+    def text(value: str | None) -> str:
+        return kotlin(value) if value else "null"
+
+    def items(name: str, entries: list[str]) -> list[str]:
+        if not entries:
+            return [f"        {name} = listOf(),"]
+        return [f"        {name} = listOf(", *[f"            {entry}," for entry in entries], "        ),"]
+
+    return [
+        f"        title = {text(content.title)},",
+        f"        greeting = {text(content.greeting)},",
+        f"        greetingEmoji = {text(content.greeting_emoji)},",
+        f"        introduction = {text(content.introduction)},",
+        f"        linksHeader = {text(content.links_header)},",
+        *items("links", [f"AboutMeLink({kotlin(link.label)}, {kotlin(link.url)})" for link in content.links]),
+        f"        oneBmsHeader = {text(content.one_bms_header)},",
+        *items("oneBmsParagraphs", [kotlin(paragraph) for paragraph in content.one_bms_paragraphs]),
+        f"        oneBmsSiteTitle = {text(content.one_bms_site_title)},",
+        f"        oneBmsSiteValue = {text(content.one_bms_site_value)},",
+        f"        appsHeader = {text(content.apps_header)},",
+        *items("apps", [
+            f"AboutMeAppLink({kotlin(app.name)}, {kotlin(app.description)}, {kotlin(app.url)})" for app in content.apps
+        ]),
+        f"        thanks = {text(content.thanks)},",
+        f"        feedback = {text(content.feedback)},",
+    ]
+
+
+def kotlin_file(contents: dict[str, Content], version: str) -> str:
     lines = [
-        f"// Generated from Atom-Shared {content.version} by Scripts/sync-about-me.py. Do not edit.",
+        f"// Generated from Atom-Shared {version} by Scripts/sync-about-me.py. Do not edit.",
         "",
         "package com.atom.eval.about",
         "",
@@ -414,34 +452,30 @@ def kotlin_file(content: Content) -> str:
         "",
         "internal data class AboutMeAppLink(val name: String, val description: String, val url: String)",
         "",
-        "internal object AboutMeContent {",
-        f"    const val title = {kotlin(content.title)}",
-        f"    const val greeting = {kotlin(content.greeting)}",
-        f"    val greetingEmoji: String? = {kotlin(content.greeting_emoji) if content.greeting_emoji else 'null'}",
-        f"    const val introduction = {kotlin(content.introduction)}",
-        f"    const val linksHeader = {kotlin(content.links_header)}",
-        "    val links = listOf(",
-        *[f"        AboutMeLink({kotlin(link.label)}, {kotlin(link.url)})," for link in content.links],
-        "    )",
-        f"    const val oneBmsHeader = {kotlin(content.one_bms_header)}",
-        "    val oneBmsParagraphs = listOf(",
-        *[f"        {kotlin(paragraph)}," for paragraph in content.one_bms_paragraphs],
-        "    )",
-        f"    val oneBmsSiteTitle: String? = {kotlin(content.one_bms_site_title) if content.one_bms_site_title else 'null'}",
-        f"    val oneBmsSiteValue: String? = {kotlin(content.one_bms_site_value) if content.one_bms_site_value else 'null'}",
-        f"    const val appsHeader = {kotlin(content.apps_header)}",
-        "    val apps = listOf(",
-        *[
-            f"        AboutMeAppLink({kotlin(app.name)}, {kotlin(app.description)}, {kotlin(app.url)}),"
-            for app in content.apps
-        ],
-        "    )",
-        f"    const val thanks = {kotlin(content.thanks)}",
-        f"    const val feedback = {kotlin(content.feedback)}",
-        "}",
+        "internal data class AboutMeContent(",
+        "    val title: String,",
+        "    val greeting: String,",
+        "    val greetingEmoji: String?,",
+        "    val introduction: String,",
+        "    val linksHeader: String,",
+        "    val links: List<AboutMeLink>,",
+        "    val oneBmsHeader: String,",
+        "    val oneBmsParagraphs: List<String>,",
+        "    val oneBmsSiteTitle: String?,",
+        "    val oneBmsSiteValue: String?,",
+        "    val appsHeader: String,",
+        "    val apps: List<AboutMeAppLink>,",
+        "    val thanks: String,",
+        "    val feedback: String,",
+        ")",
         "",
+        "/** The page in a language of the app; Atom-Shared has it in English and in French. */",
+        "internal fun aboutMeContent(language: String): AboutMeContent =",
+        '    if (language == "fr") french else english',
     ]
-    return "\n".join(lines)
+    for language, content in contents.items():
+        lines += ["", f"private val {LANGUAGES[language]} by lazy {{", "    AboutMeContent(", *kotlin_value(content), "    )", "}"]
+    return "\n".join(lines + [""])
 
 
 def main() -> int:
@@ -459,9 +493,10 @@ def main() -> int:
         for needed in (view, portfolio, strings):
             if not needed.is_file():
                 raise Failure(f"{needed} is missing.")
-        catalog = json.loads(strings.read_text(encoding="utf-8")).get("strings", {})
-        content = parse(view.read_text(encoding="utf-8"), portfolio.read_text(encoding="utf-8"), catalog, version)
-        generated = {KOTLIN: kotlin_file(content)}
+        entries = json.loads(strings.read_text(encoding="utf-8")).get("strings", {})
+        page, addresses = view.read_text(encoding="utf-8"), portfolio.read_text(encoding="utf-8")
+        contents = {language: parse(page, addresses, Catalog(entries, language)) for language in LANGUAGES}
+        generated = {KOTLIN: kotlin_file(contents, version)}
     except Failure as failure:
         print(f"sync-about-me: {failure}", file=sys.stderr)
         return 1

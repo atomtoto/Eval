@@ -56,7 +56,6 @@ import java.net.URL
 
 private const val FORMSPREE_ENDPOINT = "https://formspree.io/f/mrpqrgag"
 private const val SUPPORT_EMAIL = "atom.dejonghe@ecomail.fr"
-private const val EMAIL_SUBJECT = "Commentaires Eval"
 private const val GITHUB_REPOSITORY = "atomtoto/Eval"
 
 private enum class FeedbackOutcome { None, Success, Failure }
@@ -75,6 +74,7 @@ fun FeedbackScreen(contentPadding: PaddingValues) {
     var sending by remember { mutableStateOf(false) }
     var outcome by remember { mutableStateOf(FeedbackOutcome.None) }
     var linkFailed by remember { mutableStateOf(false) }
+    val emailSubject = stringResource(R.string.feedback_subject)
 
     LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = contentPadding) {
         item {
@@ -183,7 +183,7 @@ fun FeedbackScreen(contentPadding: PaddingValues) {
                 trailingContent = { Icon(Icons.Outlined.Mail, contentDescription = null) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier.clickable(enabled = !sending) {
-                    if (!context.sendEmail(SUPPORT_EMAIL, EMAIL_SUBJECT, message)) linkFailed = true
+                    if (!context.sendEmail(SUPPORT_EMAIL, emailSubject, message)) linkFailed = true
                 },
             )
         }

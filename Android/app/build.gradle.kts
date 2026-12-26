@@ -48,6 +48,12 @@ android {
         compose = true
     }
 
+    // The languages of the app, which Android 13 and later offers in its settings.
+    androidResources {
+        generateLocaleConfig = true
+        localeFilters += listOf("en", "fr", "es")
+    }
+
     packaging {
         jniLibs {
             pickFirsts.add("**/*.so")

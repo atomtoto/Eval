@@ -3,8 +3,9 @@ package com.atom.eval.sheet
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,17 +15,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import com.atom.eval.ui.icons.MaterialSymbols as Icons
-import com.atom.eval.ui.icons.MaterialSymbols.AutoMirrored.Outlined.Redo
-import com.atom.eval.ui.icons.MaterialSymbols.AutoMirrored.Outlined.Undo
-import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Add
-import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Delete
-import com.atom.eval.ui.icons.MaterialSymbols.Outlined.DocumentScanner
-import com.atom.eval.ui.icons.MaterialSymbols.Outlined.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,46 +33,58 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.atom.eval.R
-import com.atom.eval.sheets.ExampleCategoryState
-import com.atom.eval.sheets.ExamplePickerSheet
-import com.atom.eval.sheets.ExampleState
-import com.atom.eval.sheets.RenameSheetDialog
 import com.atom.eval.appSettings
 import com.atom.eval.data.FormulaInputMode
-import com.atom.eval.settings.SettingsDialog
 import com.atom.eval.help.HelpDialog
 import com.atom.eval.scanner.FormulaScanner
+import com.atom.eval.settings.SettingsDialog
 import com.atom.eval.sheetStore
+import com.atom.eval.sheets.ExamplePickerSheet
+import com.atom.eval.sheets.RenameSheetDialog
+import com.atom.eval.sheets.exampleCategories
 import com.atom.eval.ui.BackButton
+import com.atom.eval.ui.EmptyState
+import com.atom.eval.ui.SwipeToDelete
+import com.atom.eval.ui.icons.MaterialSymbols as Icons
+import com.atom.eval.ui.icons.MaterialSymbols.AutoMirrored.Outlined.Redo
+import com.atom.eval.ui.icons.MaterialSymbols.AutoMirrored.Outlined.Undo
+import com.atom.eval.ui.icons.MaterialSymbols.Filled.Functions
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Add
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.DocumentScanner
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.MoreVert
 import com.atom.eval.ui.shareText
-import eval.bridge.SheetLibrary
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * One sheet, in the detail pane of the Calcul tab (iOS NotebookView): its lines with
@@ -108,12 +116,14 @@ fun SheetScreen(
     var showsHelp by rememberSaveable { mutableStateOf(false) }
     var showsTextEditor by rememberSaveable { mutableStateOf(false) }
     var showsExamples by rememberSaveable { mutableStateOf(false) }
-    var plot by remember { mutableStateOf<PlotRequest?>(null) }
+    var plot by rememberSaveable(stateSaver = PlotRequest.Saver) { mutableStateOf(null) }
     // The scanner, and the line below which its lines go (the end of the sheet for null).
-    var scansAfter by remember { mutableStateOf<String?>(null) }
+    var scansAfter by rememberSaveable { mutableStateOf<String?>(null) }
     var isScanning by rememberSaveable { mutableStateOf(false) }
     val settings = context.appSettings
-    val showsLineNumbers by settings.lineNumbers.collectAsStateWithLifecycle()
+    val alwaysShowsLineNumbers by settings.lineNumbers.collectAsStateWithLifecycle()
+    // Also while a message names a line by its number.
+    val showsLineNumbers = alwaysShowsLineNumbers || state.citesLines
     val inputMode by settings.inputMode.collectAsStateWithLifecycle()
     val significantDigits by settings.significantDigits.collectAsStateWithLifecycle()
     // Results are written again with the number of digits chosen in « Réglages ».
@@ -135,12 +145,15 @@ fun SheetScreen(
     LaunchedEffect(state.editingLineId, state.revealRequestId) {
         val lineId = state.editingLineId ?: state.revealLineId ?: return@LaunchedEffect
         val index = state.lines.indexOfFirst { it.id == lineId }
-        if (index < 0) return@LaunchedEffect
-        val layout = listState.layoutInfo
-        val shown = layout.visibleItemsInfo.firstOrNull { it.index == firstLineItem + index }
-        if (shown == null || shown.offset < 0 || shown.offset + shown.size > layout.viewportEndOffset) {
-            listState.animateScrollToItem(firstLineItem + index)
-        }
+        if (index >= 0) listState.reveal(firstLineItem + index)
+    }
+    // The line of an open ruler stays in view above it.
+    LaunchedEffect(state.ruler?.lineId) {
+        val lineId = state.ruler?.lineId ?: return@LaunchedEffect
+        val index = state.lines.indexOfFirst { it.id == lineId }
+        // Once the ruler has taken its room.
+        withFrameNanos {}
+        if (index >= 0) listState.reveal(firstLineItem + index)
     }
 
     Scaffold(
@@ -187,35 +200,18 @@ fun SheetScreen(
             )
         },
         floatingActionButton = {
-            // While a line is edited, Return adds the next one.
-            if (state.editingLineId == null && !isReordering) {
-                // A tap adds a line; a long press offers the scanner, as the + of iOS does.
-                var showsAddMenu by rememberSaveable { mutableStateOf(false) }
-                Box {
-                    FloatingActionButton(
-                        onClick = viewModel::newLine,
-                        modifier = Modifier.combinedClickable(
-                            onClick = viewModel::newLine,
-                            onLongClickLabel = stringResource(R.string.scan_formula),
-                            onLongClick = { showsAddMenu = true },
-                        ),
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.add_line))
-                    }
-                    DropdownMenu(expanded = showsAddMenu, onDismissRequest = { showsAddMenu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.scan_formula)) },
-                            leadingIcon = { Icon(Icons.Outlined.DocumentScanner, contentDescription = null) },
-                            onClick = {
-                                showsAddMenu = false
-                                scansAfter = null
-                                isScanning = true
-                            },
-                        )
-                    }
-                }
+            // While a line is edited, Return adds the next one; the ruler needs the room of the results.
+            if (state.editingLineId == null && !isReordering && state.ruler == null) {
+                AddLineButton(
+                    onAdd = viewModel::newLine,
+                    onScan = {
+                        scansAfter = null
+                        isScanning = true
+                    },
+                )
             }
         },
+        bottomBar = { state.ruler?.let { RulerPanel(it, viewModel, onDismiss = viewModel::hideRuler) } },
     ) { padding ->
         Box(
             Modifier
@@ -228,9 +224,19 @@ fun SheetScreen(
         ) {
             // Room at the end for the floating button, or the keyboard bar.
             val isTyping = state.editingLineId != null && !isReordering
+            if (state.lines.isEmpty() && state.sheetIssue == null) {
+                EmptyState(
+                    icon = Icons.Filled.Functions,
+                    title = stringResource(R.string.empty_sheet),
+                    message = stringResource(R.string.empty_sheet_message),
+                ) {
+                    Button(onClick = viewModel::newLine) { Text(stringResource(R.string.add_formula)) }
+                    TextButton(onClick = { showsExamples = true }) { Text(stringResource(R.string.start_from_example)) }
+                }
+            }
             // While a line is edited, the list ends above the keyboard bar, so the
             // field it keeps in view is never under the bar.
-            LazyColumn(
+            else LazyColumn(
                 Modifier.fillMaxSize().padding(bottom = if (isTyping) 72.dp else 0.dp),
                 state = listState,
                 contentPadding = PaddingValues(bottom = if (isTyping) 8.dp else 88.dp),
@@ -245,18 +251,22 @@ fun SheetScreen(
                     }
                 }
                 itemsIndexed(state.lines, key = { _, line -> line.id }) { index, line ->
-                    DeletableLine(enabled = !line.isEditing && !isReordering, onDelete = { viewModel.removeLine(line.id) }) {
-                        SheetLineRow(
-                            line = line,
-                            viewModel = viewModel,
-                            isReordering = isReordering,
-                            isFirst = index == 0,
-                            isLast = index == state.lines.lastIndex,
-                            field = field,
-                            showsLineNumber = showsLineNumbers,
-                            inputMode = inputMode,
-                            onPlot = { plot = it },
-                        )
+                    // A swipe towards the start deletes the line, as on iOS.
+                    SwipeToDelete(onDelete = { viewModel.removeLine(line.id) }, enabled = !line.isEditing && !isReordering) {
+                        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+                            SheetLineRow(
+                                line = line,
+                                names = state.names,
+                                viewModel = viewModel,
+                                isReordering = isReordering,
+                                isFirst = index == 0,
+                                isLast = index == state.lines.lastIndex,
+                                field = field,
+                                showsLineNumber = showsLineNumbers,
+                                inputMode = inputMode,
+                                onPlot = { plot = it },
+                            )
+                        }
                     }
                 }
                 if (showsNewLineRow) {
@@ -362,7 +372,9 @@ fun SheetScreen(
         view.announceForAccessibility(announcement.second)
         viewModel.clearAnnouncement()
     }
-    plot?.let { PlotDialog(it, viewModel) { plot = null } }
+    // After a relaunch, the line of the plot may be gone.
+    plot?.takeIf { request -> state.lines.any { it.id == request.resultLineId } }
+        ?.let { PlotDialog(it, viewModel) { plot = null } }
     if (isScanning) {
         FormulaScanner(
             declared = state.declaredNames,
@@ -372,13 +384,6 @@ fun SheetScreen(
             },
             onDismiss = { isScanning = false },
         )
-    }
-    state.ruler?.let { ruler -> RulerSheet(ruler, viewModel, onDismiss = viewModel::hideRuler) }
-    // The line of an open ruler stays in view above it.
-    LaunchedEffect(state.ruler?.lineId) {
-        val lineId = state.ruler?.lineId ?: return@LaunchedEffect
-        val index = state.lines.indexOfFirst { it.id == lineId }
-        if (index >= 0) listState.animateScrollToItem(firstLineItem + index)
     }
     if (isRenaming) {
         RenameSheetDialog(
@@ -470,35 +475,49 @@ private fun SheetMenu(
     }
 }
 
-/** The example sheets of « Nouvelle à partir d’un exemple », by domain. */
-private fun exampleCategories(): List<ExampleCategoryState> =
-    SheetLibrary.exampleCategories().map { category ->
-        ExampleCategoryState(category.id, category.title, category.examples.map { ExampleState(it.id, it.title, it.summary) })
-    }
-
-/** A line that a swipe towards the start deletes, as on iOS. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Adds a line; a long press offers the scanner, as the + of iOS does. */
 @Composable
-private fun DeletableLine(enabled: Boolean, onDelete: () -> Unit, content: @Composable () -> Unit) {
-    val state = rememberSwipeToDismissBoxState()
-    SwipeToDismissBox(
-        state = state,
-        enableDismissFromStartToEnd = false,
-        gesturesEnabled = enabled,
-        onDismiss = { if (it == SwipeToDismissBoxValue.EndToStart) onDelete() },
-        backgroundContent = {
-            if (state.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
-                Box(
-                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 24.dp),
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
-                }
-            }
-        },
-    ) {
-        // Opaque, so that the swipe background only shows where the line moved away.
-        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) { content() }
+private fun AddLineButton(onAdd: () -> Unit, onScan: () -> Unit) {
+    var showsMenu by rememberSaveable { mutableStateOf(false) }
+    var isLongPress by remember { mutableStateOf(false) }
+    val interactions = remember { MutableInteractionSource() }
+    val longPressMillis = LocalViewConfiguration.current.longPressTimeoutMillis
+    val haptics = LocalHapticFeedback.current
+    val scanLabel = stringResource(R.string.scan_formula)
+    // The button of Material only knows taps, whose release it also reports after a long press.
+    LaunchedEffect(interactions) {
+        interactions.interactions.collectLatest { interaction ->
+            if (interaction !is PressInteraction.Press) return@collectLatest
+            isLongPress = false
+            delay(longPressMillis)
+            isLongPress = true
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            showsMenu = true
+        }
+    }
+    Box {
+        FloatingActionButton(
+            onClick = { if (isLongPress) isLongPress = false else onAdd() },
+            interactionSource = interactions,
+            modifier = Modifier.semantics { onLongClick(scanLabel) { showsMenu = true; true } },
+        ) {
+            Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.add_line))
+        }
+        DropdownMenu(expanded = showsMenu, onDismissRequest = { showsMenu = false }) {
+            DropdownMenuItem(
+                text = { Text(scanLabel) },
+                leadingIcon = { Icon(Icons.Outlined.DocumentScanner, contentDescription = null) },
+                onClick = { showsMenu = false; onScan() },
+            )
+        }
+    }
+}
+
+/** Scrolls to an item that is not entirely on screen. */
+private suspend fun LazyListState.reveal(index: Int) {
+    val shown = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+    if (shown == null || shown.offset < 0 || shown.offset + shown.size > layoutInfo.viewportEndOffset) {
+        animateScrollToItem(index)
     }
 }
 

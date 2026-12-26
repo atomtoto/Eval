@@ -6,6 +6,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,10 +27,14 @@ import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Edit
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Info
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.KeyboardArrowDown
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.KeyboardArrowUp
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Lightbulb
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Share
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.ShowChart
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Straighten
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Tune
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Warning
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -76,18 +81,22 @@ import com.atom.eval.math.ValueInteraction
 import com.atom.eval.math.formulaAccessoryStyle
 import com.atom.eval.ui.rememberCopyAction
 import com.atom.eval.ui.shareText
+import eval.bridge.DeclaredNames
 import eval.bridge.LineMenu
 import eval.bridge.LineNote
+import eval.bridge.LineRemedy
 import eval.bridge.LineState
 
 /**
  * One line of the sheet (iOS FormulaRowView): the formula with its value at rest,
- * a text field while it is edited, and the menu of the line on a long press.
+ * a text field while it is edited, and the menu of the line on a long press. The
+ * sheet's [names] give their meaning to its formulas.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SheetLineRow(
     line: LineState,
+    names: DeclaredNames?,
     viewModel: SheetViewModel,
     isReordering: Boolean,
     isFirst: Boolean,
@@ -102,23 +111,36 @@ fun SheetLineRow(
     val actionsLabel = stringResource(R.string.line_actions)
     val showRulerLabel = stringResource(R.string.show_ruler)
 
+    // A blank line being edited has no number yet.
+    val number = line.number?.takeIf { showsLineNumber }
+
     Box(modifier) {
         if (line.isEditing) {
-            if (inputMode == FormulaInputMode.Math) MathEditedLine(line, viewModel, field) else EditedLine(line, viewModel, field)
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                number?.let { LineNumber(it, Modifier.padding(top = 20.dp, end = 12.dp)) }
+                if (inputMode == FormulaInputMode.Math) MathEditedLine(line, names, viewModel, field, Modifier.weight(1f))
+                else EditedLine(line, viewModel, field, Modifier.weight(1f))
+            }
         } else {
             ListItem(
                 headlineContent = {
                     // The value of a declared number opens its ruler on a long press.
-                    LineText(line, if (line.isAdjustable && !isReordering) ValueInteraction(
+                    LineText(line, names, if (line.isAdjustable && !isReordering) ValueInteraction(
                         isSelected = line.isRulerOpen,
                         onTap = { viewModel.beginEditing(line.id) },
                         onLongPress = { viewModel.showRuler(line.id) },
                     ) else null)
                 },
-                supportingContent = line.notes.takeIf { it.isNotEmpty() }?.let { notes -> { LineNotes(notes) } },
-                leadingContent = if (showsLineNumber) {
-                    { LineNumber(line.index + 1) }
-                } else null,
+                supportingContent = line.notes.takeIf { it.isNotEmpty() }?.let { notes ->
+                    {
+                        // A list item only lays out the first element of a slot.
+                        Column {
+                            LineNotes(notes)
+                            if (!isReordering) LineRemedies(line.remedies) { viewModel.applyRemedy(line.id, it.id) }
+                        }
+                    }
+                },
+                leadingContent = number?.let { { LineNumber(it) } },
                 trailingContent = if (isReordering) {
                     { ReorderButtons(isFirst, isLast) { viewModel.moveLine(line.id, it) } }
                 } else null,
@@ -134,8 +156,14 @@ fun SheetLineRow(
                     .clearAndSetSemantics {
                         contentDescription = line.accessibilityLabel
                         line.accessibilityValue?.let { stateDescription = it }
-                        if (line.isAdjustable) {
-                            customActions = listOf(CustomAccessibilityAction(showRulerLabel) { viewModel.showRuler(line.id); true })
+                        customActions = buildList {
+                            if (isReordering) return@buildList
+                            for (remedy in line.remedies) {
+                                add(CustomAccessibilityAction(remedy.spokenTitle) { viewModel.applyRemedy(line.id, remedy.id); true })
+                            }
+                            if (line.isAdjustable) {
+                                add(CustomAccessibilityAction(showRulerLabel) { viewModel.showRuler(line.id); true })
+                            }
                         }
                     },
             )
@@ -146,13 +174,13 @@ fun SheetLineRow(
 
 /** The formula, a heading or a note, with the value on the same line when it is shown. */
 @Composable
-private fun LineText(line: LineState, valueInteraction: ValueInteraction? = null) {
+private fun LineText(line: LineState, names: DeclaredNames?, valueInteraction: ValueInteraction? = null) {
     val colors = MaterialTheme.colorScheme
     when {
         line.isHeading -> Text(line.noteText.orEmpty(), style = MaterialTheme.typography.titleMedium)
         line.isComment -> Text(line.noteText.orEmpty(), color = colors.onSurfaceVariant)
         else -> {
-            val math = remember(line.source) { Math.of(line.source) }
+            val math = remember(line.source, names) { Math.of(line.source, names) }
             // A value computed for an earlier text stays grayed until the next one.
             val valueColor = if (line.isStale) colors.onSurfaceVariant else colors.primary
             val accessory: (@Composable () -> Unit)? = line.valueLabel?.let { label ->
@@ -174,11 +202,12 @@ private fun LineText(line: LineState, valueInteraction: ValueInteraction? = null
     }
 }
 
-/** The number of a line, at the left of the sheet when « Numéros de ligne » is on. */
+/** The number of a line, when « Numéros de ligne » is on or a message names a line by its number. */
 @Composable
-private fun LineNumber(number: Int) {
+private fun LineNumber(number: Int, modifier: Modifier = Modifier) {
     Text(
         number.toString(),
+        modifier = modifier,
         style = MaterialTheme.typography.labelMedium,
         fontFamily = FontFamily.Monospace,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -191,14 +220,15 @@ private fun trailingComment(source: String): String? =
 
 /** The text field of the edited line: Return validates it and starts a new line below. */
 @Composable
-private fun EditedLine(line: LineState, viewModel: SheetViewModel, field: EditedField) {
+private fun EditedLine(line: LineState, viewModel: SheetViewModel, field: EditedField, modifier: Modifier = Modifier) {
     val value = remember(line.id) { mutableStateOf(TextFieldValue(line.source, TextRange(line.source.length))) }
     val focusRequester = remember { FocusRequester() }
     var hadFocus by remember { mutableStateOf(false) }
 
     fun change(newValue: TextFieldValue) {
+        val isNewText = newValue.text != value.value.text
         value.value = newValue
-        if (newValue.text != line.source) viewModel.updateEditedLine(newValue.text)
+        if (isNewText) viewModel.updateEditedLine(newValue.text)
     }
 
     // The keyboard bar inserts into this field.
@@ -209,7 +239,7 @@ private fun EditedLine(line: LineState, viewModel: SheetViewModel, field: Edited
     // Focused when it appears, and again when the picker of the keyboard bar closes.
     LaunchedEffect(line.id, field.isPicking) { if (!field.isPicking) focusRequester.requestFocus() }
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+    Column(modifier) {
         OutlinedTextField(
             value = value.value,
             onValueChange = ::change,
@@ -235,6 +265,10 @@ private fun EditedLine(line: LineState, viewModel: SheetViewModel, field: Edited
                 },
         )
         if (line.editingNotes.isNotEmpty()) LineNotes(line.editingNotes, Modifier.padding(top = 4.dp))
+        LineRemedies(line.editingRemedies) { remedy ->
+            // The corrected text replaces the one of the field, with the caret at its end.
+            viewModel.applyRemedy(line.id, remedy.id)?.let { value.value = TextFieldValue(it, TextRange(it.length)) }
+        }
     }
 }
 
@@ -247,10 +281,11 @@ internal fun LineNotes(notes: List<LineNote>, modifier: Modifier = Modifier) {
         for (note in notes) {
             val (icon, color) = when (note.style) {
                 "value" -> null to colors.primary
-                "staleValue" -> null to colors.onSurfaceVariant
+                "staleValue", "dimension" -> null to colors.onSurfaceVariant
                 "error" -> Icons.Outlined.Warning to colors.error
                 "equalityError" -> Icons.Outlined.Cancel to colors.error
                 "verified" -> Icons.Outlined.CheckCircle to success
+                "advice" -> Icons.Outlined.Lightbulb to colors.tertiary
                 "info" -> Icons.Outlined.Info to colors.onSurfaceVariant
                 else -> Icons.Outlined.Check to colors.onSurfaceVariant
             }
@@ -262,11 +297,36 @@ internal fun LineNotes(notes: List<LineNote>, modifier: Modifier = Modifier) {
                 icon?.let { Icon(it, contentDescription = null, tint = color, modifier = Modifier.size(16.dp).padding(top = 2.dp)) }
                 Text(
                     note.text,
-                    // The check of a verified equality is green, its text stays secondary.
-                    color = if (note.style == "verified") colors.onSurfaceVariant else color,
+                    // Only the icon of a verified equality or of an advice has a color of its own.
+                    color = when (note.style) {
+                        "verified" -> colors.onSurfaceVariant
+                        "advice" -> colors.onSurface
+                        else -> color
+                    },
                     style = if (note.style == "dimension") MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium,
                 )
             }
+        }
+    }
+}
+
+/** The buttons under the notes of a line: write it another way, or go to a line that they name. */
+@Composable
+internal fun LineRemedies(remedies: List<LineRemedy>, onApply: (LineRemedy) -> Unit) {
+    if (remedies.isEmpty()) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (remedy in remedies) {
+            val icon = when (remedy.kind) {
+                "above" -> Icons.Outlined.KeyboardArrowUp
+                "below" -> Icons.Outlined.KeyboardArrowDown
+                else -> Icons.Outlined.AutoFixHigh
+            }
+            AssistChip(
+                onClick = { onApply(remedy) },
+                label = { Text(remedy.title) },
+                leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+                modifier = Modifier.semantics { contentDescription = remedy.spokenTitle },
+            )
         }
     }
 }
@@ -376,11 +436,12 @@ private fun LineActions(
             onClick = onShowPlotVariables,
         )
     }
-    menu.plotFreeVariable?.let { name ->
+    menu.plotUndeclaredName?.let { name ->
         Item(stringResource(R.string.plot_against_name, name), Icons.Outlined.ShowChart) {
-            onPlot(PlotRequest(menu.lineId, freeVariable = name))
+            onPlot(PlotRequest(menu.lineId, undeclaredName = name))
         }
     }
+    if (menu.hasRuler) Item(stringResource(R.string.show_ruler), Icons.Outlined.Tune) { viewModel.showRuler(menu.lineId) }
     // A note has no copy or unit items to separate from the editing ones.
     if (!menu.isComment) HorizontalDivider()
     Item(stringResource(R.string.edit), Icons.Outlined.Edit) { viewModel.beginEditing(menu.lineId) }

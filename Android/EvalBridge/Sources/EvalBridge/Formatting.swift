@@ -3,6 +3,14 @@ import Foundation
 
 /// Settings shared by every sheet. Any thread.
 public final class EvalSettings {
+    /// The language of the messages, the examples, the spoken formulas and the numbers: that
+    /// of the texts the app shows, `fr`, `en` or `es`, with the region of the device, which
+    /// chooses the decimal separator in Spanish: `es-MX`. Set it before the first sheet opens;
+    /// after a change, `SheetLibrary.closeEditors()` lets the sheets be read again.
+    public static func setLanguage(_ tag: String) {
+        EvalLanguage.use(localization: tag, locale: Locale(identifier: tag))
+    }
+
     /// The significant digits of the values shown, 6 by default, clamped to 3…12.
     /// Values are formatted when read: read the lines again after a change.
     public static var significantDigits: Int {
@@ -17,7 +25,8 @@ public final class EvalSettings {
     private init() {}
 }
 
-/// Numbers written and read as the iOS app does, with a decimal comma. Any thread.
+/// Numbers written and read as the iOS app does, with the decimal separator of the
+/// language. Any thread.
 public final class NumberText {
     private init() {}
 
@@ -44,12 +53,31 @@ public final class NumberText {
             .replacingOccurrences(of: "−", with: "-"))
     }
 
-    /// A plain decimal number to edit, without grouping or exponent: « 0,05 ».
+    /// An example written with decimal commas, with the separator of the language: `0.5 * m` in English.
+    public static func example(_ text: String) -> String {
+        EvalLanguage.withRegionalDecimals(text)
+    }
+
+    /// A plain decimal number to edit, without grouping or exponent: « 0,05 », or 0.05 in English.
     public static func editable(_ value: Double) -> String {
         let text = String(format: "%.15g", value)
         let plain = text.contains("e") ? Decimal(string: text).map { "\($0)" } ?? text : text
-        return plain.replacingOccurrences(of: ".", with: ",")
+        return plain.replacingOccurrences(of: ".", with: EvalLanguage.decimalSeparator)
     }
+}
+
+/// The text of the current language, for what the bridge says itself; the engine has its own.
+func localized(_ french: String, en: String, es: String) -> String {
+    switch EvalLanguage.current {
+    case .french: french
+    case .english: en
+    case .spanish: es
+    }
+}
+
+/// « égale 1000 joules », after a name or a formula.
+func spokenEqual(_ value: String) -> String {
+    localized("égale \(value)", en: "equals \(value)", es: "es igual a \(value)")
 }
 
 /// Inserts symbols, names and units into a line being typed, adding only the

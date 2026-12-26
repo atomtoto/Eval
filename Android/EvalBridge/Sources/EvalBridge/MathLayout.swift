@@ -19,9 +19,9 @@ public struct MathNode: Hashable, Sendable {
 
     /// The notation of a line as iOS draws it, nil when the line has none (a
     /// note, or a formula that does not parse), which then shows as plain text.
-    /// Pure: any thread.
-    public static func formula(_ source: String) -> MathNode? {
-        MathNotation.formula(source).map(MathNode.init(_:))
+    /// `names` are those of the sheet it belongs to. Pure: any thread.
+    public static func formula(_ source: String, names: DeclaredNames? = nil) -> MathNode? {
+        MathNotation.formula(source, names: names?.names ?? SheetNames()).map(MathNode.init(_:))
     }
 
     init(_ formula: MathFormula) {

@@ -44,12 +44,13 @@ import com.atom.eval.ui.openLink
 
 /**
  * « À propos de moi », as the shared About Me page of iOS. The wording comes from
- * [AboutMeContent], which Scripts/sync-about-me.py generates from Atom-Shared; the
+ * [aboutMeContent], which Scripts/sync-about-me.py generates from Atom-Shared; the
  * layout is Android's own: the landscape, one row per link and per app.
  */
 @Composable
 fun AboutMeScreen(contentPadding: PaddingValues, onFeedback: () -> Unit) {
     val context = LocalContext.current
+    val content = aboutMeContent(stringResource(R.string.language_code))
     val dark = isSystemInDarkTheme()
     var linkFailed by remember { mutableStateOf(false) }
     fun openUrl(url: String) {
@@ -57,18 +58,18 @@ fun AboutMeScreen(contentPadding: PaddingValues, onFeedback: () -> Unit) {
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
-        item { Bio() }
+        item { Bio(content) }
         item { Landscape(dark) }
 
-        item { SectionHeader(AboutMeContent.linksHeader) }
-        for (link in AboutMeContent.links) {
+        item { SectionHeader(content.linksHeader) }
+        for (link in content.links) {
             item(key = link.url) {
                 LinkRow(link.label) { openUrl(link.url) }
             }
         }
 
-        item { SectionHeader(AboutMeContent.appsHeader) }
-        for (app in AboutMeContent.apps) {
+        item { SectionHeader(content.appsHeader) }
+        for (app in content.apps) {
             item(key = app.url) {
                 OtherApp(app, iconFor(app.name)) { openUrl(app.url) }
             }
@@ -76,13 +77,13 @@ fun AboutMeScreen(contentPadding: PaddingValues, onFeedback: () -> Unit) {
 
         item {
             Text(
-                AboutMeContent.thanks,
+                content.thanks,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
             )
         }
         item {
             ListItem(
-                headlineContent = { Text(AboutMeContent.feedback) },
+                headlineContent = { Text(content.feedback) },
                 trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier.clickable(onClick = onFeedback),
@@ -103,23 +104,23 @@ fun AboutMeScreen(contentPadding: PaddingValues, onFeedback: () -> Unit) {
 }
 
 @Composable
-private fun Bio() {
+private fun Bio(content: AboutMeContent) {
     Column(
         Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AboutMeContent.greetingEmoji?.let { emoji ->
+            content.greetingEmoji?.let { emoji ->
                 Text(emoji, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.width(8.dp))
             }
             Text(
-                AboutMeContent.greeting,
+                content.greeting,
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.primary,
             )
         }
-        Text(AboutMeContent.introduction)
+        Text(content.introduction)
     }
 }
 

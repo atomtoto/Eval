@@ -1,6 +1,7 @@
 package com.atom.eval.scanner
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -36,13 +37,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import com.atom.eval.ui.icons.MaterialSymbols as Icons
-import com.atom.eval.ui.icons.MaterialSymbols.Outlined.CameraAlt
-import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Close
-import com.atom.eval.ui.icons.MaterialSymbols.Outlined.FlashlightOff
-import com.atom.eval.ui.icons.MaterialSymbols.Outlined.FlashlightOn
-import com.atom.eval.ui.icons.MaterialSymbols.Outlined.PhotoLibrary
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -64,34 +61,50 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.atom.eval.R
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.launch
+import com.atom.eval.ui.icons.MaterialSymbols as Icons
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.CameraAlt
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Close
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.FlashlightOff
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.FlashlightOn
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.PhotoLibrary
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The frame of what is read, centered: its share of the width and of the height of the view. */
 private const val FRAME_WIDTH = 0.86f
@@ -105,7 +118,7 @@ private const val FRAME_HEIGHT = 0.3f
 @Composable
 fun FormulaScanner(declared: List<String>, onLines: (List<String>) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val preferences = remember { context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
+    val preferences = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
     // Without a model that reads the picture, fractions and exponents are often misread, as on iOS without Apple Intelligence.
     var warns by rememberSaveable { mutableStateOf(!preferences.getBoolean(WARNING_HIDDEN, false)) }
     if (warns) {
@@ -129,17 +142,18 @@ private fun ScannerContent(declared: List<String>, onLines: (List<String>) -> Un
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
-    var hasPermission by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
-    }
+    var hasPermission by remember { mutableStateOf(hasCameraPermission(context)) }
     var permissionDenied by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasPermission = granted
         permissionDenied = !granted
     }
+    // The photo of the library, and where it is under the frame.
+    var pickedUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var picked by remember { mutableStateOf<Bitmap?>(null) }
+    var placement by remember { mutableStateOf(PhotoPlacement()) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let { picked = decode(context, it) }
+        if (uri != null) pickedUri = uri
     }
     var surfaceRequest by remember { mutableStateOf<SurfaceRequest?>(null) }
     val preview = remember { Preview.Builder().build() }
@@ -153,31 +167,54 @@ private fun ScannerContent(declared: List<String>, onLines: (List<String>) -> Un
     var failure by remember { mutableStateOf<String?>(null) }
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
     val nothingRead = stringResource(R.string.scan_nothing_read)
+    val photoUnreadable = stringResource(R.string.scan_photo_unreadable)
 
     // The permission is asked the first time the scanner opens.
     LaunchedEffect(Unit) { if (!hasPermission) permission.launch(Manifest.permission.CAMERA) }
-    LaunchedEffect(hasPermission, picked) {
-        if (!hasPermission || picked != null) return@LaunchedEffect
-        preview.setSurfaceProvider { surfaceRequest = it }
-        val provider = ProcessCameraProvider.awaitInstance(context)
+    // It may have been given in Réglages meanwhile: the camera then starts by itself.
+    LifecycleResumeEffect(Unit) {
+        hasPermission = hasCameraPermission(context)
+        if (hasPermission) permissionDenied = false
+        onPauseOrDispose {}
+    }
+    LaunchedEffect(pickedUri) {
+        placement = PhotoPlacement()
+        picked = pickedUri?.let { decode(context, it) }
+        if (pickedUri != null && picked == null) {
+            pickedUri = null
+            failure = photoUnreadable
+        }
+    }
+    LaunchedEffect(hasPermission, pickedUri) {
+        if (!hasPermission || pickedUri != null) return@LaunchedEffect
+        var provider: ProcessCameraProvider? = null
         try {
-            camera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
+            preview.setSurfaceProvider { surfaceRequest = it }
+            provider = ProcessCameraProvider.awaitInstance(context)
+            // Some tablets and computers only have a camera at the front.
+            val selector = listOf(CameraSelector.DEFAULT_BACK_CAMERA, CameraSelector.DEFAULT_FRONT_CAMERA).firstOrNull(provider::hasCamera)
+            noCamera = selector == null
+            if (selector == null) return@LaunchedEffect
+            camera = provider.bindToLifecycle(lifecycleOwner, selector, preview, capture)
             awaitCancellation()
-        } catch (_: IllegalArgumentException) {
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Exception) {
             noCamera = true
         } finally {
-            provider.unbindAll()
+            provider?.unbindAll()
             camera = null
+            torch = false
+            zoom = 1f
         }
     }
 
-    /** Reads the part of `image` inside the frame, `image` being shown with `scale`. */
-    fun read(image: Bitmap, scale: ContentScale) {
+    /** Reads the part of [image] inside the frame, where [crop] finds it. */
+    fun read(image: Bitmap, crop: (Bitmap) -> Bitmap) {
         frozen = image
         isReading = true
         scope.launch {
-            val cropped = cropToFrame(image, viewSize, scale)
-            val lines = runCatching { readFormulas(cropped, declared) }.getOrDefault(emptyList())
+            val lines = runCatching { readFormulas(withContext(Dispatchers.Default) { crop(image) }, declared) }.getOrDefault(emptyList())
             isReading = false
             if (lines.isEmpty()) {
                 frozen = null
@@ -189,14 +226,18 @@ private fun ScannerContent(declared: List<String>, onLines: (List<String>) -> Un
     }
 
     fun shoot() {
+        // At once, so that a second tap does not take a second picture.
+        isReading = true
         capture.takePicture(ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureSuccess(image: ImageProxy) {
                 val bitmap = image.toBitmap().rotated(image.imageInfo.rotationDegrees)
                 image.close()
-                read(bitmap, ContentScale.Crop)
+                val view = viewSize
+                read(bitmap) { cropToFrame(it, view, coverScale(it, view), Offset.Zero) }
             }
 
             override fun onError(exception: ImageCaptureException) {
+                isReading = false
                 failure = nothingRead
             }
         })
@@ -207,20 +248,34 @@ private fun ScannerContent(declared: List<String>, onLines: (List<String>) -> Un
             .fillMaxSize()
             .background(Color.Black)
             .onSizeChanged { viewSize = it }
-            .pointerInput(camera) {
-                // A pinch zooms, up to ×6.
-                detectTransformGestures { _, _, change, _ ->
+            .pointerInput(camera, picked) {
+                detectTransformGestures { centroid, pan, change, _ ->
+                    // A photo is moved and zoomed under the frame.
+                    picked?.let {
+                        if (!isReading) placement = placement.moved(centroid, pan, change, it, viewSize)
+                        return@detectTransformGestures
+                    }
+                    // A pinch zooms the camera, up to ×6.
                     val state = camera?.cameraInfo?.zoomState?.value ?: return@detectTransformGestures
                     zoom = (zoom * change).coerceIn(state.minZoomRatio, min(6f, state.maxZoomRatio))
                     camera?.cameraControl?.setZoomRatio(zoom)
                 }
             },
     ) {
-        val image = frozen ?: picked
+        val photo = picked
+        val image = photo ?: frozen
         when {
             image != null -> Image(
-                image.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize(),
-                contentScale = if (frozen != null && picked == null) ContentScale.Crop else ContentScale.Fit,
+                remember(image) { image.asImageBitmap() },
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    if (photo == null) return@graphicsLayer
+                    scaleX = placement.zoom
+                    scaleY = placement.zoom
+                    translationX = placement.offset.x
+                    translationY = placement.offset.y
+                },
+                contentScale = if (photo == null) ContentScale.Crop else ContentScale.Fit,
             )
             surfaceRequest != null && hasPermission && !noCamera -> CameraXViewfinder(surfaceRequest!!, Modifier.fillMaxSize())
         }
@@ -238,48 +293,57 @@ private fun ScannerContent(declared: List<String>, onLines: (List<String>) -> Un
                     noCamera && picked == null -> stringResource(R.string.scan_no_camera)
                     else -> null
                 }
-                message?.let { Hint(it) }
-                if (permissionDenied && picked == null) {
-                    FilledTonalButton(
-                        onClick = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    message?.let { Hint(it) }
+                    if (permissionDenied && picked == null) {
+                        FilledTonalButton(onClick = {
                             context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-                        },
-                        modifier = Modifier.padding(top = 72.dp),
-                    ) { Text(stringResource(R.string.open_settings)) }
+                        }) { Text(stringResource(R.string.open_settings)) }
+                    }
                 }
             }
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Hint(
-                    when {
-                        isReading -> stringResource(R.string.scan_reading)
-                        picked != null -> stringResource(R.string.scan_hint_photo)
-                        else -> stringResource(R.string.scan_hint_camera)
-                    },
-                    showsProgress = isReading,
-                )
+                val hint = when {
+                    isReading -> R.string.scan_reading
+                    picked != null -> R.string.scan_hint_photo
+                    camera != null -> R.string.scan_hint_camera
+                    else -> null
+                }
+                hint?.let { Hint(stringResource(it), showsProgress = isReading) }
             }
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 24.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // Over a photo, the button brings the camera back, when there is one to use.
+                val returnsToCamera = picked != null && hasPermission && !noCamera
                 RoundButton(
-                    if (picked != null) Icons.Outlined.CameraAlt else Icons.Outlined.PhotoLibrary,
-                    stringResource(if (picked != null) R.string.scan_back_to_camera else R.string.scan_choose_photo),
+                    if (returnsToCamera) Icons.Outlined.CameraAlt else Icons.Outlined.PhotoLibrary,
+                    stringResource(if (returnsToCamera) R.string.scan_back_to_camera else R.string.scan_choose_photo),
+                    enabled = !isReading,
                 ) {
-                    if (picked != null) picked = null
+                    if (returnsToCamera) pickedUri = null
                     else picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }
-                // The shutter, or « Lire » on a photo.
+                // The shutter, or « Lire la formule » on a photo.
+                val shutterLabel = stringResource(if (picked != null) R.string.scan_read else R.string.scan_shoot)
+                val canRead = !isReading && (picked != null || camera != null)
                 Box(
                     Modifier
                         .size(76.dp)
+                        .alpha(if (canRead) 1f else 0.4f)
                         .border(4.dp, Color.White, CircleShape)
                         .padding(8.dp)
                         .background(Color.White, CircleShape)
-                        .clickable(enabled = !isReading && (picked != null || camera != null), onClickLabel = stringResource(R.string.scan_shoot)) {
-                            picked?.let { read(it, ContentScale.Fit) } ?: shoot()
-                        },
+                        .clip(CircleShape)
+                        .clickable(enabled = canRead, role = Role.Button) {
+                            val photo = picked
+                            if (photo == null) return@clickable shoot()
+                            val (view, place) = viewSize to placement
+                            read(photo) { cropToFrame(it, view, fitScale(it, view) * place.zoom, place.offset) }
+                        }
+                        .semantics { contentDescription = shutterLabel },
                 )
                 val hasTorch = camera?.cameraInfo?.hasFlashUnit() == true && picked == null
                 RoundButton(
@@ -339,13 +403,30 @@ private fun frameRect(size: Size): Rect {
     return Rect(Offset((size.width - width) / 2, (size.height - height) / 2), Size(width, height))
 }
 
-/** The part of an image inside the frame, the image being drawn in the view with `scale`. */
-private fun cropToFrame(image: Bitmap, view: IntSize, scale: ContentScale): Bitmap {
+/** Where the photo of the library is under the frame: zoomed around the center of the view, then moved. */
+private data class PhotoPlacement(val zoom: Float = 1f, val offset: Offset = Offset.Zero) {
+    /** Follows a gesture: what is under the fingers stays there, and the photo never leaves the frame. */
+    fun moved(centroid: Offset, pan: Offset, change: Float, photo: Bitmap, view: IntSize): PhotoPlacement {
+        val newZoom = (zoom * change).coerceIn(1f, 8f)
+        val fingers = centroid - Offset(view.width / 2f, view.height / 2f)
+        val moved = fingers + pan - (fingers - offset) * (newZoom / zoom)
+        val scale = fitScale(photo, view) * newZoom
+        val (halfWidth, halfHeight) = photo.width * scale / 2 to photo.height * scale / 2
+        return PhotoPlacement(newZoom, Offset(moved.x.coerceIn(-halfWidth, halfWidth), moved.y.coerceIn(-halfHeight, halfHeight)))
+    }
+}
+
+/** The scale of an image shown whole in the view, as a photo of the library. */
+private fun fitScale(image: Bitmap, view: IntSize) = min(view.width / image.width.toFloat(), view.height / image.height.toFloat())
+
+/** The scale of an image that covers the view, as the picture of the camera. */
+private fun coverScale(image: Bitmap, view: IntSize) = max(view.width / image.width.toFloat(), view.height / image.height.toFloat())
+
+/** The part of an image inside the frame, the image being drawn at [factor], its center moved by [offset]. */
+private fun cropToFrame(image: Bitmap, view: IntSize, factor: Float, offset: Offset): Bitmap {
     if (view.width == 0 || view.height == 0) return image
-    val factor = if (scale == ContentScale.Crop) max(view.width / image.width.toFloat(), view.height / image.height.toFloat())
-    else min(view.width / image.width.toFloat(), view.height / image.height.toFloat())
-    val dx = (view.width - image.width * factor) / 2
-    val dy = (view.height - image.height * factor) / 2
+    val dx = (view.width - image.width * factor) / 2 + offset.x
+    val dy = (view.height - image.height * factor) / 2 + offset.y
     val frame = frameRect(Size(view.width.toFloat(), view.height.toFloat()))
     val left = ((frame.left - dx) / factor).roundToInt().coerceIn(0, image.width - 1)
     val top = ((frame.top - dy) / factor).roundToInt().coerceIn(0, image.height - 1)
@@ -357,18 +438,30 @@ private fun cropToFrame(image: Bitmap, view: IntSize, scale: ContentScale): Bitm
 private fun Bitmap.rotated(degrees: Int): Bitmap =
     if (degrees == 0) this else Bitmap.createBitmap(this, 0, 0, width, height, Matrix().apply { postRotate(degrees.toFloat()) }, true)
 
-/** A photo of the library, as a bitmap the text reader can read. */
-private fun decode(context: android.content.Context, uri: Uri): Bitmap? = runCatching {
-    ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, _, _ ->
-        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-    }
-}.getOrNull()
+/** The longest side of a decoded photo: enough to read a page, without the memory of a 200 megapixel one. */
+private const val MAX_PHOTO_SIDE = 4096
+
+/** A photo of the library, as a bitmap the text reader can read; null when it cannot be opened. */
+private suspend fun decode(context: Context, uri: Uri): Bitmap? = withContext(Dispatchers.IO) {
+    runCatching {
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val scale = MAX_PHOTO_SIDE.toFloat() / max(info.size.width, info.size.height)
+            if (scale < 1) {
+                decoder.setTargetSize(max(1, (info.size.width * scale).roundToInt()), max(1, (info.size.height * scale).roundToInt()))
+            }
+        }
+    }.getOrNull()
+}
+
+private fun hasCameraPermission(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
 @Composable
 private fun Hint(text: String, showsProgress: Boolean = false) {
-    Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.55f), contentColor = Color.White) {
+    Surface(shape = RoundedCornerShape(20.dp), color = Color.Black.copy(alpha = 0.55f), contentColor = Color.White, modifier = Modifier.padding(horizontal = 24.dp)) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (showsProgress) CircularProgressIndicator(Modifier.size(16.dp).padding(end = 0.dp), color = Color.White, strokeWidth = 2.dp)
+            if (showsProgress) CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
             Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = if (showsProgress) 8.dp else 0.dp))
         }
     }
@@ -396,8 +489,9 @@ private fun ReadingWarning(onContinue: (hide: Boolean) -> Unit, onCancel: () -> 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.scan_warning_message))
-                Row(Modifier.clickable { hide = !hide }, verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = hide, onCheckedChange = { hide = it })
+                // One target for the box and its label.
+                Row(Modifier.fillMaxWidth().toggleable(hide, role = Role.Checkbox) { hide = it }, verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = hide, onCheckedChange = null, modifier = Modifier.padding(12.dp))
                     Text(stringResource(R.string.scan_warning_hide))
                 }
             }

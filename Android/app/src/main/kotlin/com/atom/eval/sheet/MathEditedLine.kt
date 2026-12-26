@@ -50,6 +50,7 @@ import com.atom.eval.R
 import com.atom.eval.math.MathEditContent
 import com.atom.eval.math.cursor
 import com.atom.eval.math.tree
+import eval.bridge.DeclaredNames
 import eval.bridge.LineState
 import eval.bridge.MathLineEditor
 import kotlinx.coroutines.launch
@@ -65,13 +66,12 @@ private val FILLER = SENTINEL.toString().repeat(2 * PADDING)
  * The edited line in mathematical notation (iOS MathEditorView): the line is edited as
  * it is shown, `/` making a fraction and `^` an exponent. The keyboard types into a
  * hidden field whose changes become keys of the editor, which then empties it again.
+ * The functions of the sheet, in [names], keep their parentheses.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun MathEditedLine(line: LineState, viewModel: SheetViewModel, field: EditedField) {
-    var editor by remember(line.id) { mutableStateOf(MathLineEditor(line.source)) }
-    // The text last written to the line: another one comes from elsewhere, such as undo.
-    var written by remember(line.id) { mutableStateOf(line.source) }
+fun MathEditedLine(line: LineState, names: DeclaredNames?, viewModel: SheetViewModel, field: EditedField, modifier: Modifier = Modifier) {
+    var editor by remember(line.id) { mutableStateOf(MathLineEditor(line.source, names)) }
     var revision by remember { mutableIntStateOf(0) }
     val hidden = rememberTextFieldState(FILLER, TextRange(PADDING))
     val scope = rememberCoroutineScope()
@@ -81,18 +81,8 @@ fun MathEditedLine(line: LineState, viewModel: SheetViewModel, field: EditedFiel
     val cursor = remember(editor, revision) { editor.cursor() }
 
     fun changed(writes: Boolean) {
-        if (writes) {
-            written = editor.source
-            viewModel.updateEditedLine(written)
-        }
+        if (writes) viewModel.updateEditedLine(editor.source)
         revision++
-    }
-
-    LaunchedEffect(line.source) {
-        if (line.source != written) {
-            editor = MathLineEditor(line.source)
-            written = line.source
-        }
     }
 
     // The keyboard bar and the picker of constants type into this editor.
@@ -113,8 +103,7 @@ fun MathEditedLine(line: LineState, viewModel: SheetViewModel, field: EditedFiel
             // Return validates the line and starts a new one below, still in math.
             repeat(deleted) { editor.deleteBackward() }
             editor.type(typed.substringBefore('\n'))
-            written = editor.source
-            viewModel.updateEditedLine(written + "\n")
+            viewModel.updateEditedLine(editor.source + "\n")
             return
         }
         repeat(deleted) { editor.deleteBackward() }
@@ -144,7 +133,7 @@ fun MathEditedLine(line: LineState, viewModel: SheetViewModel, field: EditedFiel
         "down" to stringResource(R.string.move_down),
     )
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+    Column(modifier) {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -221,6 +210,14 @@ fun MathEditedLine(line: LineState, viewModel: SheetViewModel, field: EditedFiel
             Text(editor.comment.trim(), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
         if (line.editingNotes.isNotEmpty()) LineNotes(line.editingNotes, Modifier.padding(top = 4.dp))
+        LineRemedies(line.editingRemedies) { remedy ->
+            // The corrected line replaces the one being edited, with the cursor at its end.
+            viewModel.applyRemedy(line.id, remedy.id)?.let {
+                editor = MathLineEditor(it, names)
+                editor.key("end")
+                revision++
+            }
+        }
     }
 }
 

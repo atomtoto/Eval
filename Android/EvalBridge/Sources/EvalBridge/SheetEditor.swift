@@ -22,12 +22,15 @@ public final class SheetEditor {
     public static let maximumLineLength: Int = 2_000
 
     let session: SheetSession
+    private weak var library: SheetLibrary?
     /// The line edited in place, from the moment it is touched to the loss of its focus.
     private var editing: SheetSession.EditingSession?
-    /// Spoken forms of line texts, which take a parse each.
+    /// Spoken forms of line texts, which take a parse each, with the names they were read with.
     private var speechCache: [String: String] = [:]
+    private var speechNames = SheetNames()
 
     init(record: SheetRecord, library: SheetLibrary?) {
+        self.library = library
         session = SheetSession(record: record) { [weak library] updated in
             library?.update(updated)
         }
@@ -62,15 +65,29 @@ public final class SheetEditor {
     /// The lines shown, in order: every line but blank ones, unless a blank line
     /// is being edited.
     public func lines() -> [LineState] {
-        session.formulaLines.map { lineState(index: $0.index, entry: $0.entry) }
+        session.formulaLines.map(lineState)
     }
 
     public func line(id: String) -> LineState? {
-        guard let lineID = UUID(uuidString: id), let index = session.lineIndex(of: lineID) else { return nil }
-        return lineState(index: index, entry: session.resultSelection.entries[index])
+        guard let lineID = UUID(uuidString: id) else { return nil }
+        return session.formulaLines.first { $0.id == lineID }.map(lineState)
     }
 
-    /// Asks the sheet to scroll to a line that was just added; each request has its own id.
+    /// The number of a line, as the messages write it: blank lines do not count. Nil for
+    /// a blank or unknown line.
+    public func lineNumber(id: String) -> Int? {
+        UUID(uuidString: id).flatMap(session.lineNumber(of:))
+    }
+
+    /// True while a message names a line by its number, which the sheet then shows.
+    public var citesLines: Bool { session.citesLines }
+
+    /// The names the sheet gives a meaning to, to draw its formulas: `f(3)` is a call when
+    /// the sheet defines f.
+    public var names: DeclaredNames { DeclaredNames(names: session.names) }
+
+    /// Asks the sheet to scroll to a line that was just added, or that a message names;
+    /// each request has its own id.
     public var revealRequest: RevealRequest? {
         session.revealRequest.map { RevealRequest(id: $0.id.uuidString, lineId: $0.lineID.uuidString) }
     }
@@ -136,6 +153,23 @@ public final class SheetEditor {
     public func insertLinesAfter(_ sources: [String], lineId: String?) -> String? {
         let position = lineId.flatMap(UUID.init(uuidString:)).flatMap(session.lineIndex(of:)).map { $0 + 1 }
         return insertLines(sources, position: position)
+    }
+
+    // MARK: Remedies
+
+    /// Writes the line as the correction says, or goes to the line that a note names, with
+    /// `revealRequest`. A correction is one undo step, or joins the edit of the line in progress.
+    @discardableResult
+    public func applyRemedy(lineId: String, remedyId: String) -> Bool {
+        guard let lineID = UUID(uuidString: lineId) else { return false }
+        if let correction = session.result(for: lineID)?.advice?.corrections.first(where: { $0.id == remedyId }) {
+            session.correctLine(id: lineID, with: correction)
+            return true
+        }
+        guard let cited = UUID(uuidString: remedyId), session.lineIndex(of: cited) != nil else { return false }
+        endEditing()
+        session.reveal(lineID: cited)
+        return true
     }
 
     // MARK: Line actions
@@ -218,9 +252,12 @@ public final class SheetEditor {
         session.editAsText(source)
     }
 
-    /// « Effacer la feuille », which iOS confirms first.
+    /// « Effacer la feuille », which iOS confirms first. What the sheet held joins the
+    /// recently deleted sheets.
     public func clear() {
         endEditing()
+        guard !session.isClosed else { return }
+        library?.keepCopy(of: session.record)
         session.clear()
     }
 
@@ -234,7 +271,7 @@ public final class SheetEditor {
         var copyValue: String?
         var copyLine: String?
         var units: (current: String?, symbols: [String])?
-        var freeVariable: String?
+        var undeclaredName: String?
         var plotVariables: [PlotVariable] = []
         if !isComment {
             if let current, LineSyntax(source).requestsValue || current.kind == .equation,
@@ -243,8 +280,8 @@ public final class SheetEditor {
                 copyLine = ResultText.line(source: source, value: value)
             }
             units = Self.displayUnits(of: current)
-            if let current, let name = VariableSweep.freeVariable(in: current) {
-                freeVariable = name
+            if let current, let name = VariableSweep.freeVariable(in: current) ?? VariableSweep.parameter(in: current) {
+                undeclaredName = name
             } else if let current, current.status == .success, current.quantity != nil,
                       current.kind == .expression || current.kind == .definition {
                 plotVariables = self.plotVariables(lineId: lineId)
@@ -254,7 +291,7 @@ public final class SheetEditor {
                         simplified: isComment ? nil : session.simplification(of: lineID),
                         copyValue: copyValue, copyLine: copyLine,
                         displayUnits: units?.symbols ?? [], currentDisplayUnit: units?.current,
-                        plotFreeVariable: freeVariable, plotVariables: plotVariables,
+                        plotUndeclaredName: undeclaredName, plotVariables: plotVariables,
                         hasRuler: !isComment && session.variable(for: lineID) != nil, formula: trimmed)
     }
 
@@ -378,71 +415,87 @@ public final class SheetEditor {
         return session.plotVariables(for: lineID).map { PlotVariable(lineId: $0.id.uuidString, name: $0.variable.name) }
     }
 
-    /// What `samplePlot(_:)` needs to plot a result against a ruler variable, over
-    /// the plot interval of that variable.
-    public func plotInput(resultLineId: String, variableLineId: String) -> PlotInput {
-        let variable = UUID(uuidString: variableLineId).flatMap(session.variable(for:))
-        let plot = PlotInput.Job(source: session.source,
-                                 resultIndex: UUID(uuidString: resultLineId).flatMap(session.lineIndex(of:)),
-                                 variableIndex: UUID(uuidString: variableLineId).flatMap(session.lineIndex(of:)),
-                                 freeVariable: nil,
-                                 range: UUID(uuidString: variableLineId).flatMap { id in
-                                     variable.flatMap { session.adjustmentRange(for: id, variable: $0) }
-                                 })
-        return makePlotInput(resultLineId: resultLineId, variableName: variable?.name ?? "",
-                             variableUnit: variable?.unit ?? "", currentValue: variable?.value,
-                             job: variable == nil ? nil : plot)
+    /// The interval a plot starts with: the one saved for the variable, or one around its
+    /// value; −10 to 10 for a name that no line declares, with a nil `variableLineId`.
+    public func plotInterval(variableLineId: String?) -> PlotInterval {
+        guard let lineID = variableLineId.flatMap(UUID.init(uuidString:)), let variable = session.variable(for: lineID),
+              let range = session.adjustmentRange(for: lineID, variable: variable) else {
+            return PlotInterval(lowerBound: -10, upperBound: 10)
+        }
+        return PlotInterval(lowerBound: range.lowerBound, upperBound: range.upperBound)
     }
 
-    /// The same for a name the sheet does not declare (`y = 2·x`), over the
-    /// interval typed for it; nothing is added to the sheet.
-    public func freeVariablePlotInput(resultLineId: String, freeVariable: String, lowerBound: Double,
-                                      upperBound: Double) -> PlotInput {
-        let plot = PlotInput.Job(source: session.source,
-                                 resultIndex: UUID(uuidString: resultLineId).flatMap(session.lineIndex(of:)),
-                                 variableIndex: nil, freeVariable: freeVariable,
-                                 range: VariableAdjustmentRange(lowerBound: lowerBound, upperBound: upperBound,
-                                                                step: (upperBound - lowerBound) / 100))
-        return makePlotInput(resultLineId: resultLineId, variableName: freeVariable, variableUnit: "",
-                             currentValue: nil, job: plot)
+    /// Saves the interval typed for the plot of a declared variable, « Régler le curseur de v ».
+    /// Returns false, saving nothing, when it is empty or already saved.
+    @discardableResult
+    public func setPlotInterval(variableLineId: String, lowerBound: Double, upperBound: Double) -> Bool {
+        guard let lineID = UUID(uuidString: variableLineId), let variable = session.variable(for: lineID),
+              let current = session.adjustmentRange(for: lineID, variable: variable),
+              let range = VariableAdjustmentRange(lowerBound: lowerBound, upperBound: upperBound, step: current.step),
+              range != current else { return false }
+        session.setAdjustmentRange(range, for: lineID, automaticStep: !session.manualStepIDs.contains(lineID))
+        return true
+    }
+
+    /// What `samplePlot(_:)` needs to plot a result over an interval: against a ruler variable,
+    /// or, with a nil `variableLineId`, against a name that the sheet does not declare
+    /// (`y = 2·x`) or the parameter of the function on the line (`f(x) = x²`).
+    public func plotInput(resultLineId: String, variableLineId: String?, undeclaredName: String?,
+                          lowerBound: Double, upperBound: Double) -> PlotInput {
+        let resultID = UUID(uuidString: resultLineId)
+        let result = resultID.flatMap(session.result(for:))
+        let variableID = variableLineId.flatMap(UUID.init(uuidString:))
+        let variable = variableID.flatMap(session.variable(for:))
+        var axis: PlotInput.Axis?
+        if let variableID, variable != nil {
+            axis = session.lineIndex(of: variableID).map(PlotInput.Axis.line)
+        } else if let undeclaredName {
+            axis = result?.function.map(PlotInput.Axis.parameter) ?? .name(undeclaredName)
+        }
+        let job = axis.flatMap { axis in
+            resultID.flatMap(session.lineIndex(of:)).map { index in
+                PlotInput.Job(source: session.source, resultIndex: index, axis: axis,
+                              range: VariableAdjustmentRange(lowerBound: lowerBound, upperBound: upperBound,
+                                                             step: (upperBound - lowerBound) / 100))
+            }
+        }
+        let source = resultID.flatMap(session.lineSource(of:)) ?? ""
+        let name = result?.function?.signature ?? ResultText.declaredName(in: source)
+            ?? LineSyntax(source).body.trimmingCharacters(in: .whitespaces)
+        return PlotInput(resultName: name.count > 24 ? String(name.prefix(24)) + "…" : name,
+                         resultUnit: result?.quantity.map { QuantityFormatter.unitSymbol(for: $0.dimension, in: result?.displayUnit) },
+                         currentResult: variable == nil ? nil : result?.formattedValue,
+                         spokenCurrentResult: variable == nil ? nil : result?.spokenResult ?? result?.formattedValue,
+                         variableName: variable?.name ?? undeclaredName ?? "", variableUnit: variable?.unit ?? "",
+                         currentValue: variable?.value, job: job)
     }
 
     /// Evaluates the sheet for 161 values of the variable. Any thread: call it
     /// away from the main thread.
     public static func samplePlot(_ input: PlotInput) -> PlotData {
-        guard let job = input.job, let resultIndex = job.resultIndex,
-              job.freeVariable != nil || job.variableIndex != nil else { return PlotData(failure: "missingLine") }
-        guard let range = job.range else { return PlotData(failure: "noRange") }
+        guard let job = input.job else { return PlotData(failure: "missingLine") }
+        guard let range = job.range else { return PlotData(failure: "emptyInterval") }
+        var unit = input.resultUnit ?? ""
         let points: [SweepPoint]
-        if let name = job.freeVariable {
-            points = VariableSweep.sample(source: job.source, freeVariable: name, resultLineIndex: resultIndex,
+        switch job.axis {
+        case .line(let index):
+            points = VariableSweep.sample(source: job.source, variableLineIndex: index, resultLineIndex: job.resultIndex,
                                           range: range, count: 161)
-        } else {
-            points = VariableSweep.sample(source: job.source, variableLineIndex: job.variableIndex ?? 0,
-                                          resultLineIndex: resultIndex, range: range, count: 161)
+        case .name(let name):
+            points = VariableSweep.sample(source: job.source, freeVariable: name, resultLineIndex: job.resultIndex,
+                                          range: range, count: 161)
+        case .parameter(let function):
+            points = VariableSweep.sample(source: job.source, function: function, range: range, count: 161)
+            if input.resultUnit == nil { unit = VariableSweep.unit(source: job.source, function: function, range: range) }
         }
         let segments = VariableSweep.segments(points).map { PlotSegment(xs: $0.map(\.x), ys: $0.map(\.y)) }
         return PlotData(failure: segments.isEmpty ? "undefined" : nil, lowerBound: range.lowerBound,
-                        upperBound: range.upperBound, segments: segments)
-    }
-
-    private func makePlotInput(resultLineId: String, variableName: String, variableUnit: String,
-                               currentValue: Double?, job: PlotInput.Job?) -> PlotInput {
-        let resultID = UUID(uuidString: resultLineId)
-        let source = resultID.flatMap(session.lineSource(of:)) ?? ""
-        let name = ResultText.declaredName(in: source) ?? LineSyntax(source).body.trimmingCharacters(in: .whitespaces)
-        let result = resultID.flatMap(session.result(for:))
-        return PlotInput(resultName: name.count > 24 ? String(name.prefix(24)) + "…" : name,
-                         resultUnit: result?.quantity.map { QuantityFormatter.unitSymbol(for: $0.dimension, in: result?.displayUnit) },
-                         currentResult: result?.formattedValue,
-                         spokenCurrentResult: result?.spokenResult ?? result?.formattedValue,
-                         variableName: variableName, variableUnit: variableUnit, currentValue: currentValue,
-                         job: job)
+                        upperBound: range.upperBound, resultUnit: unit, segments: segments)
     }
 
     // MARK: Evaluation
 
-    /// True until an evaluation of the current text and lines is applied.
+    /// True until an evaluation of the current text and lines is applied; a closed editor needs none.
     public var needsEvaluation: Bool { session.needsEvaluation }
 
     /// A snapshot of the text to evaluate, taken on the main thread. Give it to
@@ -515,15 +568,16 @@ public final class SheetEditor {
 
     // MARK: Line state
 
-    private func lineState(index: Int, entry: ResultSelection.Entry) -> LineState {
-        let source = entry.source
+    private func lineState(_ line: SheetSession.FormulaLine) -> LineState {
+        let id = line.id
+        let source = line.entry.source
         let trimmed = source.trimmingCharacters(in: .whitespaces)
         let isComment = Self.isComment(trimmed)
-        let result = session.result(for: entry.id)
+        let result = session.result(for: id)
         let isCurrent = result?.source == source
         let syntax = LineSyntax(source)
-        let variable = session.variable(for: entry.id)
-        let isEditing = editing?.lineID == entry.id
+        let variable = session.variable(for: id)
+        let isEditing = editing?.lineID == id
 
         var value: String?
         if !isComment, syntax.requestsValue, let result, result.kind != .equation {
@@ -538,23 +592,26 @@ public final class SheetEditor {
         }
 
         return LineState(
-            id: entry.id.uuidString, index: index, source: source, isEditing: isEditing,
+            id: id.uuidString, number: line.number, source: source, isEditing: isEditing,
             isComment: isComment, noteText: noteText, isHeading: isHeading,
             kind: result?.kind.rawValue, status: result?.status.rawValue,
             value: value, valueLabel: value.map { syntax.requestsResult ? $0 : "= \($0)" },
             spokenValue: value.map { result?.spokenResult ?? $0 },
             message: result?.message, isStale: result != nil && !isCurrent,
             notes: isComment ? [] : notes(for: result, source: source),
+            remedies: isComment ? [] : remedies(for: result, of: line),
             editingNotes: editingNotes(for: result, source: source),
+            editingRemedies: advisesEditing(result, source: source) ? result.map(corrections) ?? [] : [],
             isAdjustable: variable != nil, variableName: variable?.name,
-            isRulerOpen: session.activeRulerLineID == entry.id && !isEditing,
-            accessibilityLabel: accessibilityLabel(index: index, source: source, trimmed: trimmed,
+            isRulerOpen: session.activeRulerLineID == id && !isEditing,
+            accessibilityLabel: accessibilityLabel(number: line.number ?? line.index + 1, source: source, trimmed: trimmed,
                                                    isComment: isComment, result: result, variable: variable),
             accessibilityValue: variable.map { NumberText.spoken($0.value, unit: $0.unit, precise: true) })
     }
 
     /// What the engine has to say under a line at rest: an error, the verdict of
-    /// an equality, a remark, or a dimension it checked.
+    /// an equality, a remark, a dimension it checked, or how it read the line when
+    /// that may not be what was meant.
     private func notes(for line: EvaluatedLine?, source: String) -> [LineNote] {
         guard let line else { return [] }
         let isCurrent = line.source == source
@@ -563,7 +620,7 @@ public final class SheetEditor {
             if line.status == .error {
                 notes.append(LineNote(text: message,
                                       style: line.kind == .equation && line.quantity != nil ? "equalityError" : "error",
-                                      spoken: "Erreur : \(message)"))
+                                      spoken: spokenError(message)))
             } else if line.status == .success, isCurrent {
                 notes.append(LineNote(text: message, style: line.kind == .equation ? "verified" : "info", spoken: message))
             }
@@ -572,16 +629,40 @@ public final class SheetEditor {
            let dimension = line.dimensionMessage {
             notes.append(LineNote(text: dimension, style: "dimension", spoken: line.spokenDimensionMessage ?? dimension))
         }
-        return notes
+        return isCurrent ? notes + advice(of: line) : notes
     }
 
-    /// Under the edited line: its value, kept up to date, or the verdict of an
-    /// equality. Errors wait for the end of the editing.
+    private func advice(of line: EvaluatedLine) -> [LineNote] {
+        line.advice?.text.map { [LineNote(text: $0, style: "advice", spoken: $0)] } ?? []
+    }
+
+    /// What the notes lead to: writing the line another way, or going to a line they name.
+    private func remedies(for result: EvaluatedLine?, of line: SheetSession.FormulaLine) -> [LineRemedy] {
+        guard let result, result.source == line.entry.source else { return [] }
+        let cited = Set(session.citedLineIDs(for: line.id))
+        return corrections(of: result) + session.formulaLines.filter { cited.contains($0.id) }.compactMap { other in
+            guard let number = other.number else { return nil }
+            let title = localized("Voir la ligne \(number)", en: "Show Line \(number)", es: "Ver la línea \(number)")
+            return LineRemedy(id: other.id.uuidString, title: title, spokenTitle: title,
+                              kind: other.index < line.index ? "above" : "below")
+        }
+    }
+
+    private func corrections(of line: EvaluatedLine) -> [LineRemedy] {
+        (line.advice?.corrections ?? []).map {
+            LineRemedy(id: $0.id, title: $0.title, spokenTitle: $0.spokenTitle, kind: "correction")
+        }
+    }
+
+    /// Under the edited line: its value, kept up to date, with what may be wrong with it, or
+    /// the verdict of an equality. Errors wait for the end of the editing.
     private func editingNotes(for line: EvaluatedLine?, source: String) -> [LineNote] {
         guard let line else { return [] }
         if LineSyntax(source).requestsValue, line.kind != .equation, let value = line.formattedValue {
-            return [LineNote(text: "= \(value)", style: line.source == source ? "value" : "staleValue",
-                             spoken: "Résultat : \(line.spokenResult ?? value)")]
+            let spoken = line.spokenResult ?? value
+            let note = LineNote(text: "= \(value)", style: line.source == source ? "value" : "staleValue",
+                                spoken: localized("Résultat : \(spoken)", en: "Result: \(spoken)", es: "Resultado: \(spoken)"))
+            return advisesEditing(line, source: source) ? [note] + advice(of: line) : [note]
         }
         if line.kind == .equation, line.source == source, line.status == .success {
             return Array(notes(for: line, source: source).prefix(1))
@@ -589,32 +670,49 @@ public final class SheetEditor {
         return []
     }
 
+    /// A line is often incomplete while typed: only a value is worth a remark.
+    private func advisesEditing(_ line: EvaluatedLine?, source: String) -> Bool {
+        guard let line, line.source == source, line.status == .success, line.kind != .equation else { return false }
+        return LineSyntax(source).requestsValue && line.formattedValue != nil
+    }
+
+    private func spokenError(_ message: String) -> String {
+        localized("Erreur : \(message)", en: "Error: \(message)", es: "Error: \(message)")
+    }
+
     /// The formula and its value as one phrase; a declared number is read as its value.
-    private func accessibilityLabel(index: Int, source: String, trimmed: String, isComment: Bool,
+    private func accessibilityLabel(number: Int, source: String, trimmed: String, isComment: Bool,
                                     result: EvaluatedLine?, variable: AdjustableVariable?) -> String {
-        if isComment { return "Ligne \(index + 1), note : \(trimmed)" }
+        if isComment {
+            return localized("Ligne \(number), note : \(trimmed)", en: "Line \(number), note: \(trimmed)",
+                             es: "Línea \(number), nota: \(trimmed)")
+        }
         var parts: [String] = []
         if let variable {
-            parts.append("Valeur de \(variable.name)")
+            parts.append(localized("Valeur de \(variable.name)", en: "Value of \(variable.name)", es: "Valor de \(variable.name)"))
         } else {
             var phrase = spoken(source)
             let syntax = LineSyntax(source)
             if syntax.requestsValue, let result, result.kind != .equation, result.source == source,
                let value = result.spokenResult {
-                phrase += syntax.requestsResult ? " \(value)" : " égale \(value)"
+                phrase += syntax.requestsResult ? " \(value)" : " " + spokenEqual(value)
             }
             parts.append(phrase)
         }
         if let result, let message = result.message, result.status == .error || result.source == source {
-            parts.append(result.status == .error ? "Erreur : \(message)" : message)
+            parts.append(result.status == .error ? spokenError(message) : message)
         }
+        if let result, result.source == source, let advice = result.advice?.text { parts.append(advice) }
         return parts.joined(separator: ". ")
     }
 
     private func spoken(_ source: String) -> String {
+        if speechNames != session.names || speechCache.count >= 1_000 {
+            speechCache.removeAll()
+            speechNames = session.names
+        }
         if let cached = speechCache[source] { return cached }
-        let text = MathSpeech.description(source) ?? source
-        if speechCache.count >= 1_000 { speechCache.removeAll() }
+        let text = MathSpeech.description(source, names: speechNames) ?? source
         speechCache[source] = text
         return text
     }
@@ -646,8 +744,8 @@ public final class SheetEditor {
 /// A line of the sheet as iOS shows it.
 public struct LineState: Hashable, Sendable {
     public let id: String
-    /// The position among all the lines, blank ones included: the line number is `index + 1`.
-    public let index: Int
+    /// The number the messages give this line, blank lines left out; nil while it is blank.
+    public let number: Int?
     public let source: String
     /// True while the line is edited in place.
     public let isEditing: Bool
@@ -673,10 +771,12 @@ public struct LineState: Hashable, Sendable {
     /// True when the result was computed for an earlier text of the line: iOS
     /// shows its value in secondary color until the new one arrives.
     public let isStale: Bool
-    /// The notes under the line at rest, in order.
+    /// The notes under the line at rest, in order, and the buttons under them.
     public let notes: [LineNote]
-    /// The notes under the line while it is edited.
+    public let remedies: [LineRemedy]
+    /// The same while the line is edited.
     public let editingNotes: [LineNote]
+    public let editingRemedies: [LineRemedy]
     /// The line declares a number with a ruler: a long press on its value opens it.
     public let isAdjustable: Bool
     public let variableName: String?
@@ -692,9 +792,25 @@ public struct LineNote: Hashable, Sendable {
     public let text: String
     /// `value` (tinted) or `staleValue` (secondary) while editing; `error` (red,
     /// warning icon), `equalityError` (red, cross icon), `verified` (green check),
-    /// `info` (info icon) or `dimension` (caption with a check).
+    /// `info` (info icon), `dimension` (caption with a check) or `advice` (light bulb).
     public let style: String
     public let spoken: String
+}
+
+/// Something to do about the notes of a line, as a button under them, for
+/// `SheetEditor.applyRemedy(lineId:remedyId:)`.
+public struct LineRemedy: Hashable, Sendable {
+    public let id: String
+    /// « Écrire 0,5 * m * v² » or « Voir la ligne 3 ».
+    public let title: String
+    public let spokenTitle: String
+    /// `correction`, or, for a line to show, `above` or `below`.
+    public let kind: String
+}
+
+/// The names a sheet gives a meaning to, to draw a formula as the sheet reads it.
+public struct DeclaredNames: Hashable, Sendable {
+    let names: SheetNames
 }
 
 /// The menu of a line: each field says whether, and with what, an item appears.
@@ -710,8 +826,9 @@ public struct LineMenu: Hashable, Sendable {
     public let displayUnits: [String]
     /// The unit chosen with `→`; nil for SI.
     public let currentDisplayUnit: String?
-    /// « Tracer en fonction de x » for a name the sheet does not declare.
-    public let plotFreeVariable: String?
+    /// « Tracer en fonction de x » for a name the sheet does not declare, or for the
+    /// parameter of the function on the line.
+    public let plotUndeclaredName: String?
     /// « Tracer en fonction de » with these ruler variables, when not empty.
     public let plotVariables: [PlotVariable]
     /// « Afficher la réglette ».
@@ -780,43 +897,57 @@ public struct Evaluation: Sendable {
 public struct PlotInput: Sendable {
     /// The result's name, cut after 24 characters, for the title « E en fonction de v ».
     public let resultName: String
-    /// The unit of the result's axis; nil while the result has no value.
-    public let resultUnit: String?
-    /// The result's value now, for « Valeur actuelle ».
+    /// The unit of the result's axis; nil while the result has no value of its own, as a function.
+    let resultUnit: String?
+    /// The result's value now, for « Valeur actuelle »; nil for a name that no line declares.
     public let currentResult: String?
     public let spokenCurrentResult: String?
     public let variableName: String
-    /// The unit of the variable's axis, empty for a free name.
+    /// The unit of the variable's axis, empty for a name that no line declares.
     public let variableUnit: String
-    /// The ruler's value now, marked on the plot; nil for a free name.
+    /// The ruler's value now, marked on the plot; nil for a name that no line declares.
     public let currentValue: Double?
     let job: Job?
 
     struct Job: Sendable {
         let source: String
-        let resultIndex: Int?
-        let variableIndex: Int?
-        let freeVariable: String?
+        let resultIndex: Int
+        let axis: Axis
+        /// Nil when the minimum is not below the maximum.
         let range: VariableAdjustmentRange?
     }
+
+    enum Axis: Sendable {
+        case line(Int), name(String), parameter(SheetFunction)
+    }
+}
+
+/// The interval of a plot, in the unit of the variable.
+public struct PlotInterval: Hashable, Sendable {
+    public let lowerBound: Double
+    public let upperBound: Double
 }
 
 /// The samples of a plot, in runs without gaps: draw each segment as its own
 /// line, and a segment of one point as a dot.
 public struct PlotData: Sendable {
     /// Why there is nothing to draw: `missingLine` (a line is gone, or the variable
-    /// is no longer a number), `noRange` (no valid interval) or `undefined` (no value
-    /// in the interval). Nil when there are segments.
+    /// is no longer a number), `emptyInterval` (the minimum is not below the maximum) or
+    /// `undefined` (no value in the interval). Nil when there are segments.
     public let failure: String?
     /// The interval the horizontal axis covers.
     public let lowerBound: Double
     public let upperBound: Double
+    /// The unit of the result's axis, empty without a unit.
+    public let resultUnit: String
     public let segments: [PlotSegment]
 
-    init(failure: String?, lowerBound: Double = 0, upperBound: Double = 1, segments: [PlotSegment] = []) {
+    init(failure: String?, lowerBound: Double = 0, upperBound: Double = 1, resultUnit: String = "",
+         segments: [PlotSegment] = []) {
         self.failure = failure
         self.lowerBound = lowerBound
         self.upperBound = upperBound
+        self.resultUnit = resultUnit
         self.segments = segments
     }
 }

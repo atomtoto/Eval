@@ -1,6 +1,6 @@
 package com.atom.eval.sheets
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,13 +14,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.atom.eval.ui.icons.MaterialSymbols as Icons
+import com.atom.eval.ui.icons.MaterialSymbols.AutoMirrored.Outlined.HelpOutline
 import com.atom.eval.ui.icons.MaterialSymbols.AutoMirrored.Outlined.LibraryBooks
 import com.atom.eval.ui.icons.MaterialSymbols.Filled.Add
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Delete
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Description
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.DriveFileRenameOutline
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.FileCopy
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.MoreVert
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Settings
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Share
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -35,20 +40,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -56,15 +60,13 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Settings
-import androidx.compose.runtime.saveable.rememberSaveable
-import com.atom.eval.ui.icons.MaterialSymbols.AutoMirrored.Outlined.HelpOutline
 import com.atom.eval.R
 import com.atom.eval.help.HelpDialog
 import com.atom.eval.settings.SettingsDialog
 import com.atom.eval.ui.EmptyState
 import com.atom.eval.ui.NoSearchResults
 import com.atom.eval.ui.SearchField
+import com.atom.eval.ui.SwipeToDelete
 import com.atom.eval.ui.relativeDate
 import kotlinx.coroutines.delay
 
@@ -92,9 +94,11 @@ fun SheetListPane(
     snackbarHostState: SnackbarHostState,
     onCreate: () -> Unit,
     onShowExamples: () -> Unit,
+    onShowDeleted: () -> Unit,
     actions: SheetRowActions,
 ) {
     val listState = rememberLazyListState()
+    var showsUnreadable by rememberSaveable { mutableStateOf(false) }
     // Relative dates move on every minute, and at once after a change.
     val now by produceState(System.currentTimeMillis(), state.rows) {
         while (true) {
@@ -114,16 +118,12 @@ fun SheetListPane(
                             contentDescription = stringResource(R.string.new_from_example),
                         )
                     }
-                    var showsSettings by rememberSaveable { mutableStateOf(false) }
-                    IconButton(onClick = { showsSettings = true }) {
-                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
-                    }
-                    if (showsSettings) SettingsDialog { showsSettings = false }
                     var showsHelp by rememberSaveable { mutableStateOf(false) }
                     IconButton(onClick = { showsHelp = true }) {
                         Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = stringResource(R.string.help))
                     }
                     if (showsHelp) HelpDialog { showsHelp = false }
+                    ListMenu(onShowDeleted)
                 },
             )
         },
@@ -145,6 +145,17 @@ fun SheetListPane(
                 placeholder = stringResource(R.string.search_sheets),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
             )
+            if (state.unreadableCount > 0 && query.isEmpty()) {
+                ListItem(
+                    headlineContent = {
+                        Text(pluralStringResource(R.plurals.unreadable_sheets, state.unreadableCount, state.unreadableCount))
+                    },
+                    leadingContent = {
+                        Icon(Icons.Outlined.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                    },
+                    modifier = Modifier.clickable { showsUnreadable = true },
+                )
+            }
             when {
                 state.isLibraryEmpty -> EmptyState(
                     icon = Icons.Outlined.Description,
@@ -172,6 +183,40 @@ fun SheetListPane(
             }
         }
     }
+
+    if (showsUnreadable) {
+        AlertDialog(
+            onDismissRequest = { showsUnreadable = false },
+            title = { Text(stringResource(R.string.unreadable_sheets_title)) },
+            text = { Text(stringResource(R.string.unreadable_sheets_message)) },
+            confirmButton = { TextButton(onClick = { showsUnreadable = false }) { Text(stringResource(R.string.ok)) } },
+        )
+    }
+}
+
+/** What the list offers less often: « Supprimées récemment » and « Réglages ». */
+@Composable
+private fun ListMenu(onShowDeleted: () -> Unit) {
+    var isExpanded by remember { mutableStateOf(false) }
+    var showsSettings by rememberSaveable { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { isExpanded = true }) {
+            Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.list_options))
+        }
+        DropdownMenu(expanded = isExpanded, onDismissRequest = { isExpanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.recently_deleted)) },
+                leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
+                onClick = { isExpanded = false; onShowDeleted() },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.settings)) },
+                leadingIcon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
+                onClick = { isExpanded = false; showsSettings = true },
+            )
+        }
+    }
+    if (showsSettings) SettingsDialog { showsSettings = false }
 }
 
 @Composable
@@ -183,32 +228,13 @@ private fun SheetRow(
     modifier: Modifier = Modifier,
 ) {
     var showsMenu by remember { mutableStateOf(false) }
-    val dismissState = rememberSwipeToDismissBoxState()
     val renameLabel = stringResource(R.string.rename)
     val duplicateLabel = stringResource(R.string.duplicate)
     val shareLabel = stringResource(R.string.share)
     val deleteLabel = stringResource(R.string.delete)
 
     // Swiping toward the start deletes, as on iOS; Annuler then brings the sheet back.
-    SwipeToDismissBox(
-        state = dismissState,
-        backgroundContent = {
-            if (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.error)
-                        .padding(horizontal = 24.dp),
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onError)
-                }
-            }
-        },
-        modifier = modifier,
-        enableDismissFromStartToEnd = false,
-        onDismiss = { actions.delete(row) },
-    ) {
+    SwipeToDelete(onDelete = { actions.delete(row) }, modifier = modifier) {
         Box {
             ListItem(
                 headlineContent = {

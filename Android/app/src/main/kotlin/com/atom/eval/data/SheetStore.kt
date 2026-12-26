@@ -18,8 +18,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** A constant or unit of Références added to a sheet, announced and shown as on iOS. */
-data class SheetInsertion(val sheetId: String, val lineNumber: Int, val name: String, val id: Long)
+/** Why the app shows « Enregistrement impossible ». */
+enum class StorageProblem {
+    /** Nothing can be saved since the launch: the sheets live in memory only. */
+    Unavailable,
+    /** The latest changes could not be written; the app tries again by itself. */
+    WriteFailed,
+}
+
+/** A constant or unit of Références added to a sheet, told with « Voir », as on iOS. */
+data class SheetAddition(val sheetId: String, val sheetTitle: String, val name: String)
 
 /**
  * The sheets of this device, opened once for the whole app. The library is read
@@ -36,10 +44,12 @@ class SheetStore(context: Context) {
     private val preferences = appContext.getSharedPreferences("app", Context.MODE_PRIVATE)
     private val _library = MutableStateFlow<SheetLibrary?>(null)
     private val _changes = MutableStateFlow(0L)
-    private val _storageProblem = MutableStateFlow<String?>(null)
-    private val _referenceInsertion = MutableStateFlow<SheetInsertion?>(null)
-    private val _openSheetRequest = MutableStateFlow<String?>(null)
+    private val _outsideChanges = MutableStateFlow(0L)
+    private val _storageProblem = MutableStateFlow<StorageProblem?>(null)
+    private val _sheetRequest = MutableStateFlow<String?>(null)
     private var pendingWrite: Job? = null
+    /** A failure is told once, until a write succeeds. */
+    private var hasToldFailure = false
 
     /** Null while the sheets are read, a moment at launch. */
     val library: StateFlow<SheetLibrary?> = _library.asStateFlow()
@@ -47,14 +57,13 @@ class SheetStore(context: Context) {
     /** Counts the calls to [changed]: screens read the library again when it moves. */
     val changes: StateFlow<Long> = _changes.asStateFlow()
 
-    /** The message of « Enregistrement impossible », when sheets can only live in memory. */
-    val storageProblem: StateFlow<String?> = _storageProblem.asStateFlow()
+    /** Counts the changes that an open sheet did not make itself, such as its new title in the list. */
+    val outsideChanges: StateFlow<Long> = _outsideChanges.asStateFlow()
 
-    /** Set by « Ajouter à la feuille » in Références, read once by the app root. */
-    val referenceInsertion: StateFlow<SheetInsertion?> = _referenceInsertion.asStateFlow()
+    val storageProblem: StateFlow<StorageProblem?> = _storageProblem.asStateFlow()
 
-    /** A sheet the Calcul tab opens, set by « Ajouter à la feuille » in Références. */
-    val openSheetRequest: StateFlow<String?> = _openSheetRequest.asStateFlow()
+    /** A sheet to show in the Calcul tab, until [sheetRequestShown]. */
+    val sheetRequest: StateFlow<String?> = _sheetRequest.asStateFlow()
 
     /** The sheet the app last showed, restored at the next launch as iOS @SceneStorage. */
     var lastOpenedSheetId: String?
@@ -66,7 +75,7 @@ class SheetStore(context: Context) {
             val library = withContext(Dispatchers.IO) {
                 SheetLibrary(File(appContext.filesDir, "Sheets").path)
             }
-            _storageProblem.value = library.storageProblem
+            if (library.isStorageUnavailable) tell(StorageProblem.Unavailable)
             _library.value = library
         }
     }
@@ -82,12 +91,13 @@ class SheetStore(context: Context) {
     fun changed() {
         _changes.update { it + 1 }
         val library = _library.value ?: return
-        if (!library.hasPendingWrites) return
-        pendingWrite?.cancel()
-        pendingWrite = scope.launch {
-            delay(SheetLibrary.writeDelayMillis)
-            write(library)
-        }
+        if (library.hasPendingWrites) scheduleWrite(library, SheetLibrary.writeDelayMillis)
+    }
+
+    /** [changed], for a change that the screen of an open sheet cannot know of. */
+    fun changedOutside() {
+        _outsideChanges.update { it + 1 }
+        changed()
     }
 
     /** Writes the pending changes now, when the app leaves the foreground. */
@@ -98,36 +108,62 @@ class SheetStore(context: Context) {
     }
 
     fun dismissStorageProblem() {
-        _library.value?.dismissStorageProblem()
         _storageProblem.value = null
     }
 
-    /**
-     * « Ajouter à la feuille », from Références: appends a line that asks for the value
-     * of [symbol] to the sheet being shown, else the most recent one, else a new sheet,
-     * as on iOS. The Calcul tab opens that sheet and the app announces the addition.
-     */
-    fun addReferenceToSheet(symbol: String, name: String) {
+    /** Opens every sheet again, in the language that the engine now has. */
+    fun readAgain() {
         val library = _library.value ?: return
-        val target = library.mostRecentSheetId ?: library.createSheet()
-        val editor = library.openEditor(target) ?: return
-        val lineId = editor.appendFormula(symbol)
-        changed()
-        val lineNumber = lineId?.let { id -> editor.lines().indexOfFirst { it.id == id } + 1 } ?: 0
-        _referenceInsertion.value = SheetInsertion(target, lineNumber, name, _changes.value)
-        _openSheetRequest.value = target
+        library.closeEditors()
+        changedOutside()
     }
 
-    /** Called once the app has shown the sheet and announced the insertion. */
-    fun consumeReferenceInsertion() {
-        _referenceInsertion.value = null
+    /**
+     * « Ajouter à la feuille », from Références: appends a line that asks for the value of
+     * [symbol] to the sheet last shown, else to the most recent one, else to a new sheet.
+     */
+    fun addReferenceToSheet(symbol: String, name: String): SheetAddition? {
+        val library = _library.value ?: return null
+        val target = lastOpenedSheetId?.takeIf(library::contains) ?: library.mostRecentSheetId ?: library.createSheet()
+        val editor = library.openEditor(target) ?: return null
+        editor.appendFormula(symbol)
+        changedOutside()
+        return SheetAddition(target, editor.title, name)
     }
 
-    /** A write that has started finishes, even if a newer change cancels its job. */
+    /** Asks the Calcul tab to show a sheet, as « Voir » after « Ajouter à la feuille ». */
+    fun requestSheet(id: String) {
+        _sheetRequest.value = id
+    }
+
+    fun sheetRequestShown() {
+        _sheetRequest.value = null
+    }
+
+    private fun scheduleWrite(library: SheetLibrary, delayMillis: Long) {
+        pendingWrite?.cancel()
+        pendingWrite = scope.launch {
+            delay(delayMillis)
+            write(library)
+        }
+    }
+
+    /** A write that has started finishes, even if a newer change cancels its job. A failed one is tried again. */
     private suspend fun write(library: SheetLibrary) {
-        val written = withContext(Dispatchers.IO + NonCancellable) { library.flush() }
-        // iOS only logs a failed write: the next change tries again.
-        if (!written) Log.w("Eval", "A sheet could not be written")
+        if (withContext(Dispatchers.IO + NonCancellable) { library.flush() }) {
+            hasToldFailure = false
+            if (_storageProblem.value == StorageProblem.WriteFailed) _storageProblem.value = null
+        } else {
+            Log.w("Eval", "A sheet could not be written")
+            tell(StorageProblem.WriteFailed)
+            scheduleWrite(library, library.retryDelayMillis)
+        }
+    }
+
+    private fun tell(problem: StorageProblem) {
+        if (hasToldFailure) return
+        hasToldFailure = true
+        _storageProblem.value = problem
     }
 
     private companion object {

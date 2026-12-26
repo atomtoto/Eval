@@ -1,304 +1,388 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Eval is written in French, as on iOS: the wording follows EvalApp/Localizable.xcstrings, and values-es translates it to Spanish. -->
+<!-- English, the default language. The wording follows EvalApp/Localizable.xcstrings, with the labels in sentence case, as Android writes them; values-fr and values-es translate it. -->
 <resources>
+    <!-- Eval -->
     <string name="app_name">Eval</string>
+    <string name="language_code">en</string>
 
     <!-- Tabs -->
-    <string name="tab_calculation">Calcul</string>
-    <string name="tab_references">Références</string>
+    <string name="tab_calculation">Calculate</string>
+    <string name="tab_references">Reference</string>
 
     <!-- Shared -->
-    <string name="back">Retour</string>
-    <string name="cancel">Annuler</string>
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
     <string name="ok">OK</string>
-    <string name="clear_search">Effacer la recherche</string>
-    <string name="no_results">Aucun résultat pour « %1$s »</string>
-    <string name="no_results_message">Vérifiez l’orthographe ou lancez une nouvelle recherche.</string>
-    <string name="copied">Copié</string>
-    <string name="storage_problem_title">Enregistrement impossible</string>
+    <string name="close">Close</string>
+    <string name="done">Done</string>
+    <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
+    <string name="delete">Delete</string>
+    <string name="duplicate">Duplicate</string>
+    <string name="share">Share</string>
+    <string name="rename">Rename</string>
+    <string name="edit">Edit</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="copied">Copied</string>
+    <string name="clear_search">Clear search</string>
+    <string name="no_results">No results for “%1$s”</string>
+    <string name="no_results_message">Check the spelling or try a new search.</string>
+
+    <!-- Storage -->
+    <string name="storage_unavailable_title">Unable to save</string>
+    <string name="storage_unavailable_message">Eval cannot save your sheets on this device. They will be lost when the app closes. Free up some storage, then open Eval again.</string>
+    <string name="write_failed_title">Unsaved changes</string>
+    <string name="write_failed_message">Your latest changes could not be saved. They stay in Eval as long as the app is open, and saving is tried again automatically. Free up storage space on the device.</string>
 
     <!-- Sheet list -->
-    <string name="sheets_title">Feuilles</string>
-    <string name="search_sheets">Rechercher dans les feuilles</string>
-    <string name="new_sheet">Nouvelle feuille</string>
-    <string name="new_from_example">Nouvelle à partir d’un exemple</string>
-    <string name="no_sheet">Aucune feuille</string>
-    <string name="no_sheet_list_message">Créez une feuille pour commencer un calcul.</string>
-    <string name="no_sheet_selected_message">Créez une feuille ou choisissez-en une.</string>
-    <string name="sheet_actions">Actions de la feuille</string>
-    <string name="rename">Renommer</string>
-    <string name="duplicate">Dupliquer</string>
-    <string name="share">Partager</string>
-    <string name="delete">Supprimer</string>
-    <string name="sheet_deleted">« %1$s » supprimée</string>
+    <string name="sheets_title">Sheets</string>
+    <string name="search_sheets">Search sheets</string>
+    <string name="new_sheet">New sheet</string>
+    <string name="new_from_example">New from example</string>
+    <string name="no_sheet">No sheets</string>
+    <string name="no_sheet_list_message">Create a sheet to start calculating.</string>
+    <string name="no_sheet_selected_message">Create a sheet or choose one.</string>
+    <string name="sheet_actions">Sheet actions</string>
+    <string name="list_options">List options</string>
+    <string name="sheet_deleted">“%1$s” deleted</string>
+    <plurals name="unreadable_sheets">
+        <item quantity="one">%d unreadable sheet</item>
+        <item quantity="other">%d unreadable sheets</item>
+    </plurals>
+    <string name="unreadable_sheets_title">Unreadable sheets</string>
+    <string name="unreadable_sheets_message">These sheets could not be opened. Their files are kept as they are. A sheet written by a later version of Eval will open once the app is updated.</string>
+
+    <!-- Recently deleted -->
+    <string name="recently_deleted">Recently deleted</string>
+    <string name="restore">Restore</string>
+    <string name="sheet_restored">Sheet restored.</string>
+    <string name="delete_permanently">Delete permanently</string>
+    <string name="delete_permanently_title">Delete permanently?</string>
+    <plurals name="delete_permanently_message">
+        <item quantity="one">%d sheet will be erased from this device. This cannot be undone.</item>
+        <item quantity="other">%d sheets will be erased from this device. This cannot be undone.</item>
+    </plurals>
+    <string name="delete_all">Delete all</string>
+    <string name="no_deleted_sheet">No deleted sheets</string>
+    <string name="no_deleted_sheet_message">Deleted sheets are kept here for 30 days.</string>
+    <string name="deleted_sheets_footer">Deleted sheets are kept for 30 days. What a cleared sheet held is kept here too.</string>
+    <plurals name="days_left">
+        <item quantity="one">%d day left</item>
+        <item quantity="other">%d days left</item>
+    </plurals>
 
     <!-- Rename -->
-    <string name="rename_sheet">Renommer la feuille</string>
-    <string name="sheet_title_field">Titre</string>
-    <string name="rename_message">Laissez le titre vide pour nommer la feuille d’après sa première note.</string>
-
-    <!-- Sheet -->
-    <string name="sheet_subject">Feuille Eval</string>
-    <string name="empty_sheet">Feuille vide</string>
-    <string name="empty_sheet_message">Écrivez une formule ou partez d’un exemple.</string>
+    <string name="rename_sheet">Rename sheet</string>
+    <string name="sheet_title_field">Title</string>
+    <string name="rename_message">Leave the title empty to name the sheet after its first note.</string>
 
     <!-- References -->
-    <string name="references_title">Références</string>
-    <string name="reference_kind">Référence</string>
-    <string name="constants">Constantes</string>
-    <string name="units">Unités</string>
-    <string name="search_references">Nom, symbole ou domaine</string>
-    <string name="domain">Domaine</string>
-    <string name="all_domains">Tous les domaines</string>
-    <string name="recognized_units">Unités reconnues</string>
+    <string name="reference_kind">Reference</string>
+    <string name="constants">Constants</string>
+    <string name="units">Units</string>
+    <string name="search_references">Name, symbol or topic</string>
+    <string name="domain">Topic</string>
+    <string name="all_domains">All topics</string>
+    <string name="recognized_units">Recognized units</string>
     <plurals name="constant_count">
-        <item quantity="one">%d constante</item>
-        <item quantity="many">%d constantes</item>
-        <item quantity="other">%d constantes</item>
+        <item quantity="one">%d constant</item>
+        <item quantity="other">%d constants</item>
     </plurals>
-    <string name="constants_footer_offline">Les valeurs de référence sont incluses dans l’application et disponibles hors ligne. Chaque constante précise sa nature et sa source.</string>
-    <string name="constants_footer_case">Les symboles respectent la casse : g et G représentent deux constantes différentes. Une variable déclarée a priorité sur une constante.</string>
-    <string name="units_footer_spacing">Séparez la valeur de son unité par un espace : 7,2 m/s². Combinez les unités avec des opérateurs sans espaces : kg*m/s². Utilisez K pour une température absolue.</string>
-    <string name="units_footer_conversion">Pour afficher un résultat dans une autre unité, ajoutez → et l’unité en fin de ligne : E → kWh. Les préfixes SI (k, m, µ…) s’ajoutent aux unités qui les acceptent.</string>
-    <string name="units_footer_names">Les lettres t, d, a et u ne sont pas des unités : elles restent libres comme noms de variables. Pour une durée, écrivez s, min, h, jour ou an.</string>
-    <string name="choose_constant">Touchez une constante pour consulter sa valeur, sa nature et sa source.</string>
-    <string name="copy_value">Copier la valeur</string>
-    <string name="copy_identifier">Copier l’identifiant</string>
-    <string name="copy_symbol">Copier le symbole</string>
-    <string name="constant_value">Valeur</string>
-    <string name="constant_input">Saisie</string>
-    <string name="constant_aliases">Alias</string>
+    <string name="constants_footer_offline">The reference values are included in the app and available offline. Each constant states its nature and its source.</string>
+    <string name="constants_footer_case">Symbols are case-sensitive: g and G are two different constants. A declared variable takes priority over a constant.</string>
+    <string name="units_footer_spacing">Separate a value from its unit with a space: 7.2 m/s². Combine units with operators without spaces: kg*m/s². A temperature is written in K, °C or °F.</string>
+    <string name="units_footer_conversion">To show a result in another unit, add → and the unit at the end of the line: E → kWh. SI prefixes (k, m, µ…) can be added to the units that accept them.</string>
+    <string name="units_footer_names">The letters t, d, a and u are not units: they stay free as variable names. For a duration, write s, min, h, day or yr.</string>
+    <string name="choose_constant">Tap a constant to see its value, its nature and its source.</string>
+    <string name="copy_value">Copy value</string>
+    <string name="copy_identifier">Copy identifier</string>
+    <string name="copy_symbol">Copy symbol</string>
+    <string name="constant_value">Value</string>
+    <string name="constant_input">Input</string>
+    <string name="constant_aliases">Aliases</string>
     <string name="constant_nature">Nature</string>
     <string name="constant_source">Source</string>
-    <string name="constant_source_link">Source : %1$s</string>
+    <string name="constant_source_link">Source: %1$s</string>
+    <string name="add_to_sheet">Add to sheet</string>
+    <string name="added_to_sheet">Added to “%1$s”: %2$s</string>
+    <string name="show_added_line">Show</string>
 
     <!-- Sheet -->
-    <string name="edit_as_text">Modifier en texte…</string>
-    <string name="text_editor_title">Modifier en texte</string>
-    <string name="text_editor_field">Feuille de formules</string>
-    <string name="text_editor_footer">Une ligne par formule ou variable. Terminez une ligne par = pour afficher sa valeur. Les unités suivent les valeurs, séparées par un espace.</string>
-    <string name="add_to_sheet">Ajouter à la feuille</string>
-    <string name="added_to_sheet">Ajouté à la feuille, ligne %1$d : %2$s</string>
-    <string name="undo">Annuler</string>
-    <string name="redo">Rétablir</string>
-    <string name="undo_action">Annuler %1$s</string>
-    <string name="redo_action">Rétablir %1$s</string>
-    <string name="sheet_more_actions">Actions de la feuille</string>
-    <string name="share_sheet">Partager la feuille</string>
-    <string name="share_without_results">Partager sans les résultats</string>
-    <string name="reorder">Réorganiser</string>
-    <string name="done">Terminé</string>
-    <string name="move_up">Monter</string>
-    <string name="move_down">Descendre</string>
-    <string name="clear_sheet">Effacer la feuille…</string>
-    <string name="clear_sheet_title">Effacer la feuille ?</string>
-    <string name="clear_sheet_message">Toutes les lignes seront supprimées. Annuler les rétablit.</string>
-    <string name="clear">Effacer</string>
-    <string name="new_line">Nouvelle ligne</string>
-    <string name="add_line">Ajouter une ligne</string>
-    <string name="line_field">Ligne</string>
-    <string name="evaluating">Calcul en cours</string>
-    <string name="recognized_constants">Constantes reconnues</string>
-    <string name="symbols_read_as_units">Symboles lus comme des unités</string>
-    <string name="symbols_read_as_units_footer">Si ce sont des variables, déclarez-les dans la feuille.</string>
-    <string name="simplify">Simplifier</string>
-    <string name="copy_line">Copier la ligne</string>
-    <string name="copy_formula">Copier la formule</string>
-    <string name="share_result">Partager le résultat</string>
-    <string name="show_in">Afficher en</string>
-    <string name="si_units">Unités SI</string>
-    <string name="edit">Modifier</string>
-    <string name="line_actions">Actions de la ligne</string>
+    <string name="sheet_subject">Eval sheet</string>
+    <string name="empty_sheet">Empty sheet</string>
+    <string name="empty_sheet_message">Write a formula or start from an example.</string>
+    <string name="start_from_example">Start from an example</string>
+    <string name="add_formula">Add formula</string>
+    <string name="undo_action">Undo %1$s</string>
+    <string name="redo_action">Redo %1$s</string>
+    <string name="sheet_more_actions">Sheet actions</string>
+    <string name="share_sheet">Share sheet</string>
+    <string name="share_without_results">Share without results</string>
+    <string name="reorder">Reorder</string>
+    <string name="clear_sheet">Clear sheet…</string>
+    <string name="clear_sheet_title">Clear this sheet?</string>
+    <string name="clear_sheet_message">Its content stays in “Recently deleted” for 30 days.</string>
+    <string name="clear">Clear</string>
+    <string name="new_line">New line</string>
+    <string name="add_line">Add line</string>
+    <string name="recognized_constants">Recognized constants</string>
+    <string name="symbols_read_as_units">Symbols read as units</string>
+    <string name="symbols_read_as_units_footer">These symbols are not declared in the sheet and were read as units. If they are variables, declare them, for example T = 300 K.</string>
+    <string name="line_actions">Line actions</string>
+    <string name="simplify">Simplify</string>
+    <string name="copy_line">Copy line</string>
+    <string name="copy_formula">Copy formula</string>
+    <string name="share_result">Share result</string>
+    <string name="show_in">Show in</string>
+    <string name="si_units">SI units</string>
+
+    <!-- Edit as text -->
+    <string name="edit_as_text">Edit as text…</string>
+    <string name="text_editor_title">Edit as text</string>
+    <string name="text_editor_field">Formula sheet</string>
+    <string name="text_editor_footer">One line per formula or variable. End a line with = to show its value. Units follow values, separated by a space.</string>
+    <string name="discard_changes_title">Discard changes?</string>
+    <string name="discard_changes">Discard</string>
+    <string name="keep_editing">Keep editing</string>
 
     <!-- Keyboard bar -->
-    <string name="scan_formula">Scanner une formule</string>
-    <string name="insert">Insérer</string>
+    <string name="scan_formula">Scan formula</string>
+    <string name="insert">Insert</string>
+    <string name="key_equal">Equals</string>
     <string name="key_plus">Plus</string>
-    <string name="key_minus">Moins</string>
-    <string name="key_times">Multiplier</string>
-    <string name="key_parentheses">Parenthèses</string>
+    <string name="key_minus">Minus</string>
+    <string name="key_times">Multiply</string>
+    <string name="key_parentheses">Parentheses</string>
+    <string name="key_left">Left</string>
+    <string name="key_right">Right</string>
+    <string name="square_root">Square root</string>
     <string name="insert_fraction">Fraction</string>
-    <string name="insert_power">Puissance</string>
-    <string name="insert_root">Racine</string>
-    <string name="insert_equal">Égal =</string>
-    <string name="insert_divide">Diviser ÷</string>
-    <string name="insert_exponent">Exposant ^</string>
-    <string name="insert_squared">Au carré ²</string>
-    <string name="insert_cubed">Au cube ³</string>
+    <string name="insert_power">Power</string>
+    <string name="insert_root">Root</string>
+    <string name="insert_nth_root">nth root ⁿ√</string>
+    <string name="insert_divide">Divide ÷</string>
+    <string name="insert_times">Multiply ×</string>
+    <string name="insert_exponent">Exponent ^</string>
+    <string name="insert_squared">Squared ²</string>
+    <string name="insert_cubed">Cubed ³</string>
     <string name="insert_inverse">Inverse ⁻¹</string>
-    <string name="insert_degrees">Degrés (deg)</string>
-    <string name="sheet_variables">Variables de la feuille</string>
-    <string name="constants_and_units">Constantes et unités…</string>
+    <string name="insert_degrees">Degrees (deg)</string>
+    <string name="sheet_variables">Sheet variables</string>
+    <string name="constants_and_units">Constants and units…</string>
 
     <!-- Settings -->
-    <string name="settings">Réglages</string>
-    <string name="close">Fermer</string>
-    <string name="app_icon">Icône de l’app</string>
-    <string name="icon_lens">Lentille</string>
-    <string name="icon_point">Point</string>
-    <string name="icon_footer">L’icône de l’app suit la couleur d’accent.</string>
-    <string name="formula_input">Saisie des formules</string>
-    <string name="input_text">Dans la ligne (texte)</string>
-    <string name="input_math">Écriture mathématique</string>
-    <string name="formula_input_footer">Touchez une ligne pour la modifier là où elle se trouve. Dans la ligne (texte), la formule s’écrit comme E = m * c^2 et s’affiche en notation mathématique dès que vous la quittez. En écriture mathématique, elle se modifie telle qu’elle s’affiche : / crée une fraction, ^ un exposant, et toucher la formule place le curseur.</string>
-    <string name="significant_digits">Chiffres significatifs</string>
-    <string name="significant_digits_footer">Nombre de chiffres significatifs des résultats affichés. Les calculs gardent toujours toute leur précision.</string>
-    <string name="line_numbers">Numéros de ligne</string>
-    <string name="line_numbers_footer">Affiche le numéro de chaque ligne à gauche de la feuille.</string>
-    <string name="accent_color">Couleur d’accent</string>
-    <string name="accent_orange">Orange industriel</string>
-    <string name="accent_blue">Bleu</string>
-    <string name="warm_background">Fond chaud</string>
-    <string name="warm_background_footer">En mode clair, les feuilles prennent un fond crème chaud. Le mode sombre ne change pas.</string>
-    <string name="square_root">Racine carrée</string>
-    <string name="insert_nth_root">Racine n-ième ⁿ√</string>
-    <string name="insert_times">Multiplier ×</string>
-    <string name="key_left">Gauche</string>
-    <string name="key_right">Droite</string>
+    <string name="settings">Settings</string>
+    <string name="formula_input">Formula input</string>
+    <string name="input_text">In the line (text)</string>
+    <string name="input_math">Math notation</string>
+    <string name="formula_input_footer">Tap a line to edit it in place. In the line (text), a formula is written like E = m * c^2 and appears in mathematical notation as soon as you leave it. In math notation, you edit it as it is displayed: / creates a fraction, ^ an exponent, and tapping the formula places the cursor.</string>
+    <string name="significant_digits">Significant digits</string>
+    <string name="significant_digits_footer">Number of significant digits in displayed results. Calculations always keep their full precision.</string>
+    <string name="line_numbers">Line numbers</string>
+    <string name="line_numbers_footer">Shows the number of each line on the left of the sheet.</string>
+    <string name="accent_color">Accent color</string>
+    <string name="accent_orange">Industrial orange</string>
+    <string name="accent_blue">Blue</string>
+    <string name="warm_background">Warm background</string>
+    <string name="warm_background_footer">In light mode, sheets take a warm cream background. Dark mode does not change.</string>
+    <string name="app_icon">App icon</string>
+    <string name="icon_lens">Lens</string>
+    <string name="icon_point">Dot</string>
+    <string name="icon_footer">The app icon follows the accent color.</string>
 
     <!-- Ruler -->
-    <string name="show_ruler">Afficher la réglette</string>
-    <string name="ruler_settings">Réglages de la réglette</string>
-    <string name="ruler_step">Chaque cran modifie la valeur de %1$s.</string>
-    <string name="ruler_step_automatic">Chaque cran modifie la valeur de %1$s. Pas automatique.</string>
-    <string name="ruler_increase">Augmenter</string>
-    <string name="ruler_decrease">Diminuer</string>
-    <string name="ruler_automatic_step">Pas automatique</string>
-    <string name="ruler_manual_step">Pas</string>
-    <string name="plot_interval">Intervalle du graphique</string>
+    <string name="show_ruler">Show ruler</string>
+    <string name="ruler_of">Ruler for %1$s</string>
+    <string name="ruler_settings">Ruler settings</string>
+    <string name="ruler_step">Each notch changes the value by %1$s.</string>
+    <string name="ruler_step_automatic">Each notch changes the value by %1$s. Automatic step.</string>
+    <string name="ruler_increase">Increase</string>
+    <string name="ruler_decrease">Decrease</string>
+    <string name="ruler_automatic_step">Automatic step</string>
+    <string name="ruler_manual_step">Step</string>
+    <string name="plot_interval">Graph interval</string>
     <string name="plot_minimum">Minimum</string>
     <string name="plot_maximum">Maximum</string>
-    <string name="ruler_settings_invalid">Le maximum doit dépasser le minimum, et le pas être positif.</string>
-    <string name="ruler_restore">Rétablir le réglage automatique</string>
+    <string name="ruler_settings_invalid">The maximum must be above the minimum, and the step must be positive.</string>
+    <string name="ruler_restore">Restore automatic setting</string>
 
     <!-- Plots -->
-    <string name="plot_against">Tracer en fonction de</string>
-    <string name="plot_against_name">Tracer en fonction de %1$s</string>
-    <string name="plot_title">%1$s en fonction de %2$s</string>
-    <string name="plot_draw">Tracer</string>
-    <string name="plot_computing">Calcul du tracé…</string>
-    <string name="plot_touch_hint">Touchez le graphique pour lire une valeur.</string>
+    <string name="plot_against">Plot against</string>
+    <string name="plot_against_name">Plot against %1$s</string>
+    <string name="plot_title">%1$s against %2$s</string>
+    <string name="plot_draw">Plot</string>
+    <string name="plot_computing">Calculating the plot…</string>
+    <string name="plot_touch_hint">Touch the graph to read a value.</string>
+    <string name="plot_interval_invalid">Enter two numbers, the minimum smaller than the maximum.</string>
+    <string name="plot_failed">Unable to plot</string>
+    <string name="plot_missing_line">The line of the result or of the variable no longer exists, or the variable is no longer an adjustable number.</string>
+    <string name="plot_undefined">No value to show</string>
+    <string name="plot_undefined_message">The result is undefined for every value of the graph interval.</string>
 
     <!-- Scanner -->
-    <string name="scan_nothing_read">Aucune formule n’a été reconnue. Rapprochez-vous, éclairez la page et cadrez la formule.</string>
-    <string name="scan_camera_denied">Accès à la caméra refusé. Autorisez la caméra dans les réglages pour photographier une formule, ou choisissez une photo.</string>
-    <string name="scan_no_camera">Caméra indisponible. Choisissez une photo de la formule dans votre photothèque.</string>
-    <string name="open_settings">Ouvrir les réglages</string>
-    <string name="scan_reading">Lecture des formules…</string>
-    <string name="scan_hint_camera">Cadrez la formule, puis prenez la photo</string>
-    <string name="scan_hint_photo">Placez la formule dans le cadre, puis lisez-la</string>
-    <string name="scan_back_to_camera">Revenir à la caméra</string>
-    <string name="scan_choose_photo">Choisir une photo</string>
-    <string name="scan_shoot">Prendre la photo</string>
-    <string name="scan_torch">Lampe</string>
-    <string name="scan_failed">Lecture impossible</string>
-    <string name="scan_warning_title">Lecture moins fiable</string>
-    <string name="scan_warning_message">Eval lit les caractères un par un : les chiffres et les lettres sont bien reconnus, mais les fractions, les exposants et les racines le sont souvent mal. Vérifiez les lignes ajoutées à la feuille.</string>
-    <string name="scan_warning_hide">Ne plus afficher</string>
-    <string name="scan_continue">Continuer</string>
+    <string name="scan_nothing_read">No formula was recognized. Move closer, light the page and frame the formula.</string>
+    <string name="scan_photo_unreadable">This photo cannot be opened.</string>
+    <string name="scan_camera_denied">Camera access denied. Allow the camera in the settings to photograph a formula, or choose a photo.</string>
+    <string name="scan_no_camera">Camera unavailable. Choose a photo of the formula from your library.</string>
+    <string name="open_settings">Open settings</string>
+    <string name="scan_reading">Reading the formulas…</string>
+    <string name="scan_hint_camera">Frame the formula, then take the photo</string>
+    <string name="scan_hint_photo">Move and zoom the photo to frame the formula, then read it</string>
+    <string name="scan_back_to_camera">Back to camera</string>
+    <string name="scan_choose_photo">Choose photo</string>
+    <string name="scan_shoot">Take photo</string>
+    <string name="scan_read">Read formula</string>
+    <string name="scan_torch">Flashlight</string>
+    <string name="scan_failed">Unable to read</string>
+    <string name="scan_warning_title">Less reliable reading</string>
+    <string name="scan_warning_message">Eval reads characters one at a time: digits and letters are recognized well, but fractions, exponents and roots often are not. Check the lines added to the sheet.</string>
+    <string name="scan_warning_hide">Don’t show again</string>
+    <string name="scan_continue">Continue</string>
 
     <!-- Help -->
-    <string name="help">Aide</string>
-    <string name="help_title">Utiliser Eval</string>
+    <string name="help">Help</string>
+    <string name="help_title">Using Eval</string>
+    <string name="help_search">Search help</string>
 
-    <string name="help_formulas">Une feuille, toutes vos formules</string>
-    <string name="help_formulas_1">Écrivez une formule ou une déclaration par ligne. Les résultats se mettent à jour pendant la saisie.</string>
-    <string name="help_formulas_2_explanation">La formule peut précéder ses variables. Terminez une ligne par = pour afficher sa valeur : ici, d = affiche 32,4 m.</string>
-    <string name="help_formulas_3">Les variables peuvent dépendre d’autres variables. Chaque nom doit être défini une seule fois ; les dépendances circulaires sont signalées. Une note commence par # (titre) ou // (texte secondaire).</string>
-    <string name="help_sheets">Vos feuilles</string>
-    <string name="help_sheets_1">Chaque feuille est sauvegardée sur cet appareil. La liste Feuilles présente la plus récente en premier ; cherchez-y un titre ou une formule. Sans titre choisi, une feuille porte le nom de sa première note.</string>
-    <string name="help_sheets_2">Nouvelle feuille crée une feuille vide. Le bouton des exemples propose des feuilles de mécanique, d’électricité, d’optique, de thermodynamique, de physique quantique, d’astronomie et de méthode : un exemple s’ouvre toujours dans une nouvelle feuille, sans remplacer votre travail.</string>
-    <string name="help_sheets_3">Maintenez une feuille dans la liste pour la renommer, la dupliquer, la partager ou la supprimer. Glissez-la vers la gauche pour la supprimer ; Annuler, en bas de l’écran, la rétablit pendant quelques secondes.</string>
-    <string name="help_sheets_4">Pour renommer la feuille ouverte, touchez son titre en haut de l’écran.</string>
-    <string name="help_input">Écrire une formule</string>
-    <string name="help_input_1">Touchez une ligne pour la modifier là où elle se trouve, ou Nouvelle ligne (ou +) pour en ajouter une. Retour valide la ligne et en crée une nouvelle en dessous. La valeur se met à jour pendant la saisie. Touchez en dehors des lignes, ou Terminé, pour finir.</string>
-    <string name="help_input_2">Au-dessus du clavier, la barre insère + − × et des parenthèses à l’endroit du curseur. Son menu Insérer propose les modèles Fraction, Puissance et Racine, qui entourent la sélection, ainsi que =, ÷, ^, ², ³, ⁻¹, π, deg, les variables de la feuille, ou ouvre Constantes et unités…. Terminé ferme le clavier.</string>
-    <string name="help_input_3">Avec le réglage Écriture mathématique, la ligne se modifie telle qu’elle s’affiche. / fait du terme qui précède le numérateur d’une fraction, ^ ouvre un exposant. La barre propose xⁿ (exposant), √ (racine carrée), ◀ et ▶ pour déplacer le curseur, et son menu Insérer ajoute Fraction, Racine n-ième, ², ⁻¹, Monter, Descendre, =, ×, π, deg, les variables de la feuille et Constantes et unités…. Touchez la formule pour placer le curseur ; un cadre pointillé marque une case vide. L’effacement entre dans une fraction ou une racine, puis la défait quand elle est vide. Les flèches d’un clavier physique déplacent aussi le curseur.</string>
-    <string name="help_input_4">Modifier en texte, dans le menu de la feuille, ouvre toute la feuille dans un seul champ. Nouvelle à partir d’un exemple, dans le même menu, crée une feuille d’après un exemple.</string>
-    <string name="help_input_5">Les Réglages, dans le menu de la feuille ou avec le bouton engrenage de la liste des feuilles, choisissent la saisie des formules, le nombre de chiffres significatifs, les numéros de ligne, la couleur d’accent (orange industriel par défaut, ou bleu), le fond chaud des feuilles en mode clair et le style de l’icône de l’app (Lentille ou Point), qui suit la couleur d’accent.</string>
-    <string name="help_result">Afficher un résultat</string>
-    <string name="help_result_1_explanation">Une ligne terminée par = affiche sa valeur sur la même ligne : E = 1000 J, et m * v = 400 kg·m·s⁻¹. Écrire E = 0,5 * m * v² = définit E et affiche sa valeur d’un seul coup.</string>
-    <string name="help_result_2">Une ligne avec une conversion (→ km/h) ou une inconnue (v = ? m/s) affiche toujours sa valeur. Une égalité (==) affiche son verdict. Les autres lignes sont calculées sans afficher de valeur ; leurs erreurs restent signalées sous la ligne.</string>
-    <string name="help_result_3">Maintenez une ligne pour copier sa valeur, la partager, changer son unité ou la tracer.</string>
-    <string name="help_units">Valeurs et unités</string>
-    <string name="help_units_1_explanation">Les unités sont converties en SI : le résultat est 40 m.</string>
-    <string name="help_units_2">La virgule et le point sont acceptés pour les décimales. La notation scientifique s’écrit 1,5e-3. Les nombres s’affichent sans séparateur de milliers : 1000 J. Les noms et symboles respectent les majuscules.</string>
-    <string name="help_units_3">Séparez la valeur et son unité par un espace : 5 m désigne le mètre même si m est aussi une variable. Pour les unités composées, gardez les opérateurs sans espaces : 2 kg*m/s². Dans une formule, utilisez * entre les variables et espacez les opérateurs autour d’une quantité : 2 m/s² * m.</string>
-    <string name="help_units_4">Une valeur sans unité est sans dimension. Pour vérifier une formule physique, attribuez les unités aux grandeurs concernées. Utilisez le kelvin : °C et °F ne sont pas pris en charge.</string>
-    <string name="help_units_5" formatted="false">Eval connaît aussi atm, Torr, mmHg, mbar, hPa, cal, kcal, Wh, kWh, Ah, Å, ly, pc, ft, mi, Da, lb, jour, an, tr, rpm, %, ppm, ml, cl, kohm… La liste complète se trouve dans Références › Unités.</string>
-    <string name="help_units_6">Les noms t, d, a, u, j, in, kn, psi et G ne sont pas des unités : vous pouvez les utiliser comme variables. Si Eval lit un symbole non déclaré comme une unité (par exemple T comme tesla), il le signale dans Symboles lus comme des unités ; déclarez-le pour en faire une variable.</string>
-    <string name="help_display">Convertir l’affichage</string>
-    <string name="help_display_1_explanation">Écrit à la fin de la ligne, → (ou -&gt;) convertit le résultat : 72 km/h. Les variables restent en SI.</string>
-    <string name="help_display_2_explanation">Le résultat s’affiche en 0,510999 MeV.</string>
-    <string name="help_display_3">Maintenez une ligne et choisissez Afficher en : Eval écrit la flèche pour vous. Unités SI la retire. Le résultat et la valeur copiée suivent l’unité choisie.</string>
-    <string name="help_display_4">Une fréquence en s⁻¹ s’affiche s⁻¹ ; choisissez → Hz, → rad/s ou → tr/min selon l’usage. Les cibles sont des unités ou des constantes, jamais des variables de la feuille : m, h et g désignent donc le mètre, l’heure et le gramme.</string>
-    <string name="help_functions">Fonctions et opérations</string>
-    <string name="help_functions_1_label">Arithmétique</string>
-    <string name="help_functions_2_label">Écriture</string>
-    <string name="help_functions_3_label">Racines, exponentielles</string>
-    <string name="help_functions_4_label">Trigonométrie</string>
-    <string name="help_functions_5_label">Autres</string>
-    <string name="help_functions_6_explanation">Les résultats sont 3 m, 0,5 et 6,28319. Les angles sont en radians par défaut ; deg ou ° permet de saisir des degrés. Les fonctions trigonométriques et logarithmiques exigent un argument sans dimension.</string>
-    <string name="help_functions_7_explanation">Une fonction à plusieurs arguments les sépare par un point-virgule, car la virgule est décimale : le résultat est 3. min, max, root(x; n), log(x; base) et atan2(y; x) fonctionnent ainsi.</string>
-    <string name="help_functions_8_explanation">Les fonctions trigonométriques inverses renvoient des radians ; → ° affiche 30°.</string>
-    <string name="help_functions_9">min seul reste la minute : 5 min vaut 300 s. Un nom de fonction peut être une variable (max = 10 m) : c’est un appel seulement suivi de ( comme dans max(a; b).</string>
-    <string name="help_percent">Pourcentage et factorielle</string>
-    <string name="help_percent_1_explanation" formatted="false">35 % vaut 0,35 : le résultat est 30 W. 0,35 -&gt; % affiche 35 %.</string>
-    <string name="help_percent_2_explanation">La factorielle d’un entier de 0 à 170 : le résultat est 720.</string>
-    <string name="help_equation">Résoudre une équation</string>
-    <string name="help_equation_1_explanation">Écrivez l’équation, puis le nom cherché suivi de = : x = affiche (−1 ± √10)/3 ≈ 0,720759 ; −1,38743.</string>
-    <string name="help_equation_2">Jusqu’au degré 2, les solutions d’un polynôme s’affichent sous forme exacte, puis en décimales ; au-delà, et pour les autres équations (exp, sin, racines…), elles sont cherchées numériquement. Les unités sont respectées : avec m = 80 kg et 1000 J = 0,5 * m * v^2, v = affiche −5 m·s⁻¹ ; 5 m·s⁻¹. Le nom cherché ne doit être ni déclaré, ni une constante, ni une unité, et une seule équation doit le contenir. Les autres lignes utilisent la plus petite solution positive.</string>
-    <string name="help_equation_3_explanation">v = ? m/s déclare une inconnue avec son unité : Eval la cherche numériquement. Ici v vaut 5 m/s, avec la note « Autre solution : −5 m/s. », et la relation est vérifiée.</string>
-    <string name="help_simplify">Simplifier une formule</string>
-    <string name="help_simplify_1_explanation">Maintenez la ligne : Simplifier, en tête du menu, montre sa forme simplifiée, E = v², et réécrit la ligne ; Annuler la rétablit.</string>
-    <string name="help_simplify_2">Eval calcule les nombres exactement, regroupe les termes semblables (2x + 3x → 5x), simplifie les facteurs communs, fusionne les puissances, réduit les racines (√12 → 2√3) et les fractions (x² − 1)/(x − 1) → x + 1, et développe quand le résultat est plus court. Une formule déjà simple n’affiche pas de proposition.</string>
-    <string name="help_scan">Scanner une formule</string>
-    <string name="help_scan_1">Dans le menu de la feuille, choisissez Scanner une formule ; pendant la saisie d’une ligne, le bouton scanner de la barre au-dessus du clavier l’ouvre aussi. Cadrez la formule, pincez pour zoomer, puis touchez le déclencheur. Le bouton photothèque lit une photo avec le même cadre, et la lampe éclaire la page.</string>
-    <string name="help_scan_2">Seul le contenu du cadre est lu, sur l’appareil : l’image n’est ni conservée ni envoyée. Les lignes reconnues s’ajoutent à la fin de la feuille, ou sous la ligne en cours si le scanner a été ouvert depuis la barre du clavier ; Annuler les retire. Les exposants et les fractions sont reconnus d’après leur position, souvent mal : vérifiez les lignes ajoutées.</string>
-    <string name="help_ruler">Ajuster une variable en glissant</string>
-    <string name="help_ruler_1">La valeur d’une déclaration numérique, comme 7,2 m/s² dans a = 7,2 m/s², est teintée. Maintenez-la : sa réglette apparaît en bas de l’écran, avec la valeur en toutes lettres. Comme la molette de Photos, les graduations suivent le doigt : glissez vers la gauche pour augmenter la valeur, vers la droite pour la diminuer. La réglette n’a pas de bornes : elle passe par zéro, dans les valeurs négatives, et va aussi loin que vous glissez.</string>
-    <string name="help_ruler_2">Le pas suit automatiquement la précision saisie : 6 avance de 1, 8,2 de 0,1 et 8,25 de 0,01. Cette précision est conservée en glissant, même lorsque la valeur atteint un entier.</string>
-    <string name="help_ruler_3">Le bouton de réglage de la réglette permet de choisir un pas manuel en désactivant Pas automatique, et l’intervalle du graphique. Les réglages sont sauvegardés avec la feuille. Les unités et les commentaires sont conservés ; une valeur en km/h reste saisie en km/h.</string>
-    <string name="help_ruler_4">Les variables calculées, comme E = 0,5 * m * v², se modifient en touchant leur ligne. Leurs valeurs suivent automatiquement celles des variables ajustées.</string>
-    <string name="help_plot">Tracer un résultat</string>
-    <string name="help_plot_1">Maintenez une ligne calculée et choisissez Tracer en fonction de, puis une des variables à réglette dont elle dépend. Le graphique couvre l’intervalle du graphique de la variable ; modifiez-le avec les réglages de sa réglette. Touchez le graphique pour lire une valeur. Les points où le calcul est impossible laissent un trou. Une ligne comme y = 2·x, où x n’est pas déclaré, se trace aussi : choisissez Tracer en fonction de x, puis réglez l’intervalle de x, de −10 à 10 au départ. Rien n’est ajouté à la feuille.</string>
-    <string name="help_constants">Constantes reconnues</string>
-    <string name="help_constants_1_explanation">h et c sont reconnus et leurs valeurs apparaissent dans « Constantes reconnues ». Le résultat est 3,61172 × 10⁻¹⁹ J.</string>
-    <string name="help_constants_2">L’onglet Références contient les constantes de physique, de chimie, d’astronomie et de mathématiques, ainsi que les unités. Basculez entre Constantes et Unités, filtrez par domaine ou cherchez un nom, un symbole ou un identifiant de saisie.</string>
-    <string name="help_constants_3">Touchez une constante pour consulter sa valeur, sa nature et sa source ; maintenez-la pour l’ajouter à la feuille ou copier sa valeur ou son identifiant. Le champ Saisie indique le nom à utiliser dans une formule, par exemple N_A pour la constante d’Avogadro. Une unité se touche pour l’ajouter à la feuille ou copier son symbole.</string>
-    <string name="help_constants_4">Exacte indique une valeur définie ou dérivée d’une définition ; Mesurée indique une valeur expérimentale ; Conventionnelle indique une valeur de référence adoptée, qui peut différer d’une valeur locale ou observée. Les valeurs sont disponibles hors ligne.</string>
-    <string name="help_constants_5">Vous pouvez remplacer une constante en déclarant vous-même son identifiant dans la feuille. Les symboles respectent la casse : g est la pesanteur standard, G est la constante gravitationnelle. Si e n’est pas déclaré, il désigne la charge élémentaire : pour l’exponentielle, écrivez exp(x).</string>
-    <string name="help_dimension">Homogénéité physique</string>
-    <string name="help_dimension_1_explanation">Une longueur et une durée ne peuvent pas être additionnées : Eval signale des dimensions incompatibles.</string>
-    <string name="help_dimension_2_explanation">== compare les dimensions et les valeurs des deux membres. Cette relation est homogène et ses valeurs sont égales.</string>
-    <string name="help_dimension_3">Le signe = déclare une variable lorsque le membre de gauche est un nom. Utilisez == pour vérifier une égalité (≠ n’existe pas).</string>
-    <string name="help_edit">Annuler, réorganiser, copier</string>
-    <string name="help_edit_1">Annuler et Rétablir, en haut de la feuille, défont une suppression, un ajout, une modification, un déplacement ou un réglage de réglette (un geste entier est une seule étape). Toute la saisie d’une ligne, du toucher à la sortie de la ligne, est une seule étape.</string>
-    <string name="help_edit_2">Choisissez Réorganiser dans le menu de la feuille pour monter ou descendre des lignes ; touchez Terminé pour finir. Glissez une ligne vers la gauche pour la supprimer. L’ordre des lignes n’influe pas sur le calcul.</string>
-    <string name="help_edit_3">Maintenez une ligne pour Copier la valeur (1000 J), Copier la ligne (E = 1000 J), Copier la formule, Partager le résultat, Dupliquer, Modifier ou Supprimer. La valeur copiée suit l’unité affichée.</string>
-    <string name="help_edit_4">Partager la feuille ajoute les valeurs affichées en notes # valeur ; Partager sans les résultats envoie la source seule.</string>
-    <string name="help_accessibility">Tablette et accessibilité</string>
-    <string name="help_accessibility_1">Sur un grand écran, la liste des feuilles et la feuille s’affichent côte à côte, et les onglets passent sur le côté.</string>
-    <string name="help_accessibility_2">Eval suit la taille de texte choisie dans les réglages de l’appareil. TalkBack lit les formules comme des expressions mathématiques en français (« E égale 0,5 fois m fois v au carré ») et annonce les résultats avec leurs unités (« 1000 joules »). Sur une déclaration numérique, l’action Afficher la réglette ouvre la réglette, dont les actions Augmenter et Diminuer changent la valeur d’un pas.</string>
+    <!-- Help: getting started -->
+    <string name="help_section_start">Getting started</string>
+    <string name="help_steps">First steps</string>
+    <string name="help_steps_1">Write one formula per line, in any order. A line ending with = shows its value, which updates as you type.</string>
+    <string name="help_steps_2">E is 1000 J. Change m or v: the result follows.</string>
+    <string name="help_steps_3">Leave a space between a number and its unit, as in 5 m. Between two variables, type *: m * v.</string>
+    <string name="help_steps_4">Tap a line to edit it. Touch and hold it to change its unit, plot it, simplify it, copy it or delete it.</string>
+    <string name="help_steps_5">A tinted value can be adjusted with a finger: touch and hold it, then drag along the ruler. Every result follows.</string>
+    <string name="help_steps_6">A light bulb below a line points out a reading that may not be the one you expected. The button below it rewrites the line.</string>
+    <string name="help_input">Writing a formula</string>
+    <string name="help_input_1">Tap a line to edit it in place, or “New line” (or +) to add one. Return confirms the line and creates a new one below. The value updates as you type.</string>
+    <string name="help_input_2">Above the keyboard, a bar inserts =, + − × and parentheses at the cursor. Its “Insert” menu adds a fraction, a power, a root, ÷, ², ³, π, deg or a variable of the sheet, and opens “Constants and units…”. The scan button reads a formula on paper; the check mark closes the keyboard.</string>
+    <string name="help_input_3">A note starts with # (title) or // (secondary text). Variables can depend on other variables, and each name is declared only once.</string>
+    <string name="help_input_4">“Edit as text”, in the menu of the sheet, opens the whole sheet in a single field.</string>
+    <string name="help_math">Math notation</string>
+    <string name="help_math_1">With the “Math notation” setting, you edit a line as it is displayed: / turns the preceding term into the numerator of a fraction, and ^ opens an exponent.</string>
+    <string name="help_math_2">The bar offers =, xⁿ (exponent), √ (square root), and ◀ and ▶ to move the cursor. Its “Insert” menu adds a fraction, an nth root, ², ⁻¹, ×, π or a variable, and moves the cursor up or down.</string>
+    <string name="help_math_3">Tap the formula to place the cursor; the arrows of a hardware keyboard move it too. A dotted frame marks an empty box. Delete enters a fraction or a root, then removes it once it is empty.</string>
+    <string name="help_result">Showing a result</string>
+    <string name="help_result_1">A line ending with = shows its value on the same line: E = 1000 J, and m * v = 400 kg·m·s⁻¹. Writing E = 0.5 * m * v² = defines E and shows its value in one go.</string>
+    <string name="help_result_2">A line with a conversion (→ km/h) or an unknown (v = ? m/s) always shows its value. An equality (==) shows its verdict. Other lines are calculated without showing a value; their errors still appear below the line.</string>
+    <string name="help_result_3">Touch and hold a line to copy its value, share it, change its unit or plot it.</string>
+
+    <!-- Help: calculating -->
+    <string name="help_section_calculate">Calculating</string>
+    <string name="help_units">Values and units</string>
+    <string name="help_units_1">Units are converted to SI: the result is 40 m.</string>
+    <string name="help_units_2">Both the point and the comma are accepted for decimals, and thousands can be separated: 2,500.5. Scientific notation is written 1.5e-3 or 1.5 × 10^-3. Names and symbols are case-sensitive.</string>
+    <string name="help_units_3">Separate a value and its unit with a space: 5 m is always a length, whereas 5m is 5 times m if the sheet declares m. Do not put spaces around the operators of a compound unit: 2 kg*m/s².</string>
+    <string name="help_units_4">A value without a unit is dimensionless. To check a physical formula, give the quantities their units.</string>
+    <string name="help_units_5" formatted="false">Eval also knows atm, Torr, mmHg, mbar, hPa, cal, kcal, Wh, kWh, Ah, Å, ly, pc, ft, mi, Da, lb, day, yr, rev, rpm, %, ppm, ml, cl, kohm… The full list is in Reference › Units.</string>
+    <string name="help_units_6">The names t, d, a, u, j, in, kn, psi and G are not units: you can use them as variables. If Eval reads an undeclared symbol as a unit (for example T as tesla), it says so under “Symbols read as units”; declare it to make it a variable.</string>
+    <string name="help_durations">Durations and temperatures</string>
+    <string name="help_durations_1">A duration is written as you say it: 1 h 30 min, 1h30 or 2 min 15 s. Here, d is 90 min. So is a length: 5 m 20 cm.</string>
+    <string name="help_durations_2">A temperature is written in °C, °F or K. Here, the result is 68 °F. Calculations use kelvins.</string>
+    <string name="help_durations_3">A temperature difference is not a temperature: a difference of 5 °C is 5 K. Name it ΔT or dT, or subtract two temperatures, and Eval reads it as a difference.</string>
+    <string name="help_display">Converting the display</string>
+    <string name="help_display_1">Written at the end of the line, → (or -&gt;) converts the result: 72 km/h. Variables stay in SI.</string>
+    <string name="help_display_2">The result is shown as 0.510999 MeV.</string>
+    <string name="help_display_3">Touch and hold a line and choose “Show in”: Eval writes the arrow for you. “SI units” removes it. The result and the copied value follow the chosen unit.</string>
+    <string name="help_display_4">A frequency in s⁻¹ is shown as s⁻¹; choose → Hz, → rad/s or → rpm as needed. Targets are units or constants, never variables of the sheet: m, h and g therefore mean the meter, the hour and the gram.</string>
+    <string name="help_advice">Warnings and corrections</string>
+    <string name="help_advice_1">When a line can be read in two ways, Eval calculates it and explains below how it was read. A button rewrites it; Undo restores yours.</string>
+    <string name="help_advice_2">0.5 m reads as 0.5 meters, even though m is a mass here. Eval says so and suggests 0.5 * m * v².</string>
+    <string name="help_advice_3">An angle without a unit is in radians: Eval suggests sin(theta°).</string>
+    <string name="help_advice_4">A message names a line by its number, which then appears beside the lines. “Show line” takes you there. The “Line numbers” setting always shows them.</string>
+    <string name="help_functions">Functions and operations</string>
+    <string name="help_functions_arithmetic">Arithmetic</string>
+    <string name="help_functions_notation">Notation</string>
+    <string name="help_functions_roots">Roots, exponentials</string>
+    <string name="help_functions_trigonometry">Trigonometry</string>
+    <string name="help_functions_other">Other</string>
+    <string name="help_functions_1">The results are 3 m, 0.5 and 6.28319. Angles are in radians by default; deg or ° lets you type degrees. Trigonometric and logarithmic functions need a dimensionless argument.</string>
+    <string name="help_functions_2">Parentheses are optional after a function: sin 30° and ln 2. cos²(x) is the square of cos(x), and |x| is the absolute value of x.</string>
+    <string name="help_functions_3">A function with several arguments separates them with a semicolon, because a comma also reads as a decimal separator: the result is 3. min, max, root(x; n), log(x; base) and atan2(y; x) work this way.</string>
+    <string name="help_functions_4">Inverse trigonometric functions return radians; → ° shows 30°.</string>
+    <string name="help_functions_5">min on its own is still the minute: 5 min is 300 s. A function name can be a variable (max = 10 m): it is a call only when followed by ( as in max(a; b).</string>
+    <string name="help_functions_6" formatted="false">35 % means 0.35: the result is 30 W. 0.35 -&gt; % shows 35 %.</string>
+    <string name="help_functions_7">The factorial of a whole number from 0 to 170: the result is 720.</string>
+    <string name="help_own">Your own functions</string>
+    <string name="help_own_1">f(x) = … defines a function of the sheet. Here, f(3) is 10.</string>
+    <string name="help_own_2">Separate several parameters with a semicolon. The result is 6 m².</string>
+    <string name="help_own_3">A function can use the variables and the other functions of the sheet. Touch and hold the line of a function of one variable to plot it.</string>
+    <string name="help_equation">Solving an equation</string>
+    <string name="help_equation_1">Write the equation, then the name to find followed by =: x = shows (−1 ± √10)/3 ≈ 0.720759; −1.38743.</string>
+    <string name="help_equation_2">Up to degree 2, the solutions of a polynomial are shown in exact form, then as decimals; other equations (exp, sin, roots…) are solved numerically. Units are respected: with m = 80 kg and 1000 J = 0.5 * m * v^2, v = shows −5 m·s⁻¹; 5 m·s⁻¹. The other lines use the smallest positive solution.</string>
+    <string name="help_equation_3">Only one equation can contain the name you solve for, and no line can declare it. If it is the name of a constant, such as g, write g = ?.</string>
+    <string name="help_equation_4">v = ? m/s declares an unknown with its unit: Eval searches for it numerically. Here v is 5 m/s, with the note “Other solution: −5 m/s.”, and the relation is satisfied.</string>
+    <string name="help_dimension">Dimensional homogeneity</string>
+    <string name="help_dimension_1">A length and a duration cannot be added: Eval reports incompatible dimensions.</string>
+    <string name="help_dimension_2">== compares the dimensions and values of both sides. This relation is homogeneous and its values are equal.</string>
+    <string name="help_dimension_3">The = sign declares a variable when the left side is a name. Use == to check an equality (≠ does not exist).</string>
+
+    <!-- Help: exploring -->
+    <string name="help_section_explore">Exploring</string>
+    <string name="help_ruler">Adjusting a variable by dragging</string>
+    <string name="help_ruler_1">In a = 7.2 m/s², the value is tinted. Touch and hold it: its ruler appears at the bottom of the screen. Drag left to increase the value, right to decrease it; the cross closes the ruler.</string>
+    <string name="help_ruler_2">The ruler has no limits and passes through zero. Its step follows the precision you typed: 6 moves by 1, 8.2 by 0.1 and 8.25 by 0.01.</string>
+    <string name="help_ruler_3">Its settings button chooses a manual step and the graph interval, both saved with the sheet.</string>
+    <string name="help_ruler_4">Calculated variables, such as E = 0.5 * m * v², are edited by tapping their line. Their values automatically follow those of the adjusted variables.</string>
+    <string name="help_plot">Plotting a result</string>
+    <string name="help_plot_1">Touch and hold a calculated line and choose “Plot against”, then a variable it depends on. Touch the graph to read a value.</string>
+    <string name="help_plot_2">“Minimum” and “Maximum” set the interval, and “Plot” applies it. It is saved with a declared variable.</string>
+    <string name="help_plot_3">A line such as y = 2·x, where x is not declared, can be plotted too, and so can a function f(x) = …. A calculation that is impossible leaves a gap in the curve. Nothing is added to the sheet.</string>
+    <string name="help_simplify">Simplifying a formula</string>
+    <string name="help_simplify_1">Touch and hold the line: “Simplify”, at the top of the menu, shows its simplified form, E = v², and rewrites the line; “Undo” restores it.</string>
+    <string name="help_simplify_2">Eval calculates numbers exactly, groups like terms (2x + 3x → 5x), cancels common factors, merges powers, reduces roots (√12 → 2√3) and fractions (x² − 1)/(x − 1) → x + 1, and expands when the result is shorter. A formula that is already simple shows no suggestion.</string>
+    <string name="help_scan">Scan a formula</string>
+    <string name="help_scan_1">Choose “Scan formula” in the menu of the sheet or by holding +, or tap the scan button above the keyboard. Frame the formula, pinch to zoom, then take the photo. The library button reads a photo, which you move under the frame.</string>
+    <string name="help_scan_2">Only the content of the frame is read, on the device. The lines read go at the end of the sheet, or below the line you are typing.</string>
+    <string name="help_scan_3">Exponents and fractions are recognized from their position, often wrongly: check the lines added. “Undo” removes them.</string>
+    <string name="help_constants">Recognized constants</string>
+    <string name="help_constants_1">h and c are recognized and their values appear under “Recognized constants”. The result is 3.61172 × 10⁻¹⁹ J.</string>
+    <string name="help_constants_2">The Reference tab holds constants of physics, chemistry, astronomy and mathematics, as well as units. Switch between Constants and Units, filter by topic, or search for a name, a symbol or an identifier to type.</string>
+    <string name="help_constants_3">Tap a constant to see its value, nature and source; touch and hold it to add it to the sheet or copy its value or its identifier. The Input field gives the name to use in a formula, for example N_A for the Avogadro constant. Tap a unit to add it to the sheet or copy its symbol.</string>
+    <string name="help_constants_4">Reference stays open after an addition: “Show”, in the message at the bottom, takes you to the line added.</string>
+    <string name="help_constants_5">Exact means a value that is defined or derived from a definition; Measured means an experimental value; Conventional means an agreed reference value, which can differ from a local or observed one. The values are available offline.</string>
+    <string name="help_constants_6">You can replace a constant by declaring its identifier yourself in the sheet. Symbols are case-sensitive: g is standard gravity, G is the gravitational constant. If e is not declared, it means the elementary charge: for the exponential, write exp(x).</string>
+
+    <!-- Help: sheets -->
+    <string name="help_section_sheets">Your sheets</string>
+    <string name="help_organize">Organizing sheets</string>
+    <string name="help_organize_1">The Sheets list shows the latest one first; its search field finds a title or a formula. Without a title of its own, a sheet is named after its first note.</string>
+    <string name="help_organize_2">“New sheet” creates an empty sheet. “New from example” offers sheets on mechanics, electricity, optics, thermodynamics, quantum physics, astronomy and method: an example always opens in a new sheet, without replacing your work.</string>
+    <string name="help_organize_3">Touch and hold a sheet in the list to rename, duplicate, share or delete it. To rename the open sheet, tap its title at the top of the screen.</string>
+    <string name="help_keep">Keeping and recovering</string>
+    <string name="help_keep_1">Each sheet is saved on this device as you write. If saving fails, for lack of space, Eval says so and tries again.</string>
+    <string name="help_keep_2">A deleted sheet stays in “Recently deleted”, in the menu of the list, for 30 days, where you can restore it. What a cleared sheet held is kept there too.</string>
+    <string name="help_keep_3">Sheets do not sync between your devices, but they are part of the device backup.</string>
+    <string name="help_edit">Undo, reorder, copy</string>
+    <string name="help_edit_1">“Undo” and “Redo”, at the top of the sheet, revert a deletion, an addition, an edit, a move or a ruler adjustment (a whole gesture is a single step). All the typing in a line, from tapping it to leaving it, is a single step.</string>
+    <string name="help_edit_2">Choose “Reorder” in the menu of the sheet to move lines up or down; tap “Done” to finish. Swipe a line to the left to delete it. The order of the lines does not affect the calculation.</string>
+    <string name="help_edit_3">Touch and hold a line for “Copy value” (1000 J), “Copy line” (E = 1000 J), “Copy formula”, “Share result”, “Duplicate”, “Edit” or “Delete”. The copied value uses the displayed unit.</string>
+    <string name="help_edit_4">“Share sheet” adds the displayed values as # value notes; “Share without results” sends only the source.</string>
+    <string name="help_settings_1">Settings, in the menu of the list or of the sheet, choose how formulas are typed, the number of significant digits, line numbers, the accent color, the warm background in light mode and the style of the icon.</string>
+    <string name="help_accessibility">Tablet and accessibility</string>
+    <string name="help_accessibility_1">On a large screen, the list of sheets and the sheet appear side by side, and the tabs move to the side.</string>
+    <string name="help_accessibility_2">Eval follows the text size chosen in the device settings. TalkBack reads formulas as mathematical expressions (“E equals 0.5 times m times v squared”) and announces results with their units (“1000 joules”). On a numeric declaration, the “Show ruler” action opens the ruler, whose “Increase” and “Decrease” actions change the value by one step.</string>
 
     <!-- Feedback -->
-    <string name="feedback">Commentaires</string>
-    <string name="send_feedback">Envoyer un commentaire</string>
-    <string name="send_feedback_footer">Un bug, une idée, un mot gentil — depuis le formulaire, une issue GitHub ou un e-mail.</string>
-    <string name="feedback_your_message">Votre commentaire</string>
-    <string name="feedback_email">Adresse e-mail (facultative)</string>
-    <string name="feedback_fields_footer">Votre message et votre adresse e-mail facultative sont envoyés à Formspree. Indiquez une adresse e-mail si vous souhaitez recevoir une réponse.</string>
-    <string name="feedback_send">Envoyer</string>
-    <string name="feedback_sending">Envoi…</string>
-    <string name="feedback_sent">Votre commentaire a bien été accepté. Merci !</string>
-    <string name="feedback_failed">Le commentaire n’a pas pu être envoyé. Veuillez réessayer.</string>
-    <string name="feedback_other_ways">Autres moyens d’envoyer un commentaire</string>
-    <string name="feedback_github_issue">Ouvrir une issue GitHub</string>
-    <string name="feedback_email_action">Envoyer un e-mail</string>
-    <string name="feedback_github_footer">Vous pouvez aussi ouvrir une issue dans le dépôt GitHub public de l’app.</string>
-    <string name="feedback_link_error_title">Impossible d’ouvrir le lien</string>
-    <string name="feedback_link_error_message">Vérifiez qu’une app peut ouvrir ce lien, puis réessayez.</string>
+    <string name="feedback">Feedback</string>
+    <string name="send_feedback">Send feedback</string>
+    <string name="send_feedback_footer">A bug, an idea, a kind word — with the form, a GitHub issue or an email.</string>
+    <string name="feedback_your_message">Your feedback</string>
+    <string name="feedback_email">Email address (optional)</string>
+    <string name="feedback_fields_footer">Your message and your optional email address are sent to Formspree. Enter an email address if you would like a reply.</string>
+    <string name="feedback_send">Send</string>
+    <string name="feedback_sending">Sending…</string>
+    <string name="feedback_sent">Your feedback was accepted. Thank you!</string>
+    <string name="feedback_failed">Your feedback could not be sent. Please try again.</string>
+    <string name="feedback_other_ways">Other ways to send feedback</string>
+    <string name="feedback_github_issue">Open a GitHub issue</string>
+    <string name="feedback_email_action">Send an email</string>
+    <string name="feedback_github_footer">You can also open an issue in the app’s public GitHub repository.</string>
+    <string name="feedback_link_error_title">Unable to open the link</string>
+    <string name="feedback_link_error_message">Check that an app can open this link, then try again.</string>
+    <string name="feedback_subject">Eval feedback</string>
 
     <!-- About Me -->
-    <string name="about">À propos</string>
+    <string name="about">About</string>
 </resources>

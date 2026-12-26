@@ -3,15 +3,22 @@ package com.atom.eval.ui
 import android.icu.text.RelativeDateTimeFormatter
 import android.icu.text.RelativeDateTimeFormatter.RelativeDateTimeUnit
 import android.text.format.DateUtils
+import com.atom.eval.data.AppLanguage
 import java.util.Locale
 
-private val formatter = RelativeDateTimeFormatter.getInstance(Locale.FRENCH)
+private var formatter: Pair<String, RelativeDateTimeFormatter>? = null
 private const val YEAR_IN_MILLIS = 365 * DateUtils.DAY_IN_MILLIS
+
+/** One formatter for each language of the app, which is not always that of the device. */
+private fun formatter(): RelativeDateTimeFormatter {
+    val language = AppLanguage.tag.value
+    formatter?.let { (current, formatter) -> if (current == language) return formatter }
+    return RelativeDateTimeFormatter.getInstance(Locale.forLanguageTag(language)).also { formatter = language to it }
+}
 
 /**
  * « il y a 5 minutes », « hier », « la semaine dernière »: a modification date as
- * the iOS sheet list writes it. Always in French, like the rest of the app, which
- * DateUtils would not be on a device in another language.
+ * the iOS sheet list writes it, in the language of the app.
  */
 fun relativeDate(millis: Long, now: Long): String {
     val elapsed = (now - millis).coerceAtLeast(0)
@@ -24,5 +31,5 @@ fun relativeDate(millis: Long, now: Long): String {
         elapsed < YEAR_IN_MILLIS -> elapsed / (30 * DateUtils.DAY_IN_MILLIS) to RelativeDateTimeUnit.MONTH
         else -> elapsed / YEAR_IN_MILLIS to RelativeDateTimeUnit.YEAR
     }
-    return formatter.format(-amount.toDouble(), unit)
+    return formatter().format(-amount.toDouble(), unit)
 }

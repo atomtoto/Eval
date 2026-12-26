@@ -24,8 +24,9 @@ public final class MathLineEditor {
     private var state: MathEditorState
 
     /// A note alone on its line is edited as plain symbols, like the rest of a line.
-    public init(source: String) {
-        let state = MathEditorState(source: source)
+    /// `names` are those of the sheet, whose functions keep their parentheses.
+    public init(source: String, names: DeclaredNames? = nil) {
+        let state = MathEditorState(source: source, names: names?.names ?? SheetNames())
         self.state = state.root.isEmpty && !state.comment.isEmpty ? MathEditorState(root: MathRow(text: state.comment)) : state
     }
 
@@ -109,21 +110,25 @@ public final class MathLineEditor {
     /// Where the cursor is, as VoiceOver says it on iOS: « Au dénominateur », « Fin de ligne »…
     public var cursorDescription: String {
         let row = state.cursorRow, offset = state.cursor.offset
-        switch state.cursor.path.last?.slot {
-        case .numerator: return "Au numérateur"
-        case .denominator: return "Au dénominateur"
-        case .exponent: return "Dans l’exposant"
-        case .radicand: return "Sous la racine"
-        case .index: return "Dans l’indice de la racine"
-        case nil:
+        guard let slot = state.cursor.path.last?.slot else {
             if row.isEmpty { return "" }
-            if offset == 0 { return "Début de ligne" }
-            if offset == row.items.count { return "Fin de ligne" }
+            if offset == 0 { return localized("Début de ligne", en: "Start of line", es: "Inicio de línea") }
+            if offset == row.items.count { return localized("Fin de ligne", en: "End of line", es: "Fin de línea") }
             if case .symbol(let character) = row.items[offset - 1], !character.isWhitespace {
-                return "Après « \(String(character)) »"
+                return localized("Après « \(character) »", en: "After “\(character)”", es: "Después de «\(character)»")
             }
-            return "Dans la ligne"
+            return localized("Dans la ligne", en: "In the line", es: "En la línea")
         }
+        let place = switch slot {
+        case .numerator: localized("Au numérateur", en: "In the numerator", es: "Al numerador")
+        case .denominator: localized("Au dénominateur", en: "In the denominator", es: "Al denominador")
+        case .exponent: localized("En exposant", en: "In the exponent", es: "En exponente")
+        case .radicand: localized("Sous la racine", en: "Under the root", es: "Bajo la raíz")
+        case .index: localized("Dans l’indice de la racine", en: "In the degree of the root", es: "En el índice de la raíz")
+        }
+        if row.isEmpty { return localized("\(place), vide", en: "\(place), empty", es: "\(place), vacío") }
+        if offset == row.items.count { return localized("\(place), à la fin", en: "\(place), at the end", es: "\(place), al final") }
+        return place
     }
 
     private static func row(_ row: MathRow) -> MathEditRow {

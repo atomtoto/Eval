@@ -37,16 +37,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.atom.eval.R
-import com.atom.eval.about.AboutMeContent
 import com.atom.eval.about.AboutMeScreen
+import com.atom.eval.about.aboutMeContent
 import com.atom.eval.appSettings
 import com.atom.eval.data.Accent
 import com.atom.eval.data.AppIcon
@@ -80,7 +82,7 @@ fun SettingsDialog(onDismiss: () -> Unit) {
                         Text(
                             when (screen) {
                                 SettingsScreen.Root -> stringResource(R.string.settings)
-                                SettingsScreen.About -> AboutMeContent.title
+                                SettingsScreen.About -> aboutMeContent(stringResource(R.string.language_code)).title
                                 SettingsScreen.Feedback -> stringResource(R.string.feedback)
                             },
                         )
@@ -192,7 +194,7 @@ private fun SettingsContent(
         item { Footer(R.string.send_feedback_footer) }
 
         item { Header(R.string.about) }
-        item { NavigationRow(AboutMeContent.title, onAbout) }
+        item { NavigationRow(aboutMeContent(stringResource(R.string.language_code)).title, onAbout) }
     }
 }
 
@@ -210,11 +212,11 @@ private fun NavigationRow(text: String, onClick: () -> Unit) {
 /** A « Icône de l'app » choice, with the launcher icon it gives the app as its preview. */
 @Composable
 private fun IconChoice(text: Int, selected: Boolean, preview: Int, onSelect: () -> Unit) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val iconSize = 36.dp
     val pixels = with(LocalDensity.current) { iconSize.roundToPx() }
-    val icon = remember(context, preview, pixels) {
-        checkNotNull(context.getDrawable(preview)).toBitmap(pixels, pixels).asImageBitmap()
+    val icon = remember(resources, preview, pixels) {
+        checkNotNull(ResourcesCompat.getDrawable(resources, preview, null)).toBitmap(pixels, pixels).asImageBitmap()
     }
     ListItem(
         headlineContent = { Text(stringResource(text)) },

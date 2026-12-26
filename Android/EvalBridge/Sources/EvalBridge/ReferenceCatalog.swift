@@ -34,15 +34,39 @@ public final class ReferenceCatalog {
         ConstantCatalog.lookup(id).map(ConstantItem.init)
     }
 
-    /// The reference data, prepared once: what each constant matches in a search
-    /// and how its value is written.
-    private static let constants: [(item: ConstantItem, haystack: String)] = ConstantCatalog.all.map { constant in
-        let item = ConstantItem(constant)
-        let aliases = item.aliases.joined(separator: " ")
-        return (item, "\(constant.symbol) \(constant.id) \(constant.name) \(constant.detail) \(constant.category.title) \(constant.sourceName) \(aliases)")
+    /// What each constant matches in a search, and how its value is written.
+    private static var constants: [(item: ConstantItem, haystack: String)] { constantCache.value }
+    private static let constantCache = LanguageCache {
+        ConstantCatalog.all.map { constant in
+            let item = ConstantItem(constant)
+            let aliases = item.aliases.joined(separator: " ")
+            return (item, "\(constant.symbol) \(constant.id) \(constant.name) \(constant.detail) \(constant.category.title) \(constant.sourceName) \(aliases)")
+        }
     }
 
-    private static let unitItems = UnitCatalog.all.map(UnitItem.init)
+    private static var unitItems: [UnitItem] { unitCache.value }
+    private static let unitCache = LanguageCache { UnitCatalog.all.map(UnitItem.init) }
+}
+
+/// Reference data, prepared again only when the language of the app changes.
+private final class LanguageCache<Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var prepared: (language: EvalLanguage, separator: String, value: Value)?
+    private let prepare: () -> Value
+
+    init(_ prepare: @escaping () -> Value) {
+        self.prepare = prepare
+    }
+
+    var value: Value {
+        lock.withLock {
+            let language = EvalLanguage.current, separator = EvalLanguage.decimalSeparator
+            if let prepared, prepared.language == language, prepared.separator == separator { return prepared.value }
+            let value = prepare()
+            prepared = (language, separator, value)
+            return value
+        }
+    }
 }
 
 public struct ConstantCategoryItem: Hashable, Sendable {
@@ -88,7 +112,7 @@ public struct ConstantItem: Hashable, Sendable {
         name = constant.name
         valueText = QuantityFormatter.string(constant.quantity, significantDigits: QuantityFormatter.preciseDigits)
         spokenValue = QuantityFormatter.spokenString(constant.quantity)
-        spokenLine = "\(MathSpeech.description(constant.symbol) ?? constant.symbol) égale \(spokenValue)"
+        spokenLine = "\(MathSpeech.description(constant.symbol) ?? constant.symbol) \(spokenEqual(spokenValue))"
         detail = constant.detail
         categoryId = constant.category.rawValue
         categoryTitle = constant.category.title

@@ -6,21 +6,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import com.atom.eval.ui.icons.MaterialSymbols as Icons
-import com.atom.eval.ui.icons.MaterialSymbols.AutoMirrored.Outlined.MenuBook
-import com.atom.eval.ui.icons.MaterialSymbols.Filled.Add
-import com.atom.eval.ui.icons.MaterialSymbols.Filled.Check
-import com.atom.eval.ui.icons.MaterialSymbols.Filled.FilterAlt
-import com.atom.eval.ui.icons.MaterialSymbols.Outlined.ContentCopy
-import com.atom.eval.ui.icons.MaterialSymbols.Outlined.FilterAlt
-import com.atom.eval.ui.icons.MaterialSymbols.Outlined.TextFields
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -35,6 +32,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.layout.AnimatedPane
@@ -50,8 +51,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -70,6 +73,14 @@ import com.atom.eval.sheetStore
 import com.atom.eval.ui.EmptyState
 import com.atom.eval.ui.NoSearchResults
 import com.atom.eval.ui.SearchField
+import com.atom.eval.ui.icons.MaterialSymbols as Icons
+import com.atom.eval.ui.icons.MaterialSymbols.AutoMirrored.Outlined.MenuBook
+import com.atom.eval.ui.icons.MaterialSymbols.Filled.Add
+import com.atom.eval.ui.icons.MaterialSymbols.Filled.Check
+import com.atom.eval.ui.icons.MaterialSymbols.Filled.FilterAlt
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.ContentCopy
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.FilterAlt
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.TextFields
 import com.atom.eval.ui.paneScaffoldDirective
 import com.atom.eval.ui.rememberCopyAction
 import kotlinx.coroutines.launch
@@ -77,16 +88,31 @@ import kotlinx.coroutines.launch
 /**
  * The Références tab, as iOS ReferenceView: constants by domain and units, to browse
  * and search. A constant opens its detail beside the list on large screens, over it
- * on phones; units have no detail, so their list takes the whole width.
+ * on phones; units have no detail, so their list takes the whole width. « Ajouter à la
+ * feuille » says which sheet got the line, and [onShowSheet] shows it.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun ReferenceScreen(viewModel: ReferenceViewModel = viewModel()) {
+fun ReferenceScreen(onShowSheet: (String) -> Unit, viewModel: ReferenceViewModel = viewModel()) {
     val list by viewModel.list.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    // « Ajouter à la feuille » appends the constant or unit to the current sheet, as on iOS.
-    val store = LocalContext.current.sheetStore
-    val onAddToSheet: (String, String) -> Unit = { symbol, name -> store.addReferenceToSheet(symbol, name) }
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    // « Ajouter à la feuille » appends the constant or unit to the sheet shown last, as on iOS.
+    val onAddToSheet: (String, String) -> Unit = { symbol, name ->
+        context.sheetStore.addReferenceToSheet(symbol, name)?.let { added ->
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                val result = snackbarHostState.showSnackbar(
+                    message = resources.getString(R.string.added_to_sheet, added.sheetTitle, added.name),
+                    actionLabel = resources.getString(R.string.show_added_line),
+                    duration = SnackbarDuration.Long,
+                )
+                if (result == SnackbarResult.ActionPerformed) onShowSheet(added.sheetId)
+            }
+        }
+    }
     val navigator = rememberListDetailPaneScaffoldNavigator<String>(
         scaffoldDirective = paneScaffoldDirective(maxPanes = if (viewModel.kind == ReferenceKind.Units) 1 else 2),
     )
@@ -104,40 +130,47 @@ fun ReferenceScreen(viewModel: ReferenceViewModel = viewModel()) {
         }
     }
 
-    NavigableListDetailPaneScaffold(
-        navigator = navigator,
-        listPane = {
-            AnimatedPane {
-                ReferenceListPane(
-                    viewModel = viewModel,
-                    list = list,
-                    selectedId = selectedId.takeIf { detailIsShown },
-                    onOpen = { id -> scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, id) } },
-                    onAddToSheet = onAddToSheet,
-                )
-            }
-        },
-        detailPane = {
-            AnimatedPane {
-                val constant = remember(selectedId) { selectedId?.let(viewModel::constant) }
-                if (constant != null) {
-                    ConstantDetailPane(
-                        constant = constant,
-                        onClose = if (listIsShown) null else {
-                            { scope.launch { navigator.navigateBack() } }
-                        },
-                        onAddToSheet = { onAddToSheet(constant.id, constant.name) },
-                    )
-                } else {
-                    EmptyState(
-                        icon = Icons.AutoMirrored.Outlined.MenuBook,
-                        title = stringResource(R.string.constants),
-                        message = stringResource(R.string.choose_constant),
+    Box(Modifier.fillMaxSize()) {
+        NavigableListDetailPaneScaffold(
+            navigator = navigator,
+            listPane = {
+                AnimatedPane {
+                    ReferenceListPane(
+                        viewModel = viewModel,
+                        list = list,
+                        selectedId = selectedId.takeIf { detailIsShown },
+                        onOpen = { id -> scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, id) } },
+                        onAddToSheet = onAddToSheet,
                     )
                 }
-            }
-        },
-    )
+            },
+            detailPane = {
+                AnimatedPane {
+                    val constant = remember(selectedId) { selectedId?.let(viewModel::constant) }
+                    if (constant != null) {
+                        ConstantDetailPane(
+                            constant = constant,
+                            onClose = if (listIsShown) null else {
+                                { scope.launch { navigator.navigateBack() } }
+                            },
+                            onAddToSheet = { onAddToSheet(constant.id, constant.name) },
+                        )
+                    } else {
+                        EmptyState(
+                            icon = Icons.AutoMirrored.Outlined.MenuBook,
+                            title = stringResource(R.string.constants),
+                            message = stringResource(R.string.choose_constant),
+                        )
+                    }
+                }
+            },
+        )
+        SnackbarHost(
+            snackbarHostState,
+            Modifier.align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -156,7 +189,7 @@ private fun ReferenceListPane(
                 title = { KindPicker(viewModel.kind, viewModel::select) },
                 actions = {
                     if (viewModel.kind == ReferenceKind.Constants) {
-                        DomainFilter(viewModel.categories, viewModel.categoryId, viewModel::filter)
+                        DomainFilter(remember { viewModel.categories }, viewModel.categoryId, viewModel::filter)
                     }
                 },
             )

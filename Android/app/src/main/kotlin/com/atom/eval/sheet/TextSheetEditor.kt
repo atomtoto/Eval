@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -20,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -37,8 +39,9 @@ import com.atom.eval.R
 
 /**
  * « Modifier en texte »: the whole sheet in one multiline field (iOS TextSheetEditor).
- * Terminé applies the text as one undo step; Annuler leaves the sheet as it was.
- * The keyboard bar inserts at the caret, as while a line is edited.
+ * Terminé applies the text as one undo step; Annuler and Back leave the sheet as it was,
+ * after a question when the text was changed. The keyboard bar inserts at the caret, as
+ * while a line is edited.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,17 +51,24 @@ fun TextSheetEditorDialog(
     onApply: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    // The text of the sheet when the editor opened, to know whether it was changed.
+    val original = rememberSaveable { source }
     val field = remember { EditedField() }
-    val state = remember { mutableStateOf(TextFieldValue(source, TextRange(source.length))) }
+    // Kept when the screen turns, or while another app is in front.
+    val state = rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(source, TextRange(source.length))) }
     field.state = state
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     var isFocused by rememberSaveable { mutableStateOf(true) }
     var isPicking by rememberSaveable { mutableStateOf(false) }
+    var confirmsDiscard by rememberSaveable { mutableStateOf(false) }
 
-    // As on iOS, the dialog does not dismiss while the text differs from the sheet's.
+    fun cancel() {
+        if (state.value.text == original) onDismiss() else confirmsDiscard = true
+    }
+
     Dialog(
-        onDismissRequest = { if (state.value.text == source) onDismiss() },
+        onDismissRequest = ::cancel,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Scaffold(
@@ -66,7 +76,7 @@ fun TextSheetEditorDialog(
                 TopAppBar(
                     title = { Text(stringResource(R.string.text_editor_title)) },
                     navigationIcon = {
-                        TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                        TextButton(onClick = ::cancel) { Text(stringResource(R.string.cancel)) }
                     },
                     actions = {
                         TextButton(onClick = { onApply(state.value.text) }) {
@@ -106,7 +116,7 @@ fun TextSheetEditorDialog(
                         onShowReferences = { isPicking = true },
                         onScan = null,
                         onDone = { focusManager.clearFocus() },
-                        modifier = Modifier.padding(bottom = 10.dp),
+                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 10.dp),
                     )
                 }
             }
@@ -120,6 +130,21 @@ fun TextSheetEditorDialog(
                 isPicking = false
             },
             onDismiss = { isPicking = false },
+        )
+    }
+
+    if (confirmsDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmsDiscard = false },
+            title = { Text(stringResource(R.string.discard_changes_title)) },
+            confirmButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.discard_changes), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmsDiscard = false }) { Text(stringResource(R.string.keep_editing)) }
+            },
         )
     }
 

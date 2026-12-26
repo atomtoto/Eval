@@ -2,19 +2,25 @@ package com.atom.eval.sheet
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import com.atom.eval.ui.icons.MaterialSymbols as Icons
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.AddCircleOutline
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Check
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.DocumentScanner
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.LibraryBooks
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,9 +42,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
 import com.atom.eval.R
 import com.atom.eval.ui.SearchField
@@ -69,7 +75,8 @@ class EditedField {
 
 /**
  * The bar above the keyboard while a line is edited (iOS LineKeyboardBar): the
- * scanner, the « Insérer » menu, the common operators and « Terminé ».
+ * scanner, the « Insérer » menu, `=` and the common operators, and « Terminé ». The
+ * keys share the width left by the icons, so that the bar fits the narrowest phones.
  */
 @Composable
 fun KeyboardBar(
@@ -88,9 +95,9 @@ fun KeyboardBar(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 3.dp,
         shadowElevation = 3.dp,
-        modifier = modifier,
+        modifier = modifier.padding(horizontal = 8.dp).widthIn(max = 480.dp).fillMaxWidth(),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
             onScan?.let {
                 IconButton(onClick = it) {
                     Icon(Icons.Outlined.DocumentScanner, contentDescription = stringResource(R.string.scan_formula))
@@ -98,26 +105,42 @@ fun KeyboardBar(
             }
             if (math != null) {
                 MathInsertMenu(variableNames, math, onShowReferences)
+                Key("=", stringResource(R.string.key_equal)) { math.type(" = ") }
                 Key("xⁿ", stringResource(R.string.insert_power)) { math.key("power") }
                 Key("√", stringResource(R.string.square_root)) { math.key("radical") }
                 Key("◀", stringResource(R.string.key_left)) { math.key("left") }
                 Key("▶", stringResource(R.string.key_right)) { math.key("right") }
             } else {
                 InsertMenu(variableNames, onInsert, onShowReferences)
+                Key("=", stringResource(R.string.key_equal)) { onInsert("operator", "=") }
                 Key("+", stringResource(R.string.key_plus)) { onInsert("operator", "+") }
                 Key("−", stringResource(R.string.key_minus)) { onInsert("operator", "-") }
                 Key("×", stringResource(R.string.key_times)) { onInsert("operator", "*") }
                 Key("( )", stringResource(R.string.key_parentheses)) { onInsert("parentheses", "") }
             }
-            TextButton(onClick = onDone) { Text(stringResource(R.string.done), fontWeight = FontWeight.SemiBold) }
+            FilledTonalIconButton(onClick = onDone) {
+                Icon(Icons.Outlined.Check, contentDescription = stringResource(R.string.done))
+            }
         }
     }
 }
 
 @Composable
-private fun Key(title: String, label: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = label }) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+private fun RowScope.Key(title: String, label: String, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        contentPadding = PaddingValues(0.dp),
+        modifier = Modifier.weight(1f).semantics { contentDescription = label },
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            // A large text size does not cut the key.
+            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.titleMedium.fontSize),
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 
@@ -139,7 +162,6 @@ private fun InsertMenu(variableNames: List<String>, onInsert: (String, String) -
             Item(stringResource(R.string.insert_power), "power")
             Item(stringResource(R.string.insert_root), "function", "sqrt")
             HorizontalDivider()
-            Item(stringResource(R.string.insert_equal), "operator", "=")
             Item(stringResource(R.string.insert_divide), "operator", "/")
             Item(stringResource(R.string.insert_exponent), "literal", "^")
             Item(stringResource(R.string.insert_squared), "literal", "²")
@@ -189,7 +211,6 @@ private fun MathInsertMenu(variableNames: List<String>, math: MathActions, onSho
             Item(stringResource(R.string.move_up)) { math.key("up") }
             Item(stringResource(R.string.move_down)) { math.key("down") }
             HorizontalDivider()
-            Item(stringResource(R.string.insert_equal)) { math.type(" = ") }
             Item(stringResource(R.string.insert_times)) { math.type(" * ") }
             Item("π") { math.insertName("π") }
             Item(stringResource(R.string.insert_degrees)) { math.type(" deg") }

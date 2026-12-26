@@ -6,13 +6,17 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import com.atom.eval.ui.icons.MaterialSymbols as Icons
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Close
+import com.atom.eval.ui.icons.MaterialSymbols.Outlined.ShowChart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -27,8 +31,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
@@ -37,23 +44,32 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.atom.eval.R
+import com.atom.eval.ui.EmptyState
 import eval.bridge.NumberText
 import eval.bridge.PlotData
 import eval.bridge.PlotInput
 import eval.bridge.SheetEditor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -62,60 +78,125 @@ import kotlin.math.log10
 import kotlin.math.pow
 
 /** A plot asked from the menu of a line: against a ruler variable, or a name the sheet does not declare. */
-data class PlotRequest(val resultLineId: String, val variableLineId: String? = null, val freeVariable: String? = null)
+data class PlotRequest(val resultLineId: String, val variableLineId: String? = null, val undeclaredName: String? = null) {
+    companion object {
+        /** Keeps the open plot, if any, when the screen turns. */
+        val Saver: Saver<PlotRequest?, Any> = listSaver(
+            save = { listOf(it?.resultLineId, it?.variableLineId, it?.undeclaredName) },
+            restore = { (result, variable, name) -> result?.let { PlotRequest(it, variable, name) } },
+        )
+    }
+}
 
 /**
- * « Tracer en fonction de » (iOS PlotView): the result of a line over the plot interval
- * of a variable, a dashed line at its current value, and a touch that reads a value.
+ * « Tracer en fonction de » (iOS PlotView): the result of a line over an interval of a
+ * variable, a dashed line at its current value, and a touch that reads a value.
  * Points where the calculation fails leave a gap in the curve.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlotDialog(request: PlotRequest, viewModel: SheetViewModel, onDismiss: () -> Unit) {
-    // The interval of a name the sheet does not declare is chosen here.
-    var lower by rememberSaveable { mutableStateOf("-10") }
-    var upper by rememberSaveable { mutableStateOf("10") }
-    var interval by rememberSaveable { mutableStateOf(-10.0 to 10.0) }
+    val start = remember(request) { viewModel.plotInterval(request) }
+    var lower by rememberSaveable { mutableStateOf(NumberText.editable(start?.lowerBound ?: -10.0)) }
+    var upper by rememberSaveable { mutableStateOf(NumberText.editable(start?.upperBound ?: 10.0)) }
+    // The interval of the curve shown; the fields may hold another one, not drawn yet.
+    var interval by rememberSaveable { mutableStateOf((start?.lowerBound ?: -10.0) to (start?.upperBound ?: 10.0)) }
+    var isInvalid by rememberSaveable { mutableStateOf(false) }
     val input = remember(request, interval) { viewModel.plotInput(request, interval.first, interval.second) }
     var data by remember(input) { mutableStateOf<PlotData?>(null) }
     LaunchedEffect(input) { data = input?.let { withContext(Dispatchers.Default) { SheetEditor.samplePlot(it) } } }
+    val focusManager = LocalFocusManager.current
+
+    fun draw() {
+        val from = NumberText.parse(lower)
+        val to = NumberText.parse(upper)
+        isInvalid = from == null || to == null || from >= to
+        if (from == null || to == null || from >= to) return
+        focusManager.clearFocus()
+        interval = from to to
+        // Kept with the variable, as the interval of its ruler.
+        viewModel.setPlotInterval(request, from, to)
+    }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text(input?.let { stringResource(R.string.plot_title, it.resultName, it.variableName) }.orEmpty()) },
+                    title = {
+                        Text(
+                            input?.let { stringResource(R.string.plot_title, it.resultName, it.variableName) }.orEmpty(),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                     navigationIcon = {
                         IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close)) }
                     },
                 )
             },
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 input?.currentResult?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
-                if (request.freeVariable != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(lower, { lower = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.plot_minimum)) },
-                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                        OutlinedTextField(upper, { upper = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.plot_maximum)) },
-                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                    }
-                    Button(onClick = {
-                        val from = NumberText.parse(lower)
-                        val to = NumberText.parse(upper)
-                        if (from != null && to != null && to > from) interval = from to to
-                    }) { Text(stringResource(R.string.plot_draw)) }
+                val unit = input?.variableUnit.orEmpty()
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BoundField(R.string.plot_minimum, unit, lower, isInvalid, ImeAction.Next, Modifier.weight(1f)) { lower = it }
+                    BoundField(R.string.plot_maximum, unit, upper, isInvalid, ImeAction.Done, Modifier.weight(1f), onDone = ::draw) { upper = it }
+                    Button(onClick = ::draw) { Text(stringResource(R.string.plot_draw)) }
+                }
+                if (isInvalid) {
+                    Text(
+                        stringResource(R.string.plot_interval_invalid),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
                 }
                 val plot = data
                 when {
-                    input == null -> {}
+                    input == null || plot?.failure == "missingLine" -> PlotFailure(R.string.plot_failed, R.string.plot_missing_line)
                     plot == null -> Text(stringResource(R.string.plot_computing), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    plot.failure != null -> Text(plot.failure!!, color = MaterialTheme.colorScheme.error)
+                    plot.failure == "emptyInterval" -> PlotFailure(R.string.plot_failed, R.string.plot_interval_invalid)
+                    plot.failure != null -> PlotFailure(R.string.plot_undefined, R.string.plot_undefined_message)
                     else -> Chart(input, plot, Modifier.fillMaxWidth().weight(1f))
                 }
             }
         }
     }
+}
+
+/** A bound of the interval, in the unit of the variable. */
+@Composable
+private fun BoundField(
+    label: Int,
+    unit: String,
+    value: String,
+    isError: Boolean,
+    imeAction: ImeAction,
+    modifier: Modifier = Modifier,
+    onDone: (() -> Unit)? = null,
+    onChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = modifier,
+        label = { Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        suffix = if (unit.isEmpty()) null else { { Text(unit) } },
+        isError = isError,
+        singleLine = true,
+        // Not a decimal keyboard, where the minus sign may be missing.
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false, imeAction = imeAction),
+        keyboardActions = KeyboardActions(onDone = onDone?.let { { it() } }),
+    )
+}
+
+/** Why there is no curve. */
+@Composable
+private fun PlotFailure(title: Int, message: Int) {
+    EmptyState(icon = Icons.Outlined.ShowChart, title = stringResource(title), message = stringResource(message))
 }
 
 /** The curve in its frame: graduated axes with their units, the current value, the value read. */
@@ -130,40 +211,42 @@ private fun Chart(input: PlotInput, data: PlotData, modifier: Modifier) {
     val xRange = data.lowerBound to data.upperBound
     var selectedX by remember(data) { mutableStateOf<Double?>(null) }
     val xTitle = axisTitle(input.variableName, input.variableUnit)
-    val yTitle = axisTitle(input.resultName, input.resultUnit.orEmpty())
+    val yTitle = axisTitle(input.resultName, data.resultUnit)
     val selected = selectedX?.let { x -> points.minByOrNull { abs(it.first - x) } }
     val description = stringResource(R.string.plot_title, input.resultName, input.variableName)
+    val yTicks = remember(yRange) { ticks(yRange.first, yRange.second).map { it to number(it, "") } }
+    val xTicks = remember(xRange) { ticks(xRange.first, xRange.second).map { it to number(it, "") } }
+    val density = LocalDensity.current
+    // Room for the widest value of the vertical axis.
+    val margin = remember(yTicks, labelStyle, density) {
+        with(density) { (yTicks.maxOfOrNull { measurer.measure(it.second, labelStyle).size.width } ?: 0) + 12.dp.toPx() }
+    }
 
     Column(modifier) {
         Text(
-            selected?.let { "${input.variableName} = ${number(it.first, input.variableUnit)}   ${input.resultName} = ${number(it.second, input.resultUnit.orEmpty())}" }
+            selected?.let { "${input.variableName} = ${number(it.first, input.variableUnit)}   ${input.resultName} = ${number(it.second, data.resultUnit)}" }
                 ?: stringResource(R.string.plot_touch_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = if (selected != null) colors.onSurface else colors.onSurfaceVariant,
-            modifier = Modifier.height(24.dp),
+            modifier = Modifier.heightIn(min = 24.dp),
         )
         Canvas(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .semantics { contentDescription = description }
-                .pointerInput(data) {
-                    val left = 56.dp.toPx()
-                    val right = size.width - 8.dp.toPx()
+                .pointerInput(data, margin) {
                     fun read(x: Float) {
-                        selectedX = xRange.first + ((x - left) / (right - left)).coerceIn(0f, 1f) * (xRange.second - xRange.first)
+                        val right = size.width - 8.dp.toPx()
+                        selectedX = xRange.first + ((x - margin) / (right - margin)).coerceIn(0f, 1f) * (xRange.second - xRange.first)
                     }
-                    detectTapGestures { read(it.x) }
-                }
-                .pointerInput(data) {
-                    val left = 56.dp.toPx()
-                    val right = size.width - 8.dp.toPx()
-                    detectDragGestures { change, _ ->
-                        selectedX = xRange.first + ((change.position.x - left) / (right - left)).coerceIn(0f, 1f) * (xRange.second - xRange.first)
+                    coroutineScope {
+                        launch { detectTapGestures { read(it.x) } }
+                        launch { detectDragGestures { change, _ -> read(change.position.x) } }
                     }
                 },
         ) {
-            val left = 56.dp.toPx()
+            val left = margin
             val right = size.width - 8.dp.toPx()
             val top = 20.dp.toPx()
             val bottom = size.height - 40.dp.toPx()
@@ -171,13 +254,20 @@ private fun Chart(input: PlotInput, data: PlotData, modifier: Modifier) {
             fun py(y: Double) = (bottom - (y - yRange.first) / (yRange.second - yRange.first) * (bottom - top)).toFloat()
 
             // Graduations and their values.
-            for (y in ticks(yRange.first, yRange.second)) {
+            for ((y, text) in yTicks) {
                 drawLine(colors.outlineVariant, Offset(left, py(y)), Offset(right, py(y)), 1.dp.toPx())
-                label(measurer, number(y, ""), Offset(4.dp.toPx(), py(y) - 7.dp.toPx()), labelStyle)
+                val size = measurer.measure(text, labelStyle).size
+                label(measurer, text, Offset(left - size.width - 6.dp.toPx(), py(y) - size.height / 2f), labelStyle)
             }
-            for (x in ticks(xRange.first, xRange.second)) {
+            // A value that would cover the one before it is left out.
+            var lastEnd = Float.NEGATIVE_INFINITY
+            for ((x, text) in xTicks) {
                 drawLine(colors.outlineVariant, Offset(px(x), top), Offset(px(x), bottom), 1.dp.toPx())
-                label(measurer, number(x, ""), Offset(px(x) - 10.dp.toPx(), bottom + 4.dp.toPx()), labelStyle)
+                val width = measurer.measure(text, labelStyle).size.width
+                val start = (px(x) - width / 2f).coerceAtMost(this.size.width - width)
+                if (start < lastEnd) continue
+                label(measurer, text, Offset(start, bottom + 4.dp.toPx()), labelStyle)
+                lastEnd = start + width + 8.dp.toPx()
             }
             label(measurer, yTitle, Offset(4.dp.toPx(), 0f), labelStyle)
             label(measurer, xTitle, Offset(right - measurer.measure(xTitle, labelStyle).size.width, bottom + 20.dp.toPx()), labelStyle)

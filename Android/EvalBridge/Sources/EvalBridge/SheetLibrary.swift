@@ -6,22 +6,27 @@ import Foundation
 /// `flush()`, which the app calls `writeDelayMillis` after the last change and
 /// when it leaves the foreground.
 ///
-/// Use it from the main thread, except `flush()` and `hasPendingWrites`, which
-/// any thread may call: files can be written away from the main thread.
+/// Use it from the main thread, except `flush()`, `hasPendingWrites` and `retryDelayMillis`,
+/// which any thread may call: files can be written away from the main thread.
 public final class SheetLibrary: @unchecked Sendable {
     /// iOS writes the files of edited sheets after this pause.
     public static let writeDelayMillis: Int64 = 500
-    /// How long iOS offers Annuler after deleting a sheet, which it does without confirmation.
+    /// How long Annuler is offered after deleting a sheet, which is done without confirmation.
     public static let deletionUndoMillis: Int64 = 6_000
-    public static let unavailableStorageMessage: String = "Eval ne peut pas enregistrer vos feuilles sur cet appareil. Elles seront perdues à la fermeture de l’app. Libérez de l’espace de stockage, puis relancez Eval."
 
-    /// Set when sheets cannot be saved on this device: they live in memory only.
-    public private(set) var storageProblem: String?
+    /// True when sheets cannot be saved on this device: they live in memory only.
+    public private(set) var isStorageUnavailable: Bool = false
     /// Increases with every change of the list: a sheet created, deleted, renamed or edited.
     public private(set) var revision: Int64 = 0
+    /// The sheets that this version of Eval cannot open, because their file is damaged or
+    /// comes from a later version. Their files stay where they are.
+    public private(set) var damagedSheetCount: Int = 0
+    public private(set) var newerSheetCount: Int = 0
 
     /// Most recently modified first.
     private var records: [SheetRecord] = []
+    /// The sheets deleted in the last 30 days, latest first, and what the cleared ones held.
+    private var deleted: [EvalCore.DeletedSheet] = []
     /// The sheet shown when none is chosen: the most recent one at launch, then
     /// the latest created. Edits do not change it.
     private var mostRecentID: UUID?
@@ -33,16 +38,29 @@ public final class SheetLibrary: @unchecked Sendable {
     /// Keeps file operations in the order requested, so a deletion follows the writes before it.
     private let writeLock = NSLock()
     private var operations: [FileOperation] = []
-    private var pendingWrites: [UUID: SheetRecord] = [:]
+    private var pendingWrites = SheetWriteQueue()
 
     private enum FileOperation {
-        case save(SheetRecord)
+        /// Writes a sheet; `restoring` is the deleted one that it comes from.
+        case save(SheetRecord, restoring: UUID?)
         case delete(UUID)
+        case moveToDeleted(EvalCore.DeletedSheet)
+        case keepDeleted(EvalCore.DeletedSheet)
+        case removeDeleted(UUID)
+
+        /// The sheet that this operation takes out of the library.
+        var deletedID: UUID? {
+            switch self {
+            case .delete(let id): id
+            case .moveToDeleted(let sheet): sheet.id
+            case .save, .keepDeleted, .removeDeleted: nil
+            }
+        }
     }
 
     /// `directory` holds one JSON file per sheet, such as `filesDir/Sheets`. The
     /// first launch writes the example « Énergie cinétique », as on iOS. When the
-    /// folder cannot be used, the sheets live in memory and `storageProblem` says so.
+    /// folder cannot be used, the sheets live in memory and `isStorageUnavailable` is true.
     public init(directory: String) {
         let url = URL(fileURLWithPath: directory, isDirectory: true)
         do {
@@ -50,29 +68,33 @@ public final class SheetLibrary: @unchecked Sendable {
         } catch {
             repository = nil
             replaceSheets(with: [Self.firstLaunchRecord()])
-            storageProblem = Self.unavailableStorageMessage
+            isStorageUnavailable = true
             return
         }
         let repository = SheetRepository(directory: url)
         self.repository = repository
         do {
             try Self.seedIfNeeded(repository)
-            replaceSheets(with: repository.loadAll())
+            load(from: repository)
         } catch {
-            replaceSheets(with: repository.loadAll())
+            load(from: repository)
             if records.isEmpty {
                 // Keeps working in memory; the next flush retries, and the next
                 // launch writes the first sheet once the folder accepts files.
                 let record = Self.firstLaunchRecord()
                 replaceSheets(with: [record])
-                lock.withLock { pendingWrites[record.id] = record }
-                storageProblem = Self.unavailableStorageMessage
+                lock.withLock { pendingWrites.add(record) }
+                isStorageUnavailable = true
             }
         }
     }
 
-    public func dismissStorageProblem() {
-        storageProblem = nil
+    private func load(from repository: SheetRepository) {
+        let contents = repository.load()
+        replaceSheets(with: contents.sheets)
+        newerSheetCount = contents.unreadableFiles.filter(\.isNewer).count
+        damagedSheetCount = contents.unreadableFiles.count - newerSheetCount
+        deleted = repository.loadDeleted().filter { sheet in !records.contains { $0.id == sheet.id } }
     }
 
     public var isEmpty: Bool {
@@ -111,7 +133,8 @@ public final class SheetLibrary: @unchecked Sendable {
 
     // MARK: Editors
 
-    /// Opens the sheet for editing, or returns its editor if it is already open.
+    /// Opens the sheet for editing, or returns its editor if it is already open. A sheet
+    /// restored after its deletion gets a new editor: the earlier one stays closed.
     public func openEditor(id: String) -> SheetEditor? {
         guard let record = record(for: id) else { return nil }
         if let editor = editors[record.id] { return editor }
@@ -123,6 +146,17 @@ public final class SheetLibrary: @unchecked Sendable {
     /// The editor of a sheet already open, without opening it.
     public func openedEditor(id: String) -> SheetEditor? {
         uuid(id).flatMap { editors[$0] }
+    }
+
+    /// Closes every editor, so that the sheets are read again in another language. The line
+    /// being edited is validated first; the steps to undo are lost.
+    public func closeEditors() {
+        for editor in editors.values {
+            editor.endEditing()
+            editor.close()
+        }
+        editors.removeAll()
+        revision += 1
     }
 
     // MARK: Library actions
@@ -158,30 +192,70 @@ public final class SheetLibrary: @unchecked Sendable {
         update(record)
     }
 
-    /// Deletes the sheet at once and returns it as it was, for `restoreSheet(_:)`.
-    /// Its editor is closed.
+    /// A new sheet that is left as it was created goes away, as an empty note does.
+    /// Returns true when it did.
     @discardableResult
-    public func deleteSheet(id: String) -> DeletedSheet? {
-        guard let id = uuid(id), let index = records.firstIndex(where: { $0.id == id }) else { return nil }
-        let removed = editors[id]?.session.record ?? records[index]
-        editors.removeValue(forKey: id)?.close()
-        records.remove(at: index)
-        if mostRecentID == id { mostRecentID = records.first?.id }
-        lock.withLock {
-            pendingWrites[id] = nil
-            operations.append(.delete(id))
-        }
-        revision += 1
-        return DeletedSheet(id: id.uuidString, title: removed.displayTitle, record: removed)
+    public func discardIfUntouched(id: String) -> Bool {
+        guard let record = record(for: id), (editors[record.id]?.session.record ?? record).isUntouched else { return false }
+        forget(record.id)
+        lock.withLock { operations.append(.delete(record.id)) }
+        return true
     }
 
-    /// Brings back a deleted sheet, at the place its modification date gives it.
-    public func restoreSheet(_ sheet: DeletedSheet) {
-        let record = sheet.record
-        guard !records.contains(where: { $0.id == record.id }) else { return }
+    // MARK: Deleted sheets
+
+    /// Moves the sheet to the recently deleted ones and returns it as it was, for
+    /// `restoreSheet(_:)`. Its editor is closed.
+    @discardableResult
+    public func deleteSheet(id: String) -> DeletedSheet? {
+        guard let record = record(for: id) else { return nil }
+        let removed = EvalCore.DeletedSheet(record: editors[record.id]?.session.record ?? record, deletedAt: Date())
+        forget(record.id)
+        deleted.removeAll { $0.id == record.id }
+        deleted.insert(removed, at: 0)
+        lock.withLock { operations.append(.moveToDeleted(removed)) }
+        return DeletedSheet(removed)
+    }
+
+    /// The sheets deleted in the last 30 days, latest first, and what the cleared ones held.
+    public func deletedSheets() -> [DeletedSheet] {
+        deleted.map { DeletedSheet($0) }
+    }
+
+    /// Brings back a deleted sheet, at the place its modification date gives it, and returns
+    /// its id. Nil when it was already restored, or removed for good.
+    @discardableResult
+    public func restoreSheet(_ sheet: DeletedSheet) -> String? {
+        guard deleted.contains(sheet.sheet) else { return nil }
+        deleted.removeAll { $0 == sheet.sheet }
+        let id = sheet.sheet.id
+        let record = records.contains { $0.id == id } ? sheet.sheet.record.snapshot() : sheet.sheet.record
         records.insert(record, at: insertionIndex(for: record))
         if mostRecentID == nil { mostRecentID = record.id }
-        lock.withLock { operations.append(.save(record)) }
+        lock.withLock { operations.append(.save(record, restoring: id)) }
+        revision += 1
+        return record.id.uuidString
+    }
+
+    /// Removes a sheet for good from the recently deleted ones.
+    public func removeDeletedSheet(id: String) {
+        guard let id = uuid(id), deleted.contains(where: { $0.id == id }) else { return }
+        deleted.removeAll { $0.id == id }
+        lock.withLock { operations.append(.removeDeleted(id)) }
+        revision += 1
+    }
+
+    /// « Tout supprimer ».
+    public func removeAllDeletedSheets() {
+        for sheet in deletedSheets() { removeDeletedSheet(id: sheet.id) }
+    }
+
+    /// Keeps what a sheet holds among the recently deleted ones, before it is cleared.
+    func keepCopy(of record: SheetRecord) {
+        guard !record.source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let copy = EvalCore.DeletedSheet(record: record.snapshot(), deletedAt: Date())
+        deleted.insert(copy, at: 0)
+        lock.withLock { operations.append(.keepDeleted(copy)) }
         revision += 1
     }
 
@@ -192,31 +266,48 @@ public final class SheetLibrary: @unchecked Sendable {
         lock.withLock { !operations.isEmpty || !pendingWrites.isEmpty }
     }
 
-    /// Writes and deletes files now, in the order of the changes, and returns
-    /// false if one of them failed. Any thread: call it away from the main thread.
+    /// The pause before another `flush()` after a failed one, longer and longer. Any thread.
+    public var retryDelayMillis: Int64 {
+        lock.withLock { Int64(pendingWrites.retryDelay * 1_000) }
+    }
+
+    /// Writes and deletes files now, in the order of the changes. Returns false if a sheet
+    /// could not be written: it then waits for another call, `retryDelayMillis` later, with
+    /// its latest edits. Any thread: call it away from the main thread.
     @discardableResult
     public func flush() -> Bool {
         writeLock.withLock {
             let (operations, writes) = lock.withLock {
-                defer {
-                    self.operations.removeAll()
-                    pendingWrites.removeAll()
-                }
-                return (self.operations, Array(pendingWrites.values))
+                defer { self.operations.removeAll() }
+                return (self.operations, pendingWrites.takeAll())
             }
             guard let repository else { return true }
-            var succeeded = true
-            for operation in operations + writes.map(FileOperation.save) {
-                do {
-                    switch operation {
-                    case .save(let record): try repository.save(record)
-                    case .delete(let id): try repository.delete(id: id)
-                    }
-                } catch {
-                    succeeded = false
+            for operation in operations + writes.map({ FileOperation.save($0, restoring: nil) }) {
+                perform(operation, in: repository)
+            }
+            return lock.withLock { !pendingWrites.hasFailures }
+        }
+    }
+
+    /// Only a sheet that cannot be written is worth telling: at worst, another change that
+    /// fails brings a deleted sheet back.
+    private func perform(_ operation: FileOperation, in repository: SheetRepository) {
+        switch operation {
+        case .save(let record, let deletedID):
+            do {
+                try repository.save(record)
+                if let deletedID { try? repository.removeDeleted(id: deletedID) }
+                lock.withLock { pendingWrites.didWrite(id: record.id) }
+            } catch {
+                lock.withLock {
+                    // The sheet may have been deleted since.
+                    if !operations.contains(where: { $0.deletedID == record.id }) { pendingWrites.didFail(record) }
                 }
             }
-            return succeeded
+        case .delete(let id): try? repository.delete(id: id)
+        case .moveToDeleted(let sheet): try? repository.moveToDeleted(sheet)
+        case .keepDeleted(let sheet): try? repository.keepDeleted(sheet)
+        case .removeDeleted(let id): try? repository.removeDeleted(id: id)
         }
     }
 
@@ -227,7 +318,7 @@ public final class SheetLibrary: @unchecked Sendable {
         guard let index = records.firstIndex(where: { $0.id == record.id }) else { return }
         records.remove(at: index)
         records.insert(record, at: insertionIndex(for: record))
-        lock.withLock { pendingWrites[record.id] = record }
+        lock.withLock { pendingWrites.add(record) }
         revision += 1
     }
 
@@ -247,9 +338,18 @@ public final class SheetLibrary: @unchecked Sendable {
     private func add(_ record: SheetRecord) -> String {
         records.insert(record, at: insertionIndex(for: record))
         mostRecentID = record.id
-        lock.withLock { operations.append(.save(record)) }
+        lock.withLock { operations.append(.save(record, restoring: nil)) }
         revision += 1
         return record.id.uuidString
+    }
+
+    /// Takes a sheet out of the library, without touching its file.
+    private func forget(_ id: UUID) {
+        editors.removeValue(forKey: id)?.close()
+        records.removeAll { $0.id == id }
+        if mostRecentID == id { mostRecentID = records.first?.id }
+        lock.withLock { pendingWrites.remove(id: id) }
+        revision += 1
     }
 
     private func replaceSheets(with sheets: [SheetRecord]) {
@@ -280,7 +380,8 @@ public final class SheetLibrary: @unchecked Sendable {
     private static func seedIfNeeded(_ repository: SheetRepository) throws {
         let marker = repository.directory.appendingPathComponent(".library-initialized")
         guard !FileManager.default.fileExists(atPath: marker.path) else { return }
-        if repository.loadAll().isEmpty {
+        let contents = repository.load()
+        if contents.sheets.isEmpty, contents.unreadableFiles.isEmpty {
             try repository.save(firstLaunchRecord())
         }
         try Data().write(to: marker, options: .atomic)
@@ -336,12 +437,24 @@ public struct ResultPreview: Hashable, Sendable {
     public let spoken: String
 }
 
-/// A deleted sheet, kept so that Annuler can restore it.
+/// A deleted sheet, kept 30 days so that it can be restored.
 public struct DeletedSheet: Sendable {
     public let id: String
     /// For « « Titre » supprimée ».
     public let title: String
-    let record: SheetRecord
+    /// What it holds, to read it before restoring it.
+    public let source: String
+    /// The days left before it is removed for good, from 1 to 30.
+    public let remainingDays: Int
+    let sheet: EvalCore.DeletedSheet
+
+    init(_ sheet: EvalCore.DeletedSheet) {
+        id = sheet.id.uuidString
+        title = sheet.record.displayTitle
+        source = sheet.record.source
+        remainingDays = sheet.remainingDays()
+        self.sheet = sheet
+    }
 }
 
 /// A domain of example sheets, such as « Mécanique ».

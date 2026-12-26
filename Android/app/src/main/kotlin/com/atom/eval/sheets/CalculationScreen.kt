@@ -24,8 +24,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -52,6 +54,7 @@ fun CalculationScreen(viewModel: SheetListViewModel = viewModel(factory = SheetL
     if (!state.isLoaded) return
 
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val accessibility = LocalAccessibilityManager.current
@@ -60,11 +63,11 @@ fun CalculationScreen(viewModel: SheetListViewModel = viewModel(factory = SheetL
     var selectedId by rememberSaveable {
         mutableStateOf(store.lastOpenedSheetId?.takeIf { viewModel.contains(it) } ?: viewModel.mostRecentSheetId)
     }
-    // « Ajouter à la feuille » in Références opens its sheet here (after `open` below).
-    val openRequest by store.openSheetRequest.collectAsStateWithLifecycle()
+    val sheetRequest by store.sheetRequest.collectAsStateWithLifecycle()
     // The shown sheet is remembered for the next launch.
     LaunchedEffect(selectedId) { selectedId?.let { store.lastOpenedSheetId = it } }
     var showsExamples by rememberSaveable { mutableStateOf(false) }
+    var showsDeleted by rememberSaveable { mutableStateOf(false) }
     var renamingId by rememberSaveable { mutableStateOf<String?>(null) }
     val navigator = rememberListDetailPaneScaffoldNavigator(
         scaffoldDirective = paneScaffoldDirective(),
@@ -78,22 +81,35 @@ fun CalculationScreen(viewModel: SheetListViewModel = viewModel(factory = SheetL
 
     // Choosing another sheet replaces the one shown: the back history stays list → sheet.
     fun open(id: String) {
+        val previous = selectedId
         selectedId = id
+        // A new sheet that is left as it was created goes away, as an empty note.
+        if (previous != null && previous != id) viewModel.discardIfUntouched(previous)
         if (navigator.currentDestination?.pane != ListDetailPaneScaffoldRole.Detail) {
             scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail) }
         }
     }
 
-    // « Ajouter à la feuille » in Références opens its sheet here.
-    LaunchedEffect(openRequest) {
-        val id = openRequest ?: return@LaunchedEffect
+    // The same when the list takes the place of the sheet, once it has left the screen.
+    LaunchedEffect(navigator) {
+        snapshotFlow { navigator.scaffoldState.currentState[ListDetailPaneScaffoldRole.Detail] }.collect { detail ->
+            if (detail != PaneAdaptedValue.Hidden) return@collect
+            selectedId?.let { if (viewModel.discardIfUntouched(it)) selectedId = null }
+        }
+    }
+
+    // « Voir », in Références, opens the sheet that got a constant or a unit.
+    LaunchedEffect(sheetRequest) {
+        val id = sheetRequest ?: return@LaunchedEffect
         if (viewModel.contains(id)) open(id)
+        store.sheetRequestShown()
     }
 
     // Deletes at once and offers Annuler for a few seconds, as on iOS, instead of asking first.
     fun delete(row: SheetRowState) {
         val deleted = viewModel.deleteSheet(row.id) ?: return
-        if (selectedId == row.id) {
+        val wasShown = selectedId == row.id
+        if (wasShown) {
             selectedId = null
             if (navigator.currentDestination?.pane == ListDetailPaneScaffoldRole.Detail) {
                 scope.launch { navigator.navigateBack(BackNavigationBehavior.PopLatest) }
@@ -107,12 +123,14 @@ fun CalculationScreen(viewModel: SheetListViewModel = viewModel(factory = SheetL
             snackbarHostState.currentSnackbarData?.dismiss()
             val result = withTimeoutOrNull(undoMillis) {
                 snackbarHostState.showSnackbar(
-                    message = context.getString(R.string.sheet_deleted, deleted.title),
-                    actionLabel = context.getString(R.string.cancel),
+                    message = resources.getString(R.string.sheet_deleted, deleted.title),
+                    actionLabel = resources.getString(R.string.undo),
                     duration = SnackbarDuration.Indefinite,
                 )
             }
-            if (result == SnackbarResult.ActionPerformed) viewModel.restoreSheet(deleted)
+            if (result != SnackbarResult.ActionPerformed) return@launch
+            val restored = viewModel.restoreSheet(deleted)
+            if (wasShown && selectedId == null) selectedId = restored
         }
     }
 
@@ -136,6 +154,7 @@ fun CalculationScreen(viewModel: SheetListViewModel = viewModel(factory = SheetL
                     snackbarHostState = snackbarHostState,
                     onCreate = { open(viewModel.createSheet()) },
                     onShowExamples = { showsExamples = true },
+                    onShowDeleted = { showsDeleted = true },
                     actions = actions,
                 )
             }
@@ -169,7 +188,7 @@ fun CalculationScreen(viewModel: SheetListViewModel = viewModel(factory = SheetL
 
     if (showsExamples) {
         ExamplePickerSheet(
-            categories = viewModel.exampleCategories,
+            categories = remember { exampleCategories() },
             onChoose = { example ->
                 showsExamples = false
                 viewModel.createSheetFromExample(example)?.let(::open)
@@ -177,6 +196,8 @@ fun CalculationScreen(viewModel: SheetListViewModel = viewModel(factory = SheetL
             onDismiss = { showsExamples = false },
         )
     }
+
+    if (showsDeleted) DeletedSheetsDialog(viewModel) { showsDeleted = false }
 
     renamingId?.let { id ->
         RenameSheetDialog(

@@ -604,6 +604,15 @@ final class SheetSessionTests: XCTestCase {
         sheet.endEditing(editing)
     }
 
+    func testADeletedSheetIsNoLongerEvaluated() {
+        let sheet = makeSession("a = 2\na =")
+        let evaluation = SheetSession.evaluate(sheet.evaluationRequest)
+        sheet.close()
+        XCTAssertFalse(sheet.needsEvaluation)
+        XCTAssertFalse(sheet.apply(evaluation))
+        XCTAssertFalse(sheet.hasEvaluation)
+    }
+
     func testResultsOfRemovedLinesGoAway() {
         let sheet = makeSession("a = 2\nb = a * 3 =")
         let b = lineID(sheet, 1)

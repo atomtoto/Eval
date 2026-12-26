@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eval.bridge.DeclaredNames
 import eval.bridge.MathNode
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -52,8 +53,11 @@ sealed interface Math {
     data class Value(val content: Math) : Math
 
     companion object {
-        /** The notation of a line, null for a note or a formula that does not parse. */
-        fun of(source: String): Math? = MathNode.formula(source)?.toMath()
+        /**
+         * The notation of a line, null for a note or a formula that does not parse. [names] are
+         * those of its sheet: `f(3)` is a call when the sheet defines f.
+         */
+        fun of(source: String, names: DeclaredNames?): Math? = MathNode.formula(source, names)?.toMath()
     }
 }
 

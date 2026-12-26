@@ -10,6 +10,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.atom.eval.EvalApplication
+import com.atom.eval.data.AppLanguage
+import com.atom.eval.data.AppSettings
 import com.atom.eval.data.SheetStore
 import eval.bridge.DeletedSheet
 import eval.bridge.SheetLibrary
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -44,6 +47,18 @@ data class SheetListState(
     val rows: List<SheetRowState> = emptyList(),
     /** No sheet at all, whatever the search: « Aucune feuille ». */
     val isLibraryEmpty: Boolean = false,
+    /** The sheets that this version of Eval cannot open, whose files it keeps. */
+    val unreadableCount: Int = 0,
+)
+
+/** A row of « Supprimées récemment ». */
+data class DeletedSheetState(
+    val id: String,
+    val title: String,
+    /** What the sheet holds, to read it before restoring it. */
+    val source: String,
+    /** The days left before it is removed for good. */
+    val remainingDays: Int,
 )
 
 data class ExampleCategoryState(val id: String, val title: String, val examples: List<ExampleState>)
@@ -54,58 +69,65 @@ data class ExampleState(val id: String, val title: String, val summary: String)
  * The Calcul tab's list of sheets, as iOS SheetListView. Main thread, like the
  * library; the results shown in the rows are computed in the background.
  */
-class SheetListViewModel(private val store: SheetStore) : ViewModel() {
+class SheetListViewModel(private val store: SheetStore, private val settings: AppSettings) : ViewModel() {
     /** The search, kept in Compose state so that the field follows typing at once. */
     var query by mutableStateOf("")
         private set
 
     private val library: SheetLibrary get() = store.requireLibrary()
 
-    /** Previews of sheets that are not open, by id, each for one modification date. */
+    /** Previews of sheets that are not open, by id, each for one version of its sheet. */
     private val previews = MutableStateFlow<Map<String, Preview>>(emptyMap())
-    private val evaluating = mutableSetOf<Pair<String, Long>>()
+    private val evaluating = mutableSetOf<Pair<String, Version>>()
     private val previewEngine = Dispatchers.Default.limitedParallelism(1)
 
-    private data class Preview(val modifiedAt: Long, val text: String?, val spoken: String?)
+    /** What a preview depends on: the text of its sheet, and how values are written. */
+    private data class Version(val modifiedAt: Long, val significantDigits: Int, val language: String)
+
+    private data class Preview(val version: Version, val text: String?, val spoken: String?)
 
     /** One read of a summary: each property of a bridged object is a call into Swift. */
-    private class Entry(val summary: SheetSummary) {
+    private class Entry(val summary: SheetSummary, significantDigits: Int, language: String) {
         val id = summary.id
         val title = summary.title
         val modifiedAt = summary.modifiedAt
+        val version = Version(modifiedAt, significantDigits, language)
         // An open sheet already has its results; others are evaluated in the background.
         val openPreview: Preview? = if (summary.isOpen) {
-            summary.resultPreview().let { Preview(modifiedAt, it?.text, it?.spoken) }
+            summary.resultPreview().let { Preview(version, it?.text, it?.spoken) }
         } else null
     }
 
     private val entries: StateFlow<List<Entry>?> =
-        combine(store.library, store.changes, snapshotFlow { query }) { library, _, query ->
-            library?.sheets(query)?.map(::Entry)
+        combine(
+            store.library, store.changes, snapshotFlow { query }, settings.significantDigits, AppLanguage.tag,
+        ) { library, _, query, significantDigits, language ->
+            library?.sheets(query)?.map { Entry(it, significantDigits, language) }
         }
             .onEach { entries -> entries?.forEach(::evaluatePreviewIfNeeded) }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val state: StateFlow<SheetListState> = combine(entries, previews) { entries, previews ->
-        if (entries == null) return@combine SheetListState()
+        val library = store.library.value
+        if (entries == null || library == null) return@combine SheetListState()
         SheetListState(
             isLoaded = true,
             rows = entries.map { entry ->
-                val preview = entry.openPreview ?: previews[entry.id]?.takeIf { it.modifiedAt == entry.modifiedAt }
+                val preview = entry.openPreview ?: previews[entry.id]?.takeIf { it.version == entry.version }
                 SheetRowState(entry.id, entry.title, entry.modifiedAt, preview?.text, preview?.spoken)
             },
-            isLibraryEmpty = store.library.value?.isEmpty ?: false,
+            isLibraryEmpty = library.isEmpty,
+            unreadableCount = library.damagedSheetCount + library.newerSheetCount,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SheetListState())
 
     /** The sheet shown at launch: the most recent one. */
     val mostRecentSheetId: String? get() = store.library.value?.mostRecentSheetId
 
-    val exampleCategories: List<ExampleCategoryState> by lazy {
-        SheetLibrary.exampleCategories().map { category ->
-            ExampleCategoryState(category.id, category.title, category.examples.map { ExampleState(it.id, it.title, it.summary) })
-        }
-    }
+    /** « Supprimées récemment »: the sheets deleted in the last 30 days, latest first. */
+    val deletedSheets: StateFlow<List<DeletedSheetState>> = store.changes
+        .map { store.library.value?.deletedSheets().orEmpty().map { DeletedSheetState(it.id, it.title, it.source, it.remainingDays) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
 
     fun updateQuery(text: String) {
         query = text
@@ -123,14 +145,29 @@ class SheetListViewModel(private val store: SheetStore) : ViewModel() {
     /** An empty title restores the automatic one. */
     fun renameSheet(id: String, title: String) {
         library.renameSheet(id, title)
+        store.changedOutside()
+    }
+
+    /** A new sheet that is left as it was created goes away, as an empty note; true when it did. */
+    fun discardIfUntouched(id: String): Boolean =
+        (store.library.value?.discardIfUntouched(id) ?: false).also { if (it) store.changed() }
+
+    /** Deletes at once, as iOS: [restoreSheet] brings the sheet back, for 30 days. */
+    fun deleteSheet(id: String): DeletedSheet? = library.deleteSheet(id).also { store.changed() }
+
+    /** Brings back a deleted sheet and returns its id, null when it is no longer there to restore. */
+    fun restoreSheet(sheet: DeletedSheet): String? = library.restoreSheet(sheet).also { store.changedOutside() }
+
+    fun restoreDeletedSheet(id: String): String? =
+        library.deletedSheets().firstOrNull { it.id == id }?.let(::restoreSheet)
+
+    fun removeDeletedSheet(id: String) {
+        library.removeDeletedSheet(id)
         store.changed()
     }
 
-    /** Deletes at once, as iOS: [restoreSheet] brings the sheet back. */
-    fun deleteSheet(id: String): DeletedSheet? = library.deleteSheet(id).also { store.changed() }
-
-    fun restoreSheet(sheet: DeletedSheet) {
-        library.restoreSheet(sheet)
+    fun removeAllDeletedSheets() {
+        library.removeAllDeletedSheets()
         store.changed()
     }
 
@@ -140,17 +177,17 @@ class SheetListViewModel(private val store: SheetStore) : ViewModel() {
     fun sharedSheet(id: String): Pair<String, String>? = library.sheet(id)?.let { it.title to it.source }
 
     private fun evaluatePreviewIfNeeded(entry: Entry) {
-        if (entry.openPreview != null || previews.value[entry.id]?.modifiedAt == entry.modifiedAt) return
-        val key = entry.id to entry.modifiedAt
+        if (entry.openPreview != null || previews.value[entry.id]?.version == entry.version) return
+        val key = entry.id to entry.version
         if (!evaluating.add(key)) return
         viewModelScope.launch {
             val preview = withContext(previewEngine) {
-                entry.summary.resultPreview().let { Preview(entry.modifiedAt, it?.text, it?.spoken) }
+                entry.summary.resultPreview().let { Preview(entry.version, it?.text, it?.spoken) }
             }
             evaluating.remove(key)
             previews.update { previews ->
                 val current = previews[entry.id]
-                if (current != null && current.modifiedAt > entry.modifiedAt) previews
+                if (current != null && current.version.modifiedAt > entry.modifiedAt) previews
                 else previews + (entry.id to preview)
             }
         }
@@ -158,7 +195,16 @@ class SheetListViewModel(private val store: SheetStore) : ViewModel() {
 
     companion object {
         val Factory = viewModelFactory {
-            initializer { SheetListViewModel((this[APPLICATION_KEY] as EvalApplication).sheetStore) }
+            initializer {
+                val app = this[APPLICATION_KEY] as EvalApplication
+                SheetListViewModel(app.sheetStore, app.settings)
+            }
         }
     }
 }
+
+/** The example sheets of « Nouvelle à partir d’un exemple », by domain, in the language of the app. */
+fun exampleCategories(): List<ExampleCategoryState> =
+    SheetLibrary.exampleCategories().map { category ->
+        ExampleCategoryState(category.id, category.title, category.examples.map { ExampleState(it.id, it.title, it.summary) })
+    }

@@ -2,6 +2,7 @@ package com.atom.eval
 
 import android.app.Application
 import android.content.Context
+import com.atom.eval.data.AppLanguage
 import com.atom.eval.data.AppSettings
 import com.atom.eval.data.SheetStore
 
@@ -19,8 +20,15 @@ class EvalApplication : Application() {
         // Sets up Foundation for the Swift engine and loads the native libraries
         // named by SKIP_BRIDGE_MODULES in the manifest (EvalBridge).
         skip.foundation.ProcessInfo.launch(applicationContext)
+        // Before the engine writes anything, such as the first sheet.
+        AppLanguage.follow(this)
         settings = AppSettings(this)
         sheetStore = SheetStore(this)
+    }
+
+    /** The sheets are read again when the language changed, in the settings of the device or of the app. */
+    fun followLanguage(context: Context) {
+        if (AppLanguage.follow(context)) sheetStore.readAgain()
     }
 }
 

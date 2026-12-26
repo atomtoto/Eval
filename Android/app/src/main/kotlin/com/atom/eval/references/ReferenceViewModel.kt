@@ -6,12 +6,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.atom.eval.data.AppLanguage
 import eval.bridge.ConstantItem
 import eval.bridge.ReferenceCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
@@ -71,12 +73,11 @@ class ReferenceViewModel : ViewModel() {
     var categoryId by mutableStateOf<String?>(null)
         private set
 
-    val categories: List<CategoryState> by lazy {
-        ReferenceCatalog.categories().map { CategoryState(it.id, it.title) }
-    }
+    /** The domains, in the language of the app. */
+    val categories: List<CategoryState> get() = ReferenceCatalog.categories().map { CategoryState(it.id, it.title) }
 
     /** The catalog is searched away from the main thread, which only shows the results. */
-    val list: StateFlow<ReferenceListState> = snapshotFlow { Triple(kind, query, categoryId) }
+    val list: StateFlow<ReferenceListState> = combine(snapshotFlow { Triple(kind, query, categoryId) }, AppLanguage.tag) { search, _ -> search }
         .mapLatest { (kind, query, categoryId) -> withContext(Dispatchers.Default) { search(kind, query, categoryId) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ReferenceListState())
 

@@ -12,6 +12,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Android creates the activity again when the language changes.
+        (application as EvalApplication).followLanguage(this)
         setContent {
             val accent by appSettings.accent.collectAsStateWithLifecycle()
             val warmBackground by appSettings.warmBackground.collectAsStateWithLifecycle()

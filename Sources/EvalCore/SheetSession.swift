@@ -693,8 +693,9 @@ public final class SheetSession {
                           revision: revision, isDebounced: evaluationIsDebounced)
     }
 
-    /// True until an evaluation of the current text and lines is applied.
+    /// True until an evaluation of the current text and lines is applied; a closed sheet needs none.
     public var needsEvaluation: Bool {
+        guard !isClosed else { return false }
         guard let shownRequest else { return true }
         return !isCurrent(shownRequest)
     }
