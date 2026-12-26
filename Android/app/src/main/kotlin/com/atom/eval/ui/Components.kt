@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.atom.eval.R
 
@@ -89,7 +90,7 @@ fun SearchField(query: String, onQueryChange: (String) -> Unit, placeholder: Str
                 onSearch = { focusManager.clearFocus() },
                 expanded = false,
                 onExpandedChange = {},
-                placeholder = { Text(placeholder) },
+                placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = if (query.isEmpty()) null else {
                     {

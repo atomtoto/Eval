@@ -59,10 +59,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.atom.eval.R
 import com.atom.eval.ui.EmptyState
+import com.atom.eval.ui.FullScreenDialog
+import com.atom.eval.ui.WithoutSuggestions
 import eval.bridge.NumberText
 import eval.bridge.PlotData
 import eval.bridge.PlotInput
@@ -118,7 +118,7 @@ fun PlotDialog(request: PlotRequest, viewModel: SheetViewModel, onDismiss: () ->
         viewModel.setPlotInterval(request, from, to)
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    FullScreenDialog(onDismissRequest = onDismiss) {
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -178,7 +178,7 @@ private fun BoundField(
     modifier: Modifier = Modifier,
     onDone: (() -> Unit)? = null,
     onChange: (String) -> Unit,
-) {
+) = WithoutSuggestions {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,

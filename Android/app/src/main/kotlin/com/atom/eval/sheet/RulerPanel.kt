@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.atom.eval.R
+import com.atom.eval.ui.WithoutSuggestions
 import com.atom.eval.ui.icons.MaterialSymbols as Icons
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Close
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Tune
@@ -276,7 +277,7 @@ private fun RulerSettingsDialog(ruler: RulerState, viewModel: SheetViewModel, on
 }
 
 @Composable
-private fun NumberField(label: Int, value: String, onChange: (String) -> Unit) {
+private fun NumberField(label: Int, value: String, onChange: (String) -> Unit) = WithoutSuggestions {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,

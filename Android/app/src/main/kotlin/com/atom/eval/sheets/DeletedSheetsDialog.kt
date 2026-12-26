@@ -1,6 +1,7 @@
 package com.atom.eval.sheets
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,12 +36,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.atom.eval.R
 import com.atom.eval.ui.BackButton
 import com.atom.eval.ui.EmptyState
+import com.atom.eval.ui.FullScreenDialog
 import com.atom.eval.ui.icons.MaterialSymbols as Icons
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Close
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Delete
@@ -70,10 +70,7 @@ fun DeletedSheetsDialog(viewModel: SheetListViewModel, onDismiss: () -> Unit) {
         if (viewModel.restoreDeletedSheet(id) != null) scope.launch { snackbarHostState.showSnackbar(restored) }
     }
 
-    Dialog(
-        onDismissRequest = { if (open != null) openId = null else onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
+    FullScreenDialog(onDismissRequest = { if (open != null) openId = null else onDismiss() }) {
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -95,8 +92,6 @@ fun DeletedSheetsDialog(viewModel: SheetListViewModel, onDismiss: () -> Unit) {
                             IconButton(onClick = { removal = open.id }) {
                                 Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.delete_permanently))
                             }
-                        } else if (sheets.isNotEmpty()) {
-                            TextButton(onClick = { removal = ALL }) { Text(stringResource(R.string.delete_all)) }
                         }
                     },
                 )
@@ -119,6 +114,20 @@ fun DeletedSheetsDialog(viewModel: SheetListViewModel, onDismiss: () -> Unit) {
                     modifier = Modifier.padding(padding),
                 )
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+                    // As in the trash of Gmail: how long it keeps the sheets, and the button that empties it.
+                    item(key = "about") {
+                        Column(Modifier.padding(bottom = 8.dp)) {
+                            Text(
+                                stringResource(R.string.deleted_sheets_about),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
+                            TextButton(onClick = { removal = ALL }, modifier = Modifier.padding(horizontal = 4.dp)) {
+                                Text(stringResource(R.string.delete_all))
+                            }
+                        }
+                    }
                     items(sheets, key = { it.id }) { sheet ->
                         ListItem(
                             headlineContent = { Text(sheet.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -130,14 +139,6 @@ fun DeletedSheetsDialog(viewModel: SheetListViewModel, onDismiss: () -> Unit) {
                             },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier.animateItem().clickable { openId = sheet.id },
-                        )
-                    }
-                    item(key = "footer") {
-                        Text(
-                            stringResource(R.string.deleted_sheets_footer),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp),
                         )
                     }
                 }

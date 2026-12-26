@@ -123,6 +123,9 @@ fun FormulaLine(
     ) { measurables, constraints ->
         val bounded = constraints.copy(minWidth = 0, minHeight = 0)
         val gap = (size.toPx() * 0.3f).roundToInt()
+        // The baseline of the formula, not that of an exponent or a numerator.
+        fun lines(axis: Int): Map<AlignmentLine, Int> =
+            mapOf(MathAxis to axis, FirstBaseline to axis + (size.toPx() * 0.25f).roundToInt())
         val natural = measurables[0].maxIntrinsicWidth(Constraints.Infinity)
         val accessoryPlaceable = measurables.getOrNull(1)?.measure(bounded)
         val accessoryWidth = accessoryPlaceable?.let { it.width + gap } ?: 0
@@ -133,14 +136,14 @@ fun FormulaLine(
             val accessoryAxis = accessoryPlaceable?.let { it[FirstBaseline] - (size.toPx() * 0.25f).roundToInt() } ?: 0
             val axis = max(formulaAxis, accessoryAxis)
             val height = max(formula.height - formulaAxis, (accessoryPlaceable?.height ?: 0) - accessoryAxis) + axis
-            layout(formula.width + accessoryWidth, height, mapOf(MathAxis to axis)) {
+            layout(formula.width + accessoryWidth, height, lines(axis)) {
                 formula.place(0, axis - formulaAxis)
                 accessoryPlaceable?.place(formula.width + gap, axis - accessoryAxis)
             }
         } else {
             val formula = measurables[0].measure(bounded)
             val width = max(formula.width, accessoryPlaceable?.width ?: 0)
-            layout(width, formula.height + (accessoryPlaceable?.height ?: 0)) {
+            layout(width, formula.height + (accessoryPlaceable?.height ?: 0), lines(formula.axis())) {
                 formula.place(0, 0)
                 accessoryPlaceable?.place(0, formula.height)
             }

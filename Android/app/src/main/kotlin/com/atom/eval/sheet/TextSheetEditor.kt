@@ -1,6 +1,7 @@
 package com.atom.eval.sheet
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -33,9 +34,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.atom.eval.R
+import com.atom.eval.ui.FullScreenDialog
+import com.atom.eval.ui.WithoutSuggestions
+import com.atom.eval.ui.isLowWindow
 
 /**
  * « Modifier en texte »: the whole sheet in one multiline field (iOS TextSheetEditor).
@@ -67,13 +69,13 @@ fun TextSheetEditorDialog(
         if (state.value.text == original) onDismiss() else confirmsDiscard = true
     }
 
-    Dialog(
-        onDismissRequest = ::cancel,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
+    // In a low window, the text keeps the little room that the keyboard leaves.
+    val isCramped = isFocused && isLowWindow()
+
+    FullScreenDialog(onDismissRequest = ::cancel) {
         Scaffold(
             topBar = {
-                TopAppBar(
+                if (!isCramped) TopAppBar(
                     title = { Text(stringResource(R.string.text_editor_title)) },
                     navigationIcon = {
                         TextButton(onClick = ::cancel) { Text(stringResource(R.string.cancel)) }
@@ -86,23 +88,25 @@ fun TextSheetEditorDialog(
                 )
             },
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
-                OutlinedTextField(
-                    value = state.value,
-                    onValueChange = { state.value = it },
-                    label = { Text(stringResource(R.string.text_editor_field)) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .focusRequester(focusRequester)
-                        .onFocusChanged { isFocused = it.isFocused },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.None,
-                        autoCorrectEnabled = false,
-                    ),
-                )
-                Text(
+            Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+                WithoutSuggestions {
+                    OutlinedTextField(
+                        value = state.value,
+                        onValueChange = { state.value = it },
+                        label = { Text(stringResource(R.string.text_editor_field)) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .focusRequester(focusRequester)
+                            .onFocusChanged { isFocused = it.isFocused },
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.None,
+                            autoCorrectEnabled = false,
+                        ),
+                    )
+                }
+                if (!isCramped) Text(
                     stringResource(R.string.text_editor_footer),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

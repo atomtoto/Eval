@@ -68,7 +68,7 @@
     <string name="delete_all">Tout supprimer</string>
     <string name="no_deleted_sheet">Aucune feuille supprimée</string>
     <string name="no_deleted_sheet_message">Les feuilles supprimées sont conservées ici pendant 30 jours.</string>
-    <string name="deleted_sheets_footer">Les feuilles supprimées sont conservées 30 jours. Le contenu d’une feuille effacée est gardé ici aussi.</string>
+    <string name="deleted_sheets_about">Les feuilles supprimées sont conservées 30 jours. Le contenu d’une feuille effacée est gardé ici aussi.</string>
     <plurals name="days_left">
         <item quantity="one">Encore %d jour</item>
         <item quantity="many">Encore %d jours</item>
@@ -260,7 +260,7 @@
     <string name="help_steps_6">Une ampoule sous une ligne signale une lecture qui n’est peut-être pas celle que vous attendiez. Le bouton en dessous réécrit la ligne.</string>
     <string name="help_input">Écrire une formule</string>
     <string name="help_input_1">Touchez une ligne pour la modifier là où elle se trouve, ou Nouvelle ligne (ou +) pour en ajouter une. Retour valide la ligne et en crée une nouvelle en dessous. La valeur se met à jour pendant la saisie.</string>
-    <string name="help_input_2">Au-dessus du clavier, une barre insère =, + − × et des parenthèses à l’endroit du curseur. Son menu Insérer ajoute une fraction, une puissance, une racine, ÷, ², ³, π, deg ou une variable de la feuille, et ouvre Constantes et unités…. Le bouton scanner lit une formule sur papier ; la coche ferme le clavier.</string>
+    <string name="help_input_2">Au-dessus du clavier, une barre insère =, + − × et des parenthèses à l’endroit du curseur. Son menu Insérer ajoute une fraction, une puissance, une racine, ÷, ², ³, π, deg ou une variable de la feuille, et ouvre Constantes et unités. Le bouton scanner lit une formule sur papier ; la coche ferme le clavier.</string>
     <string name="help_input_3">Une note commence par # (titre) ou // (texte secondaire). Les variables peuvent dépendre d’autres variables, et chaque nom se déclare une seule fois.</string>
     <string name="help_input_4">Modifier en texte, dans le menu de la feuille, ouvre toute la feuille dans un seul champ.</string>
     <string name="help_math">Écriture mathématique</string>

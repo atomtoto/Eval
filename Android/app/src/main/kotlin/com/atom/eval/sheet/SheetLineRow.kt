@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import com.atom.eval.ui.icons.MaterialSymbols as Icons
@@ -60,6 +61,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -73,12 +75,14 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.atom.eval.R
 import com.atom.eval.data.FormulaInputMode
 import com.atom.eval.math.FormulaLine
 import com.atom.eval.math.Math
 import com.atom.eval.math.ValueInteraction
 import com.atom.eval.math.formulaAccessoryStyle
+import com.atom.eval.ui.WithoutSuggestions
 import com.atom.eval.ui.rememberCopyAction
 import com.atom.eval.ui.shareText
 import eval.bridge.DeclaredNames
@@ -116,31 +120,31 @@ fun SheetLineRow(
 
     Box(modifier) {
         if (line.isEditing) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                number?.let { LineNumber(it, Modifier.padding(top = 20.dp, end = 12.dp)) }
-                if (inputMode == FormulaInputMode.Math) MathEditedLine(line, names, viewModel, field, Modifier.weight(1f))
-                else EditedLine(line, viewModel, field, Modifier.weight(1f))
+            WithoutSuggestions {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    number?.let { LineNumber(it, Modifier.padding(top = 20.dp)) }
+                    if (inputMode == FormulaInputMode.Math) MathEditedLine(line, names, viewModel, field, Modifier.weight(1f))
+                    else EditedLine(line, viewModel, field, Modifier.weight(1f))
+                }
             }
         } else {
             ListItem(
                 headlineContent = {
-                    // The value of a declared number opens its ruler on a long press.
-                    LineText(line, names, if (line.isAdjustable && !isReordering) ValueInteraction(
-                        isSelected = line.isRulerOpen,
-                        onTap = { viewModel.beginEditing(line.id) },
-                        onLongPress = { viewModel.showRuler(line.id) },
-                    ) else null)
-                },
-                supportingContent = line.notes.takeIf { it.isNotEmpty() }?.let { notes ->
-                    {
-                        // A list item only lays out the first element of a slot.
-                        Column {
-                            LineNotes(notes)
+                    // One slot for all: a list item would put the number above the baseline of the formula.
+                    Row {
+                        number?.let { LineNumber(it, Modifier.alignByBaseline()) }
+                        Column(Modifier.weight(1f).alignByBaseline()) {
+                            // The value of a declared number opens its ruler on a long press.
+                            LineText(line, names, if (line.isAdjustable && !isReordering) ValueInteraction(
+                                isSelected = line.isRulerOpen,
+                                onTap = { viewModel.beginEditing(line.id) },
+                                onLongPress = { viewModel.showRuler(line.id) },
+                            ) else null)
+                            if (line.notes.isNotEmpty()) LineNotes(line.notes)
                             if (!isReordering) LineRemedies(line.remedies) { viewModel.applyRemedy(line.id, it.id) }
                         }
                     }
                 },
-                leadingContent = number?.let { { LineNumber(it) } },
                 trailingContent = if (isReordering) {
                     { ReorderButtons(isFirst, isLast) { viewModel.moveLine(line.id, it) } }
                 } else null,
@@ -207,7 +211,8 @@ private fun LineText(line: LineState, names: DeclaredNames?, valueInteraction: V
 private fun LineNumber(number: Int, modifier: Modifier = Modifier) {
     Text(
         number.toString(),
-        modifier = modifier,
+        // Formulas start at the same place next to one or two digits.
+        modifier = modifier.padding(end = 12.dp).widthIn(min = with(LocalDensity.current) { 15.sp.toDp() }),
         style = MaterialTheme.typography.labelMedium,
         fontFamily = FontFamily.Monospace,
         color = MaterialTheme.colorScheme.onSurfaceVariant,

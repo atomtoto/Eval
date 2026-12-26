@@ -82,6 +82,7 @@ import com.atom.eval.ui.icons.MaterialSymbols.Filled.Functions
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Add
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.DocumentScanner
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.MoreVert
+import com.atom.eval.ui.isLowWindow
 import com.atom.eval.ui.shareText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -137,6 +138,11 @@ fun SheetScreen(
     val showsNewLineRow = !isReordering &&
         !(lastLine != null && lastLine.isEditing && lastLine.source.isBlank())
 
+    val isTyping = state.editingLineId != null && !isReordering
+    // In a low window, the line being edited keeps the little room that the keyboard leaves.
+    val isCramped = isTyping && isLowWindow()
+    val barMargin = if (isCramped) 4.dp else 10.dp
+
     // Leaving the sheet validates the line being edited, as on iOS.
     DisposableEffect(viewModel) { onDispose { state.editingLineId?.let(viewModel::endEditing) } }
 
@@ -159,7 +165,7 @@ fun SheetScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
+            if (!isCramped) TopAppBar(
                 title = {
                     Text(
                         state.title,
@@ -222,8 +228,6 @@ fun SheetScreen(
                 // A tap outside the lines validates the edited one, as on iOS.
                 .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } },
         ) {
-            // Room at the end for the floating button, or the keyboard bar.
-            val isTyping = state.editingLineId != null && !isReordering
             if (state.lines.isEmpty() && state.sheetIssue == null) {
                 EmptyState(
                     icon = Icons.Filled.Functions,
@@ -234,10 +238,10 @@ fun SheetScreen(
                     TextButton(onClick = { showsExamples = true }) { Text(stringResource(R.string.start_from_example)) }
                 }
             }
-            // While a line is edited, the list ends above the keyboard bar, so the
-            // field it keeps in view is never under the bar.
+            // Room at the end for the floating button. While a line is edited, the list ends
+            // above the keyboard bar, so the field it keeps in view is never under the bar.
             else LazyColumn(
-                Modifier.fillMaxSize().padding(bottom = if (isTyping) 72.dp else 0.dp),
+                Modifier.fillMaxSize().padding(bottom = if (isTyping) 52.dp + barMargin * 2 else 0.dp),
                 state = listState,
                 contentPadding = PaddingValues(bottom = if (isTyping) 8.dp else 88.dp),
             ) {
@@ -319,7 +323,7 @@ fun SheetScreen(
                         isScanning = true
                     },
                     onDone = { focusManager.clearFocus() },
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = barMargin),
                 )
             }
             // An evaluation that takes a while shows its progress, as on iOS.

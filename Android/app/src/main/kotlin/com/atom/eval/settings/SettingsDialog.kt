@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -41,8 +43,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,6 +57,7 @@ import com.atom.eval.data.AppSettings
 import com.atom.eval.data.FormulaInputMode
 import com.atom.eval.feedback.FeedbackScreen
 import com.atom.eval.ui.BackButton
+import com.atom.eval.ui.FullScreenDialog
 import kotlin.math.roundToInt
 
 private enum class SettingsScreen { Root, About, Feedback }
@@ -67,14 +68,13 @@ private enum class SettingsScreen { Root, About, Feedback }
 fun SettingsDialog(onDismiss: () -> Unit) {
     var screen by rememberSaveable { mutableStateOf(SettingsScreen.Root) }
     var feedbackBack by rememberSaveable { mutableStateOf(SettingsScreen.Root) }
+    // Kept while another screen shows.
+    val listState = rememberLazyListState()
     val back = {
         screen = if (screen == SettingsScreen.Feedback) feedbackBack else SettingsScreen.Root
     }
 
-    Dialog(
-        onDismissRequest = { if (screen == SettingsScreen.Root) onDismiss() else back() },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
+    FullScreenDialog(onDismissRequest = { if (screen == SettingsScreen.Root) onDismiss() else back() }) {
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -101,6 +101,7 @@ fun SettingsDialog(onDismiss: () -> Unit) {
         ) { padding ->
             when (screen) {
                 SettingsScreen.Root -> SettingsContent(
+                    listState = listState,
                     contentPadding = padding,
                     onFeedback = {
                         feedbackBack = SettingsScreen.Root
@@ -123,6 +124,7 @@ fun SettingsDialog(onDismiss: () -> Unit) {
 
 @Composable
 private fun SettingsContent(
+    listState: LazyListState,
     contentPadding: PaddingValues,
     onFeedback: () -> Unit,
     onAbout: () -> Unit,
@@ -135,7 +137,7 @@ private fun SettingsContent(
     val warmBackground by settings.warmBackground.collectAsStateWithLifecycle()
     val iconChoice by settings.iconChoice.collectAsStateWithLifecycle()
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = contentPadding) {
         item { Header(R.string.formula_input) }
         item { Choice(R.string.input_text, inputMode == FormulaInputMode.Text) { settings.setInputMode(FormulaInputMode.Text) } }
         item { Choice(R.string.input_math, inputMode == FormulaInputMode.Math) { settings.setInputMode(FormulaInputMode.Math) } }

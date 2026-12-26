@@ -3,6 +3,7 @@ package com.atom.eval.help
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,10 +38,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.atom.eval.R
 import com.atom.eval.ui.BackButton
+import com.atom.eval.ui.FullScreenDialog
 import com.atom.eval.ui.NoSearchResults
 import com.atom.eval.ui.SearchField
 import com.atom.eval.ui.SectionHeader
@@ -58,10 +58,7 @@ fun HelpDialog(onDismiss: () -> Unit) {
     // Kept while a topic is read.
     val indexState = rememberLazyListState()
 
-    Dialog(
-        onDismissRequest = { if (topic == null) onDismiss() else topic = null },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
+    FullScreenDialog(onDismissRequest = { if (topic == null) onDismiss() else topic = null }) {
         val shown = topic
         Scaffold(
             topBar = {
@@ -89,7 +86,7 @@ fun HelpDialog(onDismiss: () -> Unit) {
             if (shown != null) {
                 TopicPage(shown, padding)
             } else {
-                Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
+                Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
                     SearchField(
                         query = query,
                         onQueryChange = { query = it },

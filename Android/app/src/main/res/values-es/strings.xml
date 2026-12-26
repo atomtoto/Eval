@@ -26,7 +26,7 @@
     <string name="move_down">Bajar</string>
     <string name="copied">Copiado</string>
     <string name="clear_search">Borrar la búsqueda</string>
-    <string name="no_results">Ningún resultado para « %1$s »</string>
+    <string name="no_results">Ningún resultado para «%1$s»</string>
     <string name="no_results_message">Comprueba la ortografía o inicia una nueva búsqueda.</string>
 
     <!-- Storage -->
@@ -68,7 +68,7 @@
     <string name="delete_all">Eliminar todo</string>
     <string name="no_deleted_sheet">Ninguna hoja eliminada</string>
     <string name="no_deleted_sheet_message">Las hojas eliminadas se conservan aquí durante 30 días.</string>
-    <string name="deleted_sheets_footer">Las hojas eliminadas se conservan 30 días. El contenido de una hoja borrada también se guarda aquí.</string>
+    <string name="deleted_sheets_about">Las hojas eliminadas se conservan 30 días. El contenido de una hoja borrada también se guarda aquí.</string>
     <plurals name="days_left">
         <item quantity="one">Queda %d día</item>
         <item quantity="many">Quedan %d días</item>
@@ -260,7 +260,7 @@
     <string name="help_steps_6">Una bombilla debajo de una línea señala una lectura que quizá no sea la que esperabas. El botón de debajo reescribe la línea.</string>
     <string name="help_input">Escribir una fórmula</string>
     <string name="help_input_1">Toca una línea para editarla donde está, o Línea nueva (o +) para añadir una. Intro valida la línea y crea una nueva debajo. El valor se actualiza durante la escritura.</string>
-    <string name="help_input_2">Encima del teclado, una barra inserta =, + − × y paréntesis en la posición del cursor. Su menú Insertar añade una fracción, una potencia, una raíz, ÷, ², ³, π, deg o una variable de la hoja, y abre Constantes y unidades…. El botón de escáner lee una fórmula en papel; la marca de verificación cierra el teclado.</string>
+    <string name="help_input_2">Encima del teclado, una barra inserta =, + − × y paréntesis en la posición del cursor. Su menú Insertar añade una fracción, una potencia, una raíz, ÷, ², ³, π, deg o una variable de la hoja, y abre Constantes y unidades. El botón de escáner lee una fórmula en papel; la marca de verificación cierra el teclado.</string>
     <string name="help_input_3">Una nota empieza por # (título) o // (texto secundario). Las variables pueden depender de otras, y cada nombre se declara una sola vez.</string>
     <string name="help_input_4">Editar como texto, en el menú de la hoja, abre toda la hoja en un solo campo.</string>
     <string name="help_math">Escritura matemática</string>
