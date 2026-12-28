@@ -261,6 +261,7 @@ final class LineAdviceTests: XCTestCase {
         assertCorrection("90 kilomètres par heure en mètres par seconde", writes: "90 km/heure → m/s", gives: "25 m/s")
         assertCorrection("5 km = … mètres # note", writes: "5 km → m", gives: "5000 m")
         assertCorrection("12 mètres carrés =", writes: "12 m²", gives: "12 m²")
+        assertCorrection("d = 2 minutes et 30 secondes", writes: "2 min 30 s", gives: "150 s")
         assertCorrection("100 kilo ohms =", writes: "100 kΩ", gives: "100000 Ω")
         assertCorrection("5 centilitres → mL", writes: "5 cL", gives: "50 mL")
         assertCorrection("25 C en F", writes: "25 °C → °F", gives: "77 °F")

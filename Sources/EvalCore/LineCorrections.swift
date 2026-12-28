@@ -491,12 +491,17 @@ extension LineAdvisor {
         "cube": "³", "cubes": "³", "cubed": "³", "cúbico": "³", "cúbicos": "³"
     ]
 
-    /// `5 mètres par seconde`, `12 mètres carrés`, `100 kilo ohms` or `E en kJ`.
+    /// `5 mètres par seconde`, `12 mètres carrés`, `2 min et 30 s`, `100 kilo ohms` or `E en kJ`.
     private func wordOfUnit(_ name: String, at index: Int, in member: ParsedMember, _ line: ParsedLine) -> LineEdit? {
         guard index > 0 else { return nil }
         let start = member.gap(before: index, "").range.lowerBound
         if let power = Self.powerWords[name], member.name(at: index - 1) != nil || member.followsNumber(index) {
             return LineEdit(range: start..<member.characters(index..<index + 1).upperBound, text: power)
+        }
+        // 2 minutes et 30 secondes
+        if ["et", "and", "y"].contains(name), case .number = member.tokens[index + 1].kind, member.followsNumber(index - 1),
+           member.name(at: index - 1).map({ UnitCatalog.lookup($0) != nil || unitSuggestion(for: $0) != nil }) == true {
+            return LineEdit(range: start..<member.gap(before: index + 1, "").range.upperBound, text: " ")
         }
         guard let next = member.name(at: index + 1) else { return nil }
         if member.isSpaced(index + 1), name.count > 3, let unit = unitSuggestion(for: name + next) {
