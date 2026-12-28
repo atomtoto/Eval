@@ -353,6 +353,14 @@ final class PhoneChecks: Checks {
         shot("E1 all undone")
         check(!app.alerts.firstMatch.exists, "no warning about another window")
         check(savedSources().contains(source), "the sheet as it was")
+        // The ruler of a line closes the keyboard of another, and stays by its value.
+        line(2).tap()
+        appears(app.keyboards.firstMatch, "the keyboard again")
+        let speed = line(1).coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        speed.press(forDuration: 0.9)
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("E2 the ruler, after an edit")
+        check(!app.keyboards.firstMatch.exists, "the edited line is validated")
     }
 
     func test13Empty() throws {
