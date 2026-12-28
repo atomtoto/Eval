@@ -68,15 +68,15 @@ patch('EvalApp/NotebookView.swift', [
                 await wait(500)
                 for pause in pauses {
                     if editing == nil { newLine(); await wait(1_050) }
-                    breakLine("a = 1\\n", lineID: editing!.lineID)
+                    if let editing { breakLine("a = 1\\n", lineID: editing.lineID) }
                     await wait(1_050)
                     note("Return", pause)
                     // Two Returns, a short line apart.
                     if editing == nil { newLine(); await wait(1_050) }
-                    breakLine("b = 1\\n", lineID: editing!.lineID)
+                    if let editing { breakLine("b = 1\\n", lineID: editing.lineID) }
                     await wait(150 + pause)
-                    guard editing != nil else { note("quick Returns", pause); continue }
-                    breakLine("c = 1\\n", lineID: editing!.lineID)
+                    guard let quick = editing?.lineID else { note("quick Returns", pause); continue }
+                    breakLine("c = 1\\n", lineID: quick)
                     await wait(1_050)
                     note("quick Returns", pause)
                 }
