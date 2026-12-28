@@ -29,7 +29,7 @@ struct MathEditorView: View {
     /// field fires after the action that follows a key, so an action first takes the pending text
     /// (see `flushBuffer()`): the order of the keys is kept.
     @State private var processed = Self.filler
-    /// The text sent with a Return: until the new line has the keyboard, the next keys continue it.
+    /// The text sent with a Return: until the field of the new line has the keyboard, the next keys continue it.
     @State private var sentText: String?
     /// The selection of the hidden field, and the caret position already followed.
     @State private var fieldSelection = FormulaSelectionState()
@@ -190,6 +190,7 @@ struct MathEditorView: View {
         if let sentText {
             let text = sentText.dropLast(before.count - prefix - suffix) + typed
             self.sentText = String(text)
+            syncedSource = String(text)
             source = String(text)
             return
         }

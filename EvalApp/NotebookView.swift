@@ -18,7 +18,7 @@ struct NotebookView: View {
     @State private var editing: NotebookStore.LineEditingSession?
     /// The editing whose field has got the keyboard: before, a loss of the focus is only a request refused.
     @State private var settledSessionID: UUID?
-    /// The line that the last Return has split, whose field may still receive a few keys.
+    /// The line that the last Return has ended, whose field keeps the keyboard until the one of the new line has it.
     @State private var splitLine: SplitLine?
     @State private var textSelection = FormulaSelectionState()
     /// How the bar reaches the mathematical editor of the edited line.
@@ -250,6 +250,7 @@ struct NotebookView: View {
     private func finishEditing() {
         guard let session = editing else { return }
         editing = nil
+        splitLine = nil
         notebook.endEditing(session, undoManager: undoManager)
     }
 
@@ -271,6 +272,8 @@ struct NotebookView: View {
     /// The focus leaving the edited line ends its session, unless the catalog
     /// of constants took it for a moment. A field focused by other means starts one.
     private func focusDidChange(from old: UUID?, to new: UUID?) {
+        // Refused by the field of a new line, the keyboard is back in the one above.
+        if let splitLine, new == splitLine.lineID { return }
         if let old, old != new, let editing, editing.lineID == old, !showsReferences,
            new != nil || editing.id == settledSessionID {
             finishEditing()
@@ -291,17 +294,20 @@ struct NotebookView: View {
     private func giveKeyboard(scrollingWith proxy: ScrollViewProxy) async {
         guard let session = editing else { return }
         var timesSeen = 0
-        for _ in 0..<24 where timesSeen < 9 {
+        for attempt in 0..<24 where timesSeen < 9 {
             do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
             if showsReferences { break }
             if focusedLineID == session.lineID {
                 timesSeen += 1
+                if timesSeen == 4 { splitLine = nil }
             } else {
                 timesSeen = 0
                 proxy.scrollTo(session.lineID)
-                focusedLineID = session.lineID
+                // While the line above has the keyboard, the new field takes it as soon as it is there.
+                if focusedLineID == nil || attempt > 9 { focusedLineID = session.lineID }
             }
         }
+        splitLine = nil
         settledSessionID = session.id
     }
 
@@ -315,10 +321,14 @@ struct NotebookView: View {
         editing = session
     }
 
-    /// A line split by a Return, the one edited since, and how many breaks of its text became lines.
+    /// A line ended by a Return, with what its field still needs, and the line edited since.
     private struct SplitLine {
         let lineID: UUID
+        let sessionID: UUID
+        let selection: FormulaSelectionState
         let next: UUID
+        /// The whole text of the field, and how many of its breaks became lines.
+        var text: String
         let breaks: Int
     }
 
@@ -328,15 +338,23 @@ struct NotebookView: View {
     private func breakLine(_ text: String, lineID: UUID) {
         let parts = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
         if let split = splitLine, split.lineID == lineID, editing?.lineID == split.next {
-            // Typed faster than the screen follows, the next keys still reach the field of the line
-            // just split, which sends its whole text each time: only its end is for the new line.
+            // The keys typed before the new field has the keyboard reach the one of the line just
+            // ended, which sends its whole text each time: only its end is for the new line.
+            guard text != split.text else { return }
             let end = parts.dropFirst(split.breaks).joined(separator: "\n")
-            guard parts.count - 1 > split.breaks else { return notebook.updateLine(end, lineID: split.next) }
-            breakLine(end, lineID: split.next)
-            splitLine = editing.map { SplitLine(lineID: lineID, next: $0.lineID, breaks: parts.count - 1) }
+            if parts.count - 1 == split.breaks {
+                splitLine?.text = text
+                notebook.updateLine(end, lineID: split.next)
+            } else if parts.count - 1 > split.breaks {
+                breakLine(end, lineID: split.next)
+                splitLine = editing.map {
+                    SplitLine(lineID: lineID, sessionID: split.sessionID, selection: split.selection,
+                              next: $0.lineID, text: text, breaks: parts.count - 1)
+                }
+            }
             return
         }
-        guard editing?.lineID == lineID, let first = parts.first,
+        guard let ended = editing, ended.lineID == lineID, let first = parts.first,
               let position = notebook.lineIndex(of: lineID) else { return }
         let rest = Array(parts.dropFirst())
         let isBlank = { (line: String) in line.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -346,17 +364,20 @@ struct NotebookView: View {
         // A blank first part has just been removed, so the new lines take its place.
         let removed = notebook.lineIndex(of: lineID) == nil
         guard let session = notebook.insertLines(rest, at: removed ? position : position + 1) else { return }
+        splitLine = SplitLine(lineID: lineID, sessionID: ended.id, selection: textSelection,
+                              next: session.lineID, text: text, breaks: rest.count)
         textSelection = FormulaSelectionState()
         // Its field takes the focus once it appears, as in `startEditing(_:)`.
         editing = session
-        splitLine = SplitLine(lineID: lineID, next: session.lineID, breaks: rest.count)
     }
 
     /// The keyboard bar of the edited line.
-    private var lineKeyboard: LineKeyboard {
+    private var lineKeyboard: LineKeyboard { makeKeyboard(sessionID: editing?.id) }
+
+    private func makeKeyboard(sessionID: UUID?) -> LineKeyboard {
         var keyboard = LineKeyboard(mathKeys: mathKeys, variableNames: notebook.declaredNames, insert: insertIntoLine,
                                     showReferences: { showsReferences = true }, done: closeEditedLine,
-                                    sessionID: editing?.id)
+                                    sessionID: sessionID)
         if FormulaRecognizer.isSupported { keyboard.scan = scanBelowLine }
         return keyboard
     }
@@ -442,9 +463,11 @@ struct NotebookView: View {
     private var sheetSection: some View {
         Section {
             ForEach(notebook.formulaLines) { item in
+                let split = splitLine?.lineID == item.id ? splitLine : nil
                 FormulaRowView(notebook: notebook, item: item, isEditing: editing?.lineID == item.id,
-                               inputMode: inputMode, focus: $focusedLineID, selection: textSelection,
-                               keyboard: lineKeyboard, edit: startEditing,
+                               endedText: split?.text, inputMode: inputMode, focus: $focusedLineID,
+                               selection: split?.selection ?? textSelection,
+                               keyboard: makeKeyboard(sessionID: split?.sessionID ?? editing?.id), edit: startEditing,
                                breakLine: { breakLine($0, lineID: item.id) },
                                closeEditedLine: closeEditedLine,
                                plot: { request in

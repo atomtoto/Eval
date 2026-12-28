@@ -10,6 +10,9 @@ struct FormulaRowView: View {
     let item: IndexedFormulaLine
     /// True while this line is edited in place.
     let isEditing: Bool
+    /// The text of its field when a Return has just ended the line: out of sight, the field keeps the
+    /// keyboard until the one of the new line has it, or the keys typed in between would be lost.
+    let endedText: String?
     let inputMode: FormulaInputMode
     let focus: FocusState<UUID?>.Binding
     let selection: FormulaSelectionState
@@ -54,7 +57,7 @@ struct FormulaRowView: View {
         let variable = notebook.variablesByLineID[id]
         let simplified = isComment || isEditing || isReordering ? nil : notebook.simplification(of: id)
         VStack(alignment: .leading, spacing: 12) {
-            if isEditing {
+            if isEditing || endedText != nil {
                 editingContent(line: line)
             } else if isReordering {
                 content(line: line, variable: variable)
@@ -110,10 +113,14 @@ struct FormulaRowView: View {
             }
         } else {
             numbered(notes: notes(for: line), remedies: remedies(for: line)) {
-                FormulaView(source: source) {
-                    inlineResult(line: line)
-                }
+                formula(line: line)
             }
+        }
+    }
+
+    private func formula(line: EvaluatedLine?) -> some View {
+        FormulaView(source: source) {
+            inlineResult(line: line)
         }
     }
 
@@ -123,7 +130,12 @@ struct FormulaRowView: View {
     private func editingContent(line: EvaluatedLine?) -> some View {
         var notes: [LineNote] = []
         var remedies: [LineRemedy] = []
-        if let line, LineSyntax(source).requestsValue, line.kind != .equation, let value = line.formattedValue {
+        if !isEditing {
+            if !isComment {
+                notes = self.notes(for: line)
+                remedies = self.remedies(for: line)
+            }
+        } else if let line, LineSyntax(source).requestsValue, line.kind != .equation, let value = line.formattedValue {
             notes.append(LineNote(text: "= \(value)", style: line.source == source ? .value : .staleValue,
                                   spoken: String(localized: "Résultat : \(line.spokenResult ?? value)")))
             if line.source == source, line.status == .success {
@@ -134,17 +146,25 @@ struct FormulaRowView: View {
             notes += self.notes(for: line).prefix(1)
         }
         return numbered(notes: notes, remedies: remedies) {
-            LineEditorSlot(mode: inputMode, lineID: id, text: text, selection: selection, focus: focus,
-                           keyboard: keyboard, names: notebook.names)
+            ZStack(alignment: .topLeading) {
+                LineEditorSlot(mode: inputMode, lineID: id, text: text, selection: selection, focus: focus,
+                               keyboard: keyboard, names: notebook.names)
+                    .frame(maxHeight: isEditing ? nil : 0)
+                    .opacity(isEditing ? 1 : 0)
+                    .accessibilityHidden(!isEditing)
+                if !isEditing {
+                    if isComment { note } else { formula(line: line) }
+                }
+            }
         }
     }
 
     /// The text of the line; line breaks go to the sheet, which turns them into lines.
     private var text: Binding<String> {
         Binding {
-            notebook.lineSource(of: id) ?? ""
+            endedText ?? notebook.lineSource(of: id) ?? ""
         } set: { newValue in
-            if newValue.contains(where: \.isNewline) {
+            if endedText != nil || newValue.contains(where: \.isNewline) {
                 breakLine(newValue)
             } else {
                 notebook.updateLine(newValue, lineID: id)
