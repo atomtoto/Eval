@@ -34,6 +34,10 @@ public struct SheetNames: Hashable, Sendable {
     private var requested: Set<String> = []
     /// The names above that can be typed in several ways, by what they look like: the first one written.
     private var spellings: [String: String] = [:]
+    /// The name that the line being read declares.
+    private var declared: String?
+    /// The parameters of the function being read.
+    private var parameters: Set<String> = []
 
     public init() {}
 
@@ -70,9 +74,30 @@ public struct SheetNames: Hashable, Sendable {
         return variables.contains(word) || UnitCatalog.lookup(word) == nil ? name : word
     }
 
+    /// Whether the formula being read can use a name as a variable. A declaration cannot use its
+    /// own name: V is the volt in `V = 12V`.
+    func isVariable(_ name: String) -> Bool { name != declared && variables.contains(name) }
+
+    /// Whether the sheet gives a meaning to a name.
+    func isDeclared(_ name: String) -> Bool { variables.contains(name) || parameters.contains(name) || functions[name] != nil }
+
+    /// Whether a name right after a number, as in `4A`, can only be a unit: nothing in the sheet is named so.
+    func isOnlyUnit(_ name: String) -> Bool {
+        guard UnitCatalog.lookup(name) != nil, ConstantCatalog.lookup(name) == nil else { return false }
+        return name == declared || !isDeclared(name) && !requested.contains(name)
+    }
+
+    /// The names inside the formula that declares `name`.
+    func declaring(_ name: String) -> SheetNames {
+        var names = self
+        names.declared = name
+        return names
+    }
+
     /// The names inside the formula of a function, whose parameters come before those of the sheet.
     func inside(_ function: SheetFunction) -> SheetNames {
         var names = self
+        names.parameters = Set(function.parameters)
         for parameter in function.parameters {
             guard let appearance = MathNotation.appearance(of: parameter) else { continue }
             names.spellings[appearance] = parameter
@@ -121,13 +146,13 @@ public struct SheetNames: Hashable, Sendable {
         return joined
     }
 
-    /// The same names with the function that `line` defines, so that a definition is drawn
-    /// before the sheet around it is known.
+    /// The names inside the formula of `line`, with the function that it defines, so that a
+    /// definition is drawn before the sheet around it is known.
     func including(_ line: LineSyntax) -> SheetNames {
-        guard let function = SheetFunction(definedBy: line), !variables.contains(function.name),
-              functions[function.name] == nil else { return self }
-        var names = self
-        names.functions[function.name] = function
+        if let name = line.definitionName { return declaring(name) }
+        guard let function = SheetFunction(definedBy: line), !variables.contains(function.name) else { return self }
+        var names = inside(function)
+        if names.functions[function.name] == nil { names.functions[function.name] = function }
         return names
     }
 }

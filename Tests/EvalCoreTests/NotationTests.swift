@@ -54,6 +54,29 @@ final class NotationTests: XCTestCase {
 
     // MARK: Units
 
+    func testAUnitWithoutASpaceStaysWithItsNumber() {
+        let values = [
+            "12V/4A =": "3 Ω", "10N/2m =": "5 kg·s⁻²", "100m/9,58s → km/h": "37,5783 km/h", "0,5mol/250mL → mol/L": "2 mol/L",
+            "A = 12V/4A =": "3 Ω", "V = 12V =": "12 V", "x = 2m² =": "2 m²",
+            // Half a kilogram, unlike 1/(2 kg).
+            "1/2kg =": "0,5 kg", "3/4L → mL": "750 mL"
+        ]
+        for (source, value) in values { XCTAssertEqual(NotebookEngine.evaluate(source).lines[0].formattedValue, value, source) }
+        // The names of the sheet, of its unknowns and of its parameters come first.
+        for (sheet, value) in ["m = 3\n12/4m =": "9", "E = 1000 J\nv = 5 m/s\nE == 1/2m*v²\nm =": "80 kg", "f(m) = 12/4m\nf(3) =": "9"] {
+            XCTAssertEqual(NotebookEngine.evaluate(sheet).lines.last?.formattedValue, value, sheet)
+        }
+    }
+
+    func testPiStartsNoName() {
+        let values = [
+            "r = 2 cm\nA = πr² =": "0,00125664 m²", "r = 2 cm\nC = 2πr =": "0,125664 m", "f = 50 Hz\n2πf =": "314,159 s⁻¹",
+            "4πε0 =": "1,11265 × 10⁻¹⁰ kg⁻¹·m⁻³·s⁴·A²", "x = 3\ncos πx =": "−1", "f(R) = πR²\nf(2) =": "12,5664",
+            "πr = 3 m\n2πr =": "6 m", "π1 = 3\nπ1 + 1 =": "4"
+        ]
+        for (sheet, value) in values { XCTAssertEqual(NotebookEngine.evaluate(sheet).lines.last?.formattedValue, value, sheet) }
+    }
+
     func testSeveralUnitsOfOneQuantityAddUp() {
         XCTAssertEqual(value("1 h 30 min → h"), "1,5 h")
         XCTAssertEqual(value("5 m 20 cm"), "5,2 m")

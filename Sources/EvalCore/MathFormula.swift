@@ -152,7 +152,9 @@ public enum MathNotation {
                     return row([lhs, .atom(" − "), grouped(right, formula: rhs)])
                 case .multiply:
                     if case .unit("°") = right { return row([groupedSum(left, formula: lhs), rhs]) }
-                    let separator = left.isNumericExpression && isUnitExpression(right) ? " " : " · "
+                    // The dot of 2 · m tells it from 2 m: where the sheet declares m, only the space makes a unit.
+                    let isAttached = if case .compactUnits(.unit) = right { true } else { false }
+                    let separator = left.isNumericExpression && isUnitExpression(right) && !isAttached ? " " : " · "
                     return row([groupedSum(left, formula: lhs), .atom(separator), grouped(right, formula: rhs)])
                 case .divide:
                     // A fraction bar already groups its whole numerator and

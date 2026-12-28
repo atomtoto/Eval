@@ -501,7 +501,8 @@ extension MathEditorState {
     /// targets and members that do not parse stay plain symbols. The cursor
     /// starts at the end. `names` are those of the sheet, whose functions are read as calls.
     public init(source: String, names: SheetNames = SheetNames()) {
-        let characters = Array(LineSyntax(source).source.filter { !$0.isNewline })
+        let line = LineSyntax(source), names = names.including(line)
+        let characters = Array(line.source.filter { !$0.isNewline })
         var contentEnd = characters.count
         if let hash = characters.firstIndex(of: "#") { contentEnd = hash }
         if let slashes = characters.indices.dropLast().first(where: { characters[$0] == "/" && characters[$0 + 1] == "/" }) {

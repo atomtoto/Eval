@@ -59,7 +59,7 @@ struct ParsedMember {
             guard index > 1, [.multiply, .divide].contains(tokens[index - 1].kind), case .number = tokens[index - 2].kind else { return true }
             return false
         }
-        for suffix in parser.suffixes where !suffix.isCompact && startsFactor(suffix.units.upperBound) {
+        for suffix in parser.suffixes where (!suffix.isCompact || suffix.units.count == 1) && startsFactor(suffix.units.upperBound) {
             indices += suffix.units.filter { name(at: $0) != nil }
         }
         return indices.sorted().compactMap { name(at: $0) }
@@ -78,7 +78,7 @@ struct ParsedMember {
             return ExpressionParser.function(named: name) != nil || sheetNames.functions[name] != nil
         }
         guard name != "√", let function = ExpressionParser.function(named: name), function.arity.lowerBound == 1,
-              !sheetNames.variables.contains(name) else { return false }
+              !sheetNames.isVariable(name) else { return false }
         if case .number = next { return true }
         if case .identifier = next { return isSpaced(index + 1) }
         return next == .power || next == .bar
@@ -130,6 +130,70 @@ struct ParsedMember {
             if tokens[position].kind == .rightParenthesis { depth += 1 }
             if tokens[position].kind == .leftParenthesis { depth -= 1 }
             if depth == 0 { return position }
+        }
+        return 0
+    }
+
+    /// A number after a `/` with a factor attached, 2 in `h/2pi` or in `(a + b)/2c`: nothing else divides.
+    struct Divisor {
+        /// `mean` is a sum over 2, as in the area (a + b)/2 * h.
+        enum Dividend { case one, number, mean, quantity }
+        /// The token of the number, and the first one of the dividend.
+        let number: Int, start: Int
+        let dividend: Dividend
+        /// The tokens after `2pi`, then after each factor that follows, as in `2pi * d`.
+        let ends: [Int]
+    }
+
+    var divisors: [Divisor] {
+        tokens.indices.compactMap { index in
+            guard case .number = tokens[index].kind, divides(index), startsFactor(index + 1), !parser.unitTokens.contains(index + 1),
+                  !isSpaced(index + 1) || ["π", "pi"].contains(name(at: index + 1)) else { return nil }
+            var end = operandEnd(from: index + 1)
+            while startsFactor(end), !isSpaced(end) { end = operandEnd(from: end) }
+            var ends = [end]
+            while tokens[end].kind == .multiply || startsFactor(end), ends.count < 8 {
+                end = operandEnd(from: tokens[end].kind == .multiply ? end + 1 : end)
+                ends.append(end)
+            }
+            let start = productStart(before: index - 1)
+            let isSum = tokens[start].kind == .leftParenthesis && closing(start) == index - 2 && tokens[start + 1].kind != .minus
+            let terms = isSum ? signs(in: start + 1..<index - 2).map { tokens[$0].kind } : []
+            let dividend: Divisor.Dividend
+            if tokens[start..<index - 1].contains(where: { token in
+                guard case .identifier(let name) = token.kind else { return false }
+                return ExpressionParser.function(named: name) == nil
+            }) {
+                dividend = tokens[index].literal?.value == 2 && !terms.isEmpty && terms.allSatisfy { $0 == .plus } ? .mean : .quantity
+            } else {
+                dividend = start == index - 2 && tokens[start].literal?.value == 1 ? .one : .number
+            }
+            return Divisor(number: index, start: start, dividend: dividend, ends: ends)
+        }
+    }
+
+    /// The parentheses that put all the tokens up to `end` under the bar.
+    func parentheses(from number: Int, to end: Int) -> [LineEdit] {
+        let range = characters(number..<end)
+        return [LineEdit(range: range.lowerBound..<range.lowerBound, text: "("), LineEdit(range: range.upperBound..<range.upperBound, text: ")")]
+    }
+
+    /// The first token of the product that ends before `index`.
+    private func productStart(before index: Int) -> Int {
+        var depth = 0
+        for position in (0..<index).reversed() {
+            switch tokens[position].kind {
+            case .rightParenthesis: depth += 1
+            case .leftParenthesis:
+                if depth == 0 { return position + 1 }
+                depth -= 1
+            case .plus, .minus:
+                // Not the sign of 10^-3.
+                let isSign = position > 0 && [.power, .multiply, .divide].contains(tokens[position - 1].kind)
+                if depth == 0, !isSign { return position + 1 }
+            case .semicolon where depth == 0: return position + 1
+            default: break
+            }
         }
         return 0
     }
@@ -201,6 +265,9 @@ struct ParsedMember {
             }
         }
     }
+
+    /// Whether numbers and their units make the whole member, as in `500g/2`.
+    var hasOnlyQuantities: Bool { nameIndices.allSatisfy(followsNumber) }
 
     func followsNumber(_ index: Int) -> Bool {
         guard index > 0, case .number = tokens[index - 1].kind else { return false }
@@ -274,12 +341,19 @@ extension LineAdvisor {
         var source = correction.source
         for _ in 0..<4 {
             guard let line = reading(source), hasUnknownName(line) || (line.target != nil && value(of: line) == nil),
-                  let next = firstMistake(line, outcome)?.corrections.first else { break }
+                  let next = firstMistake(line, outcome)?.corrections.first, !Self.isTitle(next) else { break }
             source = next.source
+        }
+        // 1/2π√(LC) lacks its parentheses too.
+        if let line = reading(source), let quantity = value(of: line),
+           let grouped = productAfterDivision(line, LineOutcome(status: .success, quantity: quantity))?.corrections, grouped.count == 1 {
+            source = grouped[0].source
         }
         guard source != correction.source, let line = reading(source), !hasUnknownName(line) else { return correction }
         return LineCorrection(text: String(Array(line.source)[formula(of: line)]).trimmingCharacters(in: .whitespaces), source: source)
     }
+
+    private static func isTitle(_ correction: LineCorrection) -> Bool { correction.source.first { !$0.isWhitespace } == "#" }
 
     /// Whether a name of the line, or of its unit after the arrow, has no meaning.
     private func hasUnknownName(_ line: ParsedLine) -> Bool {
@@ -289,12 +363,17 @@ extension LineAdvisor {
 
     private func firstMistake(_ line: ParsedLine, _ outcome: LineOutcome) -> LineAdvice? {
         if let advice = productReadAsName(line) { return advice }
+        let title = titleWithoutMark(line, unknownWords: 2)
+        // 20 pour cent de 50 is no title, unlike 3 années lumière de distance.
+        if let correction = unitsInTwoWords(line), title == nil || reading(completed(correction, outcome).source).map(hasUnknownName) == false {
+            return LineAdvice(corrections: [correction])
+        }
         if let correction = separatedUnknownNames(line) ?? equationInsteadOfDuplicate(line) ?? joinedName(line)
             ?? declarationInsteadOfComparison(line) ?? withoutListMark(line) ?? unitNamedLikeLine(line)
             ?? numberOfUnits(line) ?? repairedSyntax(line) ?? exponential(line) {
             return LineAdvice(corrections: [correction])
         }
-        if let title = titleWithoutMark(line, unknownWords: 2) { return title }
+        if let title { return title }
         if let correction = replacedSigns(line) { return LineAdvice(corrections: [correction]) }
         let corrections = respelledNames(line, outcome) + [respelledTarget(line), temperatureLetters(line)]
         // 2 kilogrammes de farine is a title rather than 2 kg de farine.
@@ -482,7 +561,45 @@ extension LineAdvisor {
         return units.map { LineEdit(range: range, text: (followsNumber && !member.isSpaced(index) ? " " : "") + $0) }
     }
 
+    /// `4,2 années-lumière`, `10 kilowatts heures`, `760 mm Hg`, `50 kilomètres-heure` or `5 N-m`.
+    private func unitsInTwoWords(_ line: ParsedLine) -> LineCorrection? {
+        for member in line.members {
+            let edits = member.tokens.indices.compactMap { unitInTwoWords(at: $0, in: member, line) }
+            if let correction = correction(line, edits, showing: member.characters) { return correction }
+        }
+        return nil
+    }
+
+    private func unitInTwoWords(at index: Int, in member: ParsedMember, _ line: ParsedLine) -> LineEdit? {
+        guard member.followsNumber(index), let first = member.name(at: index) else { return nil }
+        let isHyphenated = member.tokens[index + 1].kind == .minus && !member.isSpaced(index + 1) && !member.isSpaced(index + 2)
+        let next = isHyphenated ? index + 2 : index + 1
+        guard let second = member.name(at: next), !isOwn(first, in: line), !isOwn(second, in: line), !Self.linkingWords.contains(second) else { return nil }
+        // 5 M g is rather a product of names than 5 Mg.
+        guard isHyphenated || (member.isSpaced(next) && min(first.count, second.count) > 1
+                               && (!isKnown(first, in: line) || !isKnown(second, in: line))) else { return nil }
+        func edit(_ text: String) -> LineEdit {
+            LineEdit(range: member.gap(before: index, "").range.upperBound..<member.characters(next..<next + 1).upperBound,
+                     text: (member.isSpaced(index) ? "" : " ") + text)
+        }
+        let units = [index, next].compactMap { unit(at: $0, in: member) }
+        // The first word may take its plural too: kilowatts-heures.
+        let joined = [first + second, (first.last == "s" ? String(first.dropLast()) : first) + second].lazy.compactMap { self.unitSuggestion(for: $0) }.first
+        if let joined, let dimension = UnitCatalog.lookup(joined)?.quantity.dimension,
+           units.count < 2 || dimension.isEquivalent(to: units[0].quantity.dimension + units[1].quantity.dimension) { return edit(joined) }
+        guard isHyphenated || units.count == 2, let base = units.first?.symbol else { return nil }
+        if let power = Self.powerWords[second] { return edit(base + power) }
+        guard units.count == 2 else { return nil }
+        // Kilomètres-heure and tours-minute are speeds.
+        let isSpeed = units[1].quantity.dimension.isEquivalent(to: .time) && (units[0].quantity.dimension.isEquivalent(to: .length) || units[0].id == "tr")
+        guard isSpeed || isHyphenated else { return nil }
+        // A foot-pound is an energy.
+        return edit(base + (isSpeed ? "/" : "*") + (units[0].id == "ft" && units[1].id == "lb" ? "lbf" : units[1].symbol))
+    }
+
     private static let divisionWords = ["par", "per", "por"]
+    /// The words between two quantities that make a ratio, as in 6 L aux 100 km.
+    private static let ratioWords = divisionWords + ["pour", "aux", "for", "para"]
     private static let conversionWords = ["en", "in", "to", "vers", "a", "à", "into", "as"]
     /// The words between two units.
     private static let linkingWords = Set(divisionWords + conversionWords)
@@ -504,6 +621,13 @@ extension LineAdvisor {
            !first.dimension.isDimensionless, first.dimension.isEquivalent(to: last.dimension), last.value < first.value,
            ![.power, .multiply, .divide].contains(member.tokens[index + 3].kind) {
             return LineEdit(range: start..<member.gap(before: index + 1, "").range.upperBound, text: " ")
+        }
+        // 100 m en 12 s is a speed, and 6 L par 100 km a ratio.
+        if case .number = member.tokens[index + 1].kind, let first = unit(at: index - 1, in: member)?.quantity.dimension,
+           let last = unit(at: index + 2, in: member)?.quantity.dimension,
+           member.tokens[max(index - 2, 0)].kind == .divide || (!first.isEquivalent(to: last) && (first - last).isUsual),
+           Self.ratioWords.contains(name) || (["en", "in"].contains(name) && last.isEquivalent(to: .time)) {
+            return LineEdit(range: start..<member.gap(before: index + 1, "").range.upperBound, text: "/")
         }
         guard let next = member.name(at: index + 1) else { return nil }
         if member.isSpaced(index + 1), name.count > 3, let unit = unitSuggestion(for: name + next) {
@@ -582,6 +706,8 @@ extension LineAdvisor {
     private func unit(named word: String) -> String? {
         let name = Self.folded(word)
         if let symbol = Self.everydaySymbols[name] { return symbol }
+        // An « année-lumière »; the word means "to the" in Spanish.
+        if name == "al", EvalLanguage.current == .french { return "ly" }
         if word.count > 1, let symbol = unitsByLowercasedSymbol[word.lowercased()] { return symbol }
         guard word.count > 2 else { return nil }
         // metres and litres, beside meters and liters.
@@ -722,7 +848,15 @@ extension LineAdvisor {
         for member in line.members {
             let unknown = unknownNames(of: member, in: line).filter { index in member.name(at: index).flatMap(similarName) == nil }
             let edits = unknown.compactMap { separated(at: $0, in: member, line) }
-            if let correction = correction(line, edits, showing: member.characters) { return correction }
+            guard let plain = correction(line, edits, showing: member.characters) else { continue }
+            // Q/4πr² divides by all of 4πr², whereas 1/2mv² is half of mv² and 4/3πr³ a volume.
+            let parentheses = member.divisors.filter { divisor in
+                guard unknown.contains(divisor.number + 1), let name = member.name(at: divisor.number + 1) else { return false }
+                return divisor.dividend == .quantity || divisor.dividend == .one && ["π", "pi"].contains(where: name.hasPrefix)
+            }.flatMap { member.parentheses(from: $0.number, to: $0.ends[0]) }
+            guard !parentheses.isEmpty, let grouped = correction(line, edits + parentheses, showing: member.characters) else { return plain }
+            func isUsual(_ correction: LineCorrection) -> Bool { reading(correction.source).flatMap(value(of:))?.dimension.isUsual == true }
+            return isUsual(plain) && !isUsual(grouped) ? plain : grouped
         }
         return nil
     }
@@ -731,7 +865,7 @@ extension LineAdvisor {
     func productReadAsUnit(_ line: ParsedLine, _ outcome: LineOutcome) -> LineAdvice? {
         let isUsual = !outcome.isFailure && outcome.quantity?.dimension.isUsual != false
         for member in line.members {
-            let afterNumbers = member.parser.suffixes.filter { !$0.isCompact && $0.units.count == 1 }.map(\.units.lowerBound)
+            let afterNumbers = member.parser.suffixes.filter { $0.units.count == 1 }.map(\.units.lowerBound)
             for index in member.nameIndices + afterNumbers {
                 guard let name = member.name(at: index), UnitCatalog.lookup(name) != nil, !isOwn(name, in: line), !isCatalogued(name),
                       factors(of: name, in: line) != nil, let edit = separated(at: index, in: member, line) else { continue }

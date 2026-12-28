@@ -107,6 +107,16 @@ final class EquationTests: XCTestCase {
                        "La relation de « x » contient aussi l’inconnue « y » : une seule inconnue par relation.")
     }
 
+    func testAnUnknownUnderAFractionBar() {
+        let values = [
+            "y = 10\ny == 5/(2x)\nx =": "0,25", "v = 90 km/h\nd = 45 km\nv == d/t\nt → min": "30 min",
+            "E = 100 J\np = 10 kg*m/s\nE == p²/(2m)\nm =": "0,5 kg", "f = 5 cm\np = 20 cm\n1/f == 1/p + 1/q\nq → cm": "6,66667 cm",
+            "U = 12 V\nI = 2 A\nI == U/(2R)\nR = ?": "3 Ω", "2/x² + 3/x³ == 5/x\nx =": "−0,6 ; 1"
+        ]
+        for (sheet, value) in values { XCTAssertEqual(NotebookEngine.evaluate(sheet).lines.last?.formattedValue, value, sheet) }
+        XCTAssertEqual(NotebookEngine.evaluate("5/x == 0\nx =").lines[1].message, "L’équation de la ligne 1 n’a pas de solution.")
+    }
+
     func testDegenerateEquationsAreExplained() {
         XCTAssertEqual(evaluate("x - x = 1", "x =").lines[1].message,
                        "L’équation de la ligne 1 n’a pas de solution : « x » disparaît en la simplifiant.")

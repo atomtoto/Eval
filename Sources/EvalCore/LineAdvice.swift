@@ -84,7 +84,9 @@ final class LineAdvisor {
         var result: [String: String] = [:]
         for unit in UnitCatalog.all {
             let name = Self.folded(unit.name)
-            for spelling in [name, name + "s", Self.folded(unit.plural)] where result[spelling] == nil { result[spelling] = unit.symbol }
+            // Année-lumière, or año luz: a word as well.
+            let spellings = [name, name + "s", Self.folded(unit.plural)].flatMap { [$0, $0.filter(\.isLetter)] }
+            for spelling in spellings where result[spelling] == nil { result[spelling] = unit.symbol }
         }
         return result
     }()
@@ -115,6 +117,9 @@ final class LineAdvisor {
             { self.productReadAsName(line) },
             { self.unitsReadAsVariables(line, outcome) },
             { self.constantsReadForUnits(line, outcome) },
+            { self.thousandsReadAsConstant(line) },
+            { self.fractionBeforeUnits(line, outcome) },
+            { self.productAfterDivision(line, outcome) },
             { self.pointBeforePowerOfTen(line) },
             { self.groupedThousands(line) },
             { self.addedPercentage(line) },
@@ -393,9 +398,12 @@ final class LineAdvisor {
         }
         guard let first = indices.first, let symbol = member.name(at: first), let constant = ConstantCatalog.lookup(symbol),
               let unit = UnitCatalog.lookup(symbol),
-              let correction = correction(line, indices.map { member.gap(before: $0, " ") }, showing: member.characters),
-              let value = reading(correction.source).flatMap(value(of:)) else { return nil }
-        if member.attachedUnits != nil || member.isSumOfUnits {
+              let spaced = correction(line, indices.map { member.gap(before: $0, " ") }, showing: member.characters),
+              let corrected = reading(spaced.source), let quantity = value(of: corrected) else { return nil }
+        // 1/4h is a quarter of an hour.
+        let fraction = fractionBeforeUnits(corrected, LineOutcome(status: .success, quantity: quantity))?.corrections.first
+        let correction = fraction ?? spaced, value = fraction.flatMap { reading($0.source) }.flatMap(value(of:)) ?? quantity
+        if member.attachedUnits != nil || member.isSumOfUnits || (member.hasOnlyQuantities && value.dimension.isUsual) {
             // a = 3g is an acceleration.
             guard symbol != "g" || !["a", "g", "A", "G", "γ"].contains(where: (line.name ?? "").hasPrefix) else { return nil }
         } else {
@@ -408,6 +416,118 @@ final class LineAdvisor {
             en: "\(symbol) is read as a constant (\(constantName)). For the unit \(unitName), leave a space.",
             es: "\(symbol) se lee como una constante (\(constantName)). Para la unidad \(unitName), deja un espacio."),
             corrections: [correction])
+    }
+
+    /// `R = 10 k`: ten thousand, or 10 kΩ, rather than Boltzmann constants.
+    private func thousandsReadAsConstant(_ line: ParsedLine) -> LineAdvice? {
+        guard line.right == nil, line.function == nil, let member = line.members.last, !resolver.isDeclared("k"), let constant = ConstantCatalog.lookup("k"),
+              !member.nameIndices.isEmpty, member.nameIndices.allSatisfy({ index in
+                  // 3/2 k is a heat capacity.
+                  member.name(at: index) == "k" && member.followsNumber(index) && !member.divides(index - 1)
+              }) else { return nil }
+        let units = [(["R", "r", "Z"], "kΩ"), (["f", "ν"], "kHz"), (["U", "V", "u"], "kV"), (["m", "M"], "kg")]
+        let unit = units.first { names, _ in names.contains(where: (line.name ?? "").hasPrefix) }?.1
+        let edits = member.nameIndices.map { index in
+            LineEdit(range: member.gap(before: index, "").range.lowerBound..<member.characters(index..<index + 1).upperBound,
+                     text: unit.map { " " + $0 } ?? " * 10^3")
+        }
+        guard let correction = correction(line, edits, showing: member.characters) else { return nil }
+        let name = Self.midSentence(constant.name)
+        return LineAdvice(localized(
+            "k est lu comme une constante (\(name)). Écrivez l’unité en entier, comme 10 kΩ.",
+            en: "k is read as a constant (\(name)). Write the whole unit, such as 10 kΩ.",
+            es: "k se lee como una constante (\(name)). Escribe la unidad completa, como 10 kΩ."), corrections: [correction])
+    }
+
+    // MARK: - Fractions
+
+    /// `m = 1/2 kg`: half a kilogram, rather than the inverse of 2 kg.
+    private func fractionBeforeUnits(_ line: ParsedLine, _ outcome: LineOutcome) -> LineAdvice? {
+        guard line.right == nil, line.function == nil, let member = line.members.last, let suffix = member.parser.suffixes.first,
+              suffix.units.upperBound == member.tokens.count - 1, member.divides(suffix.number) else { return nil }
+        let tokens = member.tokens, start = suffix.number - 2
+        guard let dividend = tokens[start].literal, let divisor = tokens[suffix.number].literal,
+              tokens[..<start].allSatisfy({ $0.kind == .minus || $0.kind == .plus }),
+              // 3/2 kT is an energy rather than a number of kiloteslas.
+              member.text(suffix.units) != "kT" else { return nil }
+        let range = member.characters(start..<tokens.count - 1), fraction = member.text(start..<suffix.number + 1)
+        let edit = LineEdit(range: range.lowerBound..<member.characters(suffix.units).lowerBound, text: "(\(fraction)) ")
+        guard let correction = correction(line, [edit], showing: member.characters),
+              let quantity = reading(correction.source).flatMap(value(of:)) else { return nil }
+        // Without a value, the unit after the arrow only fits the fraction.
+        if !outcome.isFailure, let current = outcome.quantity?.dimension {
+            guard line.syntax.arrowRange == nil else { return nil }
+            let isFraction = [dividend, divisor].allSatisfy { $0.normalized.allSatisfy(NumberLiteral.isDigit) }
+                && dividend.value.truncatingRemainder(dividingBy: divisor.value) != 0
+            guard !current.isUsual || (isFraction && !isInverseLikely(line, member, suffix, quantity.dimension, divisor.value)) else { return nil }
+        }
+        let units = member.text(suffix.units), written = member.text(start..<tokens.count - 1)
+        let divided = "1/(\(member.text(suffix.number..<suffix.number + 1)) \(units))"
+        let reading = dividend.value == 1 ? divided : fraction.prefix { $0 != "/" }.trimmingCharacters(in: .whitespaces) + divided.dropFirst()
+        return LineAdvice(localized(
+            "\(written) est lu \(reading) : une unité reste avec le nombre qui la précède.",
+            en: "\(written) is read as \(reading): a unit stays with the number before it.",
+            es: "\(written) se lee como \(reading): una unidad acompaña al número que la precede."), corrections: [correction])
+    }
+
+    /// Whether `f = 1/20 ms` is meant as it is read, rather than as a fraction of a unit like `t = 1/2 h`.
+    private func isInverseLikely(_ line: ParsedLine, _ member: ParsedMember, _ suffix: ExpressionParser.UnitSuffix, _ dimension: Dimension,
+                                 _ divisor: Double) -> Bool {
+        let name = line.name ?? ""
+        func starts(with names: [String]) -> Bool { names.contains(where: name.hasPrefix) }
+        if dimension.isEquivalent(to: .time) {
+            if starts(with: ["t", "T", "τ", "Δt", "dt", "δt", "d"]) { return false }
+            // An hour is no period, but 1/50 s alone may be a frequency.
+            return divisor > 10 || !name.isEmpty || !suffix.units.allSatisfy { ["h", "min", "jour"].contains(member.name(at: $0).flatMap(UnitCatalog.lookup)?.id) }
+        }
+        if divisor > 10 { return true }
+        if dimension.isEquivalent(to: .length) { return starts(with: ["V", "C", "c", "D", "δ", "P", "φ", "k", "σ", "ν"]) }
+        if dimension.isEquivalent(to: .length.scaled(by: 3)) { return starts(with: ["n", "N", "c", "C"]) }
+        if dimension.isEquivalent(to: .amount) { return starts(with: ["N"]) }
+        // An inverse of ohms, of hertz or of siemens is as usual as they are.
+        return name.isEmpty || !starts(with: ["R", "r", "Z", "f", "ν", "G"])
+    }
+
+    /// `h/2pi`, `-b/2a`, `E/2(R + r)`: only the number divides.
+    func productAfterDivision(_ line: ParsedLine, _ outcome: LineOutcome) -> LineAdvice? {
+        let members = line.members.map { (member: $0, divisors: $0.divisors) }.filter { !$0.divisors.isEmpty }
+        guard !members.isEmpty else { return nil }
+        let current = outcome.isFailure ? nil : outcome.quantity?.dimension
+        let isCalculated = line.function == nil && !resolver.dependsOnUnknown(line)
+        for (member, candidates) in members {
+            let divisors = candidates.filter { divisor in
+                let hasPi = ["π", "pi"].contains(member.name(at: divisor.number + 1))
+                // 1/2m*v² and 4/3π*r³ are read as they are meant, unless the units say otherwise.
+                return divisor.dividend == .quantity || (divisor.dividend == .one && hasPi) || (isCalculated && current?.isUsual != true)
+            }
+            guard let first = divisors.first else { continue }
+            var corrections: [(correction: LineCorrection, isUsual: Bool)] = []
+            for choice in divisors.count > 1 ? [divisors, [first]] : [divisors] {
+                for level in 0..<(choice.map(\.ends.count).max() ?? 0) {
+                    let edits = choice.flatMap { member.parentheses(from: $0.number, to: $0.ends[min(level, $0.ends.count - 1)]) }
+                    let shown = choice[0].start..<(choice.map { $0.ends[min(level, $0.ends.count - 1)] }.max() ?? 0)
+                    guard let correction = correction(line, edits, showing: member.characters(shown)) else { continue }
+                    let value = reading(correction.source).flatMap(value(of:))
+                    guard !isCalculated || value != nil else { continue }
+                    corrections.append((correction, value?.dimension.isUsual == true))
+                }
+                if !corrections.isEmpty { break }
+            }
+            let usual = corrections.filter(\.isUsual)
+            if isCalculated {
+                guard !corrections.isEmpty, !usual.isEmpty || (current?.isUsual != true && first.dividend != .number) else { continue }
+            }
+            // The product attached to the number, or all of it.
+            let sensible = usual.isEmpty ? corrections : usual
+            guard let shortest = sensible.first, let longest = sensible.last else { continue }
+            let chosen = [shortest] + (sensible.count > 1 ? [longest] : [])
+            let number = member.text(first.number..<first.number + 1), written = member.text(first.number..<first.ends[0])
+            return LineAdvice(localized(
+                "Dans /\(written), seul \(number) est au dénominateur.",
+                en: "In /\(written), only \(number) is in the denominator.",
+                es: "En /\(written), solo \(number) está en el denominador."), corrections: chosen.map(\.correction))
+        }
+        return nil
     }
 
     /// A catalogue name inside a sentence: « vitesse de la lumière », « constante de Planck »,
@@ -468,7 +588,7 @@ final class LineAdvisor {
     /// `1 m 80`: a product, unless the second number has its unit too.
     private func numberAfterUnit(_ line: ParsedLine) -> LineAdvice? {
         for member in line.members {
-            for suffix in member.parser.suffixes where suffix.units.count == 1 && !suffix.isCompact {
+            for suffix in member.parser.suffixes where suffix.units.count == 1 {
                 let next = suffix.units.upperBound
                 guard let decimals = member.tokens[next].literal?.normalized, decimals.allSatisfy(NumberLiteral.isDigit),
                       let whole = member.tokens[suffix.number].literal?.normalized, whole.allSatisfy(NumberLiteral.isDigit),

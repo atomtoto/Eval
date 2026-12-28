@@ -342,6 +342,8 @@ extension Term {
         case .factorial(let argument):
             guard let inner = Term(argument, readingCompactUnits: readingCompactUnits) else { return nil }
             self = .factorial(inner)
+        case .compactUnits(.unit(let symbol)):
+            self = .unit(symbol)
         case .compactUnits(let units):
             guard let readingCompactUnits,
                   let inner = Term(readingCompactUnits(units), readingCompactUnits: readingCompactUnits) else { return nil }

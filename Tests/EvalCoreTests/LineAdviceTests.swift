@@ -64,6 +64,59 @@ final class LineAdviceTests: XCTestCase {
         assertSilent("a = 3g =", "m=80kg", "v=5m/s", "m*v =")
     }
 
+    // MARK: Divisions
+
+    func testOnlyTheNumberDivides() {
+        assertCorrection("λ = h/2pi =", writes: "h/(2pi)", gives: "1,05457 × 10⁻³⁴ kg·m²·s⁻¹", says: "Dans /2pi, seul 2 est au dénominateur.")
+        assertCorrection("U = 12 V", "r = 3 ohm", "I = U/2r =", writes: "U/(2r)", gives: "2 A")
+        assertCorrection("a = 1", "b = -3", "c = 2", "x = (-b + sqrt(b² - 4a*c))/2a =", writes: "(-b + sqrt(b² - 4a*c))/(2a)", gives: "2")
+        assertCorrection("Q = 1 nC", "r = 1 m", "E = 1/4πε0*Q/r² =", writes: "1/(4πε0)", gives: "8,98755 kg·m·s⁻³·A⁻¹")
+        // The dimensions tell what else divides.
+        assertCorrection("q = 1 nC", "d = 1 cm", "F = 1/4pi*epsilon_0*q²/d² =", writes: "1/(4pi*epsilon_0)", gives: "8,98755 × 10⁻⁵ N")
+        let field = line(["I = 2 A", "d = 5 cm", "B = mu_0*I/2pi*d ="]).advice
+        XCTAssertEqual(field?.corrections.map(\.text), ["mu_0*I/(2pi)", "mu_0*I/(2pi*d)"])
+        // An unknown name and the parentheses at once.
+        assertCorrection("L = 1 mH", "C = 1 µF", "f = 1/2π√(LC) =", writes: "f = 1/(2π√(L * C))", gives: "5032,92 s⁻¹")
+    }
+
+    func testDivisionsReadAsTheyAreMeant() {
+        assertSilent("m = 80 kg", "v = 5 m/s", "E = 1/2m*v² =", "x = 3", "y = 1/2x =", "z = 3/4x =")
+        assertSilent("r = 2 cm", "V = 4/3πr³ =", "W = 4/3*π*r³ =")
+        assertSilent("k = 20 N/m", "x = 5 cm", "E = 1/2k*x² =")
+        assertSilent("U = 12 V", "r = 3 ohm", "I = U/(2r) =", "J = U/2/r =", "K = U/2*r =")
+        // (a + b)/2 times the height.
+        assertSilent("a = 3 m", "b = 5 m", "h = 2 m", "A = (a + b)/2h =")
+        assertCorrection("v1 = 3 m/s", "v2 = 5 m/s", "t = 2 s", "a = (v2 - v1)/2t =", writes: "(v2 - v1)/(2t)", gives: "0,5 m·s⁻²")
+    }
+
+    func testAFractionBeforeAUnit() {
+        assertCorrection("m = 1/2 kg =", writes: "(1/2) kg", gives: "0,5 kg",
+                         says: "1/2 kg est lu 1/(2 kg) : une unité reste avec le nombre qui la précède.")
+        assertCorrection("V = 3/4 L =", writes: "(3/4) L", gives: "0,00075 m³")
+        assertCorrection("t = 1/4 h → min", writes: "(1/4) h", gives: "15 min")
+        assertCorrection("v = 90/3,6 m/s =", writes: "(90/3,6) m/s", gives: "25 m·s⁻¹")
+        assertCorrection("t = 1/4h =", writes: "(1/4) h", gives: "900 s",
+                         says: "h est lu comme une constante (constante de Planck). Pour l’unité heure, laissez un espace.")
+        XCTAssertNil(line(["E = 3/2 kT ="]).advice)
+        // Inverses, and a unit without a space.
+        assertSilent("f = 1/20 ms =", "1/0,02 s =", "G = 1/50 Ω =", "C = 1/5 m =", "m = 1/2kg =", "1/20 ms → Hz")
+    }
+
+    func testThousandsWrittenWithALetter() {
+        assertCorrection("R = 10 k =", writes: "10 kΩ", gives: "10000 Ω",
+                         says: "k est lu comme une constante (constante de Boltzmann). Écrivez l’unité en entier, comme 10 kΩ.")
+        assertCorrection("R1 = 4,7k =", writes: "4,7 kΩ", gives: "4700 Ω")
+        assertCorrection("10k =", writes: "10 * 10^3", gives: "10000")
+        assertSilent("k = 20 N/m", "F = 10k =")
+        assertSilent("C = 3/2k =")
+    }
+
+    func testAUnitUnderADivision() {
+        assertCorrection("500g/2 =", writes: "500 g/2", gives: "0,25 kg")
+        assertCorrection("1h/60 =", writes: "1 h/60", gives: "60 s")
+        assertSilent("a = 3g/2 =")
+    }
+
     func testASymbolThatNothingDeclaresIsNamedOnce() {
         let sheet = ["m = 2 kg", "ΔT = 10 K", "Q = m * c * ΔT =", "P = m * c * ΔT / 1 s ="]
         XCTAssertEqual(line(sheet, 2).advice?.text,
@@ -200,6 +253,46 @@ final class LineAdviceTests: XCTestCase {
         XCTAssertEqual(line(["12 kn → km/h"]).advice?.corrections.map(\.text), ["12 nœuds"])
         // The sheet gives t a meaning.
         XCTAssertNil(line(["t = 2 s", "3 t =", ""], 1).advice)
+    }
+
+    func testUnitsInTwoWords() {
+        assertCorrection("4,2 années-lumière → km", writes: "4,2 ly", gives: "3,97351 × 10¹³ km")
+        assertCorrection("d = 4,2 al =", writes: "4,2 ly", gives: "3,97351 × 10¹⁶ m")
+        assertCorrection("10 kilowatts-heures → J", writes: "10 kWh", gives: "36000000 J")
+        assertCorrection("13,6 électron-volts =", writes: "13,6 eV", gives: "2,17896 × 10⁻¹⁸ J")
+        assertCorrection("760 mm Hg → Pa", writes: "760 mmHg", gives: "101325 Pa")
+        assertCorrection("5 newton-mètres =", writes: "5 N*m", gives: "5 J")
+        assertCorrection("5 N-m =", writes: "5 N*m", gives: "5 J")
+        assertCorrection("12 mètres-cubes =", writes: "12 m³", gives: "12 m³")
+        // Spoken for kilometres per hour.
+        assertCorrection("50 kilomètres-heure → km/h", writes: "50 km/h", gives: "50 km/h")
+        assertCorrection("3000 tours minute =", writes: "3000 tr/min", gives: "314,159 s⁻¹")
+        assertCorrection("20 pour cent de 50 =", writes: "20 % * 50", gives: "10")
+        for title in ["Distance de 4 années lumière", "3 années lumière de distance"] {
+            XCTAssertEqual(line([title]).advice?.corrections.map(\.text), ["# " + title])
+        }
+        // A product of names, and a difference.
+        XCTAssertNil(line(["F = 5 m a ="]).advice)
+        assertSilent("5 m-3 cm =")
+        EvalLanguage.use(localization: "en")
+        assertCorrection("4.2 light years =", writes: "4.2 ly", gives: "3.97351 × 10¹⁶ m")
+        assertCorrection("5 foot-pounds =", writes: "5 ft*lbf", gives: "6.77909 J")
+        EvalLanguage.use(localization: "es")
+        assertCorrection("4,2 años luz =", writes: "4,2 ly", gives: "3.97351 × 10¹⁶ m")
+        assertCorrection("10 kilovatios-hora =", writes: "10 kWh", gives: "36000000 J")
+    }
+
+    func testQuantitiesJoinedByAWord() {
+        assertCorrection("100 m en 12 s =", writes: "100 m/12 s", gives: "8,33333 m·s⁻¹")
+        assertCorrection("v = 300 km en 2h30 → km/h", writes: "300 km/2h30", gives: "120 km/h")
+        assertCorrection("a = 90 km/h en 5 s =", writes: "90 km/h/5 s", gives: "5 m·s⁻²")
+        assertCorrection("6 L aux 100 km =", writes: "6 L/100 km", gives: "6 × 10⁻⁸ m²")
+        assertCorrection("90 min en h", writes: "90 min → h", gives: "1,5 h")
+        XCTAssertNil(line(["10 m en 5 m ="]).advice)
+        EvalLanguage.use(localization: "en")
+        assertCorrection("100 m in 12 s =", writes: "100 m/12 s", gives: "8.33333 m·s⁻¹")
+        EvalLanguage.use(localization: "es")
+        assertCorrection("6 L por 100 km =", writes: "6 L/100 km", gives: "6 × 10⁻⁸ m²")
     }
 
     func testUnitsAttachedToNumbersInASum() {

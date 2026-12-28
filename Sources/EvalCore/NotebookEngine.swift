@@ -376,7 +376,8 @@ struct ParsedLine {
             } else if let function {
                 functionBody = try parse(after, role: .unknown, names: names.inside(function))
             } else {
-                left = try parse(after, role: Temperature.namesDifference(declared) ? .difference : .temperature, names: names)
+                left = try parse(after, role: Temperature.namesDifference(declared) ? .difference : .temperature,
+                                 names: names.declaring(declared))
             }
             return
         }
@@ -546,7 +547,7 @@ extension ParsedMember {
             while case .binary(.multiply, let amount, let rest) = node, amount.isNumericExpression { node = rest }
             guard MathNotation.isUnitExpression(node), let range = parser.unitRange else { return nil }
             if case .compactUnits(let chain) = node {
-                guard case .compactUnits = chain.compactReading(isDeclared: names.variables.contains) else { return nil }
+                guard case .compactUnits = chain.compactReading(isDeclared: names.isVariable) else { return nil }
                 units = chain
             } else {
                 units = node
@@ -1341,7 +1342,8 @@ final class Resolver {
         }
         // Each coefficient takes the sheet's values; a residue of rounding counts as zero.
         var coefficients: [Int: (term: Term, value: Measured)] = [:]
-        for (power, parts) in groups {
+        // In order, so that the message always names the same unknown.
+        for (power, parts) in groups.sorted(by: { $0.key < $1.key }) {
             let term = Term.add(parts)
             let value = try measure(term.expression, depth: 0)
             guard value.value != 0, abs(value.value) > value.scale * 1e-10 else { continue }
@@ -1354,7 +1356,8 @@ final class Resolver {
                 es: "La ecuación de la línea \(relation.number) se cumple para cualquier valor de «\(name)»: no permite calcularla."),
                 lines: [relation.id])
         }
-        guard high > 0 else {
+        // With 5/x = 2, the powers are −1 and 0: multiplied by x, 5 = 2x.
+        guard high > 0 || low < high else {
             throw CalculationError.invalid(high == 0
                 ? localized(
                     "L’équation de la ligne \(relation.number) n’a pas de solution : « \(name) » disparaît en la simplifiant.",
@@ -1700,8 +1703,14 @@ final class Resolver {
         case .factorial(let argument):
             return try factorial(try measure(argument, depth: depth + 1))
         case .compactUnits(let units):
-            return try measure(units, depth: depth + 1)
+            return try attachedUnits(units, depth: depth)
         }
+    }
+
+    private func attachedUnits(_ units: Expression, depth: Int) throws -> Measured {
+        // The A of 4A is listed, since it may be the name of a variable that is not declared.
+        if case .unit(let symbol) = units { return try catalogValue(symbol) }
+        return try measure(units, depth: depth + 1)
     }
 
     private static var tooComplex: CalculationError { .invalid(localized(

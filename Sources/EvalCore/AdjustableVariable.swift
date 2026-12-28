@@ -50,6 +50,8 @@ public struct AdjustableVariable: Sendable {
         let number = isNegative ? -literal.value : literal.value
         guard var parser = try? ExpressionParser(rightHandSide),
               let expression = (try? parser.parse())?.readingOwnUnit(identifier), Self.isLiteralWithUnits(expression),
+              // x = 2m may be twice a variable: only the sheet can tell.
+              !Self.isAttachedSymbol(expression, besides: identifier),
               (try? NotebookEngine.standaloneQuantity(expression)) != nil,
               // The converted display is checked by the engine itself, which is rare enough.
               line.arrowRange == nil || NotebookEngine.evaluate(source).lines.first?.status == .success,
@@ -140,6 +142,14 @@ public struct AdjustableVariable: Sendable {
         default:
             return false
         }
+    }
+
+    /// Whether the unit is a symbol alone, without a space: `2m`.
+    private static func isAttachedSymbol(_ expression: Expression, besides name: String) -> Bool {
+        var node = expression
+        while case .unary(_, let operand) = node { node = operand }
+        guard case .binary(.multiply, _, .compactUnits(.unit(let symbol))) = node else { return false }
+        return symbol != name
     }
 
     private static func isSignedNumber(_ expression: Expression) -> Bool {

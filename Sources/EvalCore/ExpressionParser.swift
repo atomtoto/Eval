@@ -13,8 +13,8 @@ indirect enum Expression: Sendable {
     case function(String, [Expression])
     /// `n!`, a postfix factorial that binds tighter than `^` and a unary minus.
     case factorial(Expression)
-    /// An unspaced unit chain after a number, such as 72km/h: units unless
-    /// the sheet gives a value to every one of its symbols.
+    /// Units after a number without a space, such as 72km/h: units unless the sheet gives a value
+    /// to every one of their symbols. A symbol alone, as in 4A, is here once nothing else can have its name.
     case compactUnits(Expression)
 
     /// The function that adds the parts of a quantity written with several units.
@@ -40,16 +40,16 @@ indirect enum Expression: Sendable {
     /// Scientific notation such as `2 × 10³ m` may end a numeric power with
     /// a unit suffix. Variable expressions retain their own name resolution.
     var isNumericExpression: Bool {
-        switch self {
-        case .number: return true
-        case .unary(_, let argument), .factorial(let argument):
-            return argument.isNumericExpression
-        case .function(_, let arguments):
-            return arguments.allSatisfy(\.isNumericExpression)
-        case .binary(_, let left, let right):
-            return left.isNumericExpression && right.isNumericExpression
-        case .identifier, .unit, .compactUnits: return false
+        // Without recursion: a sum in parentheses may have a thousand terms.
+        var pending = [self]
+        while let next = pending.popLast() {
+            switch next {
+            case .number: break
+            case .identifier, .unit, .compactUnits: return false
+            case .unary, .factorial, .function, .binary: pending += next.operands
+            }
         }
+        return true
     }
 
     /// What an operation or a function applies to.
@@ -347,7 +347,7 @@ struct ExpressionParser {
                 let operation: Expression.BinaryOperator = current == .multiply ? .multiply : .divide
                 let operatorPosition = position
                 advance()
-                expression = .binary(operation, expression, try parseUnary())
+                expression = .binary(operation, expression, try parseUnary(units: unitsOfFactor(from: start, after: operatorPosition)))
                 if operation == .divide { record(.division, from: start, at: operatorPosition) }
             } else if startsPrimary(current) {
                 try rejectConsecutiveNumbers()
@@ -356,6 +356,18 @@ struct ExpressionParser {
                 return expression
             }
         }
+    }
+
+    /// 1/2kg is half a kilogram, whereas 12V/4A divides by 4 A: a number that divides
+    /// another one leaves it the symbol attached to it.
+    @inline(never)
+    private func unitsOfFactor(from start: Int, after operatorPosition: Int) -> UnitBinding {
+        guard tokens[operatorPosition].kind == .divide else { return .all }
+        let isNumber = tokens[start..<operatorPosition].allSatisfy { token in
+            guard case .identifier(let name) = token.kind else { return true }
+            return Self.function(named: name) != nil
+        }
+        return isNumber ? .unlessAttached : .all
     }
 
     @inline(never)
@@ -368,19 +380,28 @@ struct ExpressionParser {
         }
     }
 
-    private mutating func parseUnary(allowUnitSuffix: Bool = true) throws -> Expression {
+    /// The units that a number takes with it.
+    private enum UnitBinding {
+        case all
+        /// Not the one of `2kg`, a symbol alone and without a space.
+        case unlessAttached
+        /// None, in an exponent or under a root.
+        case none
+    }
+
+    private mutating func parseUnary(units: UnitBinding = .all) throws -> Expression {
         try enter()
         defer { nesting -= 1 }
         if let sign = readSign() {
-            return .unary(sign == .add ? .plus : .minus, try parseUnary(allowUnitSuffix: allowUnitSuffix))
+            return .unary(sign == .add ? .plus : .minus, try parseUnary(units: units))
         }
         let start = position
-        return try parsePower(of: parsePrimary(), from: start, allowUnitSuffix: allowUnitSuffix)
+        return try parsePower(of: parsePrimary(), from: start, units: units)
     }
 
     /// What follows an operand: `!`, a power, then units.
     @inline(never)
-    private mutating func parsePower(of operand: Expression, from start: Int, allowUnitSuffix: Bool) throws -> Expression {
+    private mutating func parsePower(of operand: Expression, from start: Int, units: UnitBinding) throws -> Expression {
         var expression = operand
         // 3²! is the factorial of 9, written after the exponent, whereas 3^2! is 3^(2!).
         let isSuperscript = start > 0 && tokens[start - 1].kind == .power && tokens[start - 1].end == tokens[start - 1].start
@@ -390,17 +411,17 @@ struct ExpressionParser {
             if tokens[operatorPosition].kind == .factorial {
                 expression = .factorial(expression)
             } else {
-                expression = .binary(.power, expression, try parseUnary(allowUnitSuffix: false))
+                expression = .binary(.power, expression, try parseUnary(units: .none))
                 record(.power, from: start, at: operatorPosition)
             }
         }
-        return try parseUnitSuffix(expression, from: start, allowUnitSuffix: allowUnitSuffix)
+        return try parseUnitSuffix(expression, from: start, units: units)
     }
 
-    /// `3 m`, `72km/h`, `3g/cm³`: units written after a numeric expression.
+    /// `3 m`, `72km/h`, `3g/cm³`, `4A`: units written after a numeric expression.
     @inline(never)
-    private mutating func parseUnitSuffix(_ expression: Expression, from number: Int, allowUnitSuffix: Bool) throws -> Expression {
-        guard allowUnitSuffix, isUnitToken(current), expression.isNumericExpression else { return expression }
+    private mutating func parseUnitSuffix(_ expression: Expression, from number: Int, units binding: UnitBinding) throws -> Expression {
+        guard binding != .none, isUnitToken(current), expression.isNumericExpression else { return expression }
         if let mixed = parseMixedUnits(expression) { return mixed }
         let start = position
         if tokens[position].hasLeadingWhitespace {
@@ -422,11 +443,19 @@ struct ExpressionParser {
             unitTokens.remove(start)
             if let mark { recorded?.removeSubrange(mark...) }
         }
+        guard case .identifier(let symbol) = current else { return expression }
         // 30°, 20°C and 35% are notation: no variable has such a name.
-        if case .identifier(let sign) = current, Self.isUnitSign(sign) {
+        if Self.isUnitSign(symbol) {
             unitTokens.insert(position)
             advance()
-            return .binary(.multiply, expression, .unit(sign))
+            return .binary(.multiply, expression, .unit(symbol))
+        }
+        // In 12V/4A, 4A is 4 amperes where nothing else is named A.
+        if binding == .all, names.isOnlyUnit(symbol), !(tokens[position + 1].kind == .leftParenthesis && isCallable(symbol)) {
+            unitTokens.insert(position)
+            advance()
+            suffixes.append(UnitSuffix(number: number, units: start..<position, isCompact: true))
+            return .binary(.multiply, expression, .compactUnits(.unit(symbol)))
         }
         return expression
     }
@@ -438,7 +467,7 @@ struct ExpressionParser {
         guard case .identifier(let symbol) = current, let first = UnitCatalog.lookup(symbol),
               case .number = tokens[position + 1].kind, !first.quantity.dimension.isDimensionless,
               // Without a space, a declared name is a variable.
-              tokens[position].hasLeadingWhitespace || !names.variables.contains(symbol) else { return nil }
+              tokens[position].hasLeadingWhitespace || !names.isVariable(symbol) else { return nil }
         var parts = [Expression.binary(.multiply, expression, .unit(symbol))]
         var last = first
         var index = position + 1
@@ -523,7 +552,7 @@ struct ExpressionParser {
         if name == "√" {
             // A spaced unit stays outside the root: √2 m is (√2)·m.
             let start = position - 1
-            let argument = try parseUnary(allowUnitSuffix: false)
+            let argument = try parseUnary(units: .none)
             record(.radical, from: start, at: start)
             return .function("sqrt", [argument])
         }
@@ -531,7 +560,7 @@ struct ExpressionParser {
         // ordinary name: a variable called max, or the unit min. When nothing
         // declares it, the engine suggests the call syntax.
         guard let function = Self.function(named: name), function.arity.lowerBound == 1,
-              !names.variables.contains(name) else { return .identifier(name) }
+              !names.isVariable(name) else { return .identifier(name) }
         if current == .power { return try parsePoweredCall(name, function) }
         guard startsBareArgument(position) else { return .identifier(name) }
         return .function(function.name, [try parseBareArgument(name)])
@@ -582,7 +611,7 @@ struct ExpressionParser {
         let isClear: Bool
         switch current {
         case .multiply, .divide: isClear = isSpaced(position)
-        case .identifier(let next): isClear = Self.function(named: next) != nil && !names.variables.contains(next)
+        case .identifier(let next): isClear = Self.function(named: next) != nil && !names.isVariable(next)
         default: isClear = !startsPrimary(current)
         }
         guard isClear else {
@@ -768,7 +797,7 @@ struct ExpressionParser {
         if current == .power {
             let operatorPosition = position
             advance()
-            let power = Expression.binary(.power, unit, try parseUnary(allowUnitSuffix: false))
+            let power = Expression.binary(.power, unit, try parseUnary(units: .none))
             record(.power, from: start, at: operatorPosition)
             return power
         }
@@ -936,6 +965,10 @@ struct ExpressionParser {
                     index += 1
                 }
                 var name = String(characters[start..<index]), isSpaced = isSpaced
+                // 2πr and 4πε₀ are products: π starts no name, unless the sheet declares it.
+                if character == "π", start + 1 < index, isIdentifierStart(characters[start + 1]), !names.isDeclared(name) {
+                    (name, index) = ("π", start + 1)
+                }
                 // The ordinal sign of a Spanish keyboard stands for the degree: 30º, 20 ºC.
                 if character == "º" { name = "°" + name.dropFirst() }
                 if let scale = temperatureScale(name, characters, after: index, names: names) {
@@ -988,7 +1021,7 @@ struct ExpressionParser {
     /// The unit of `20° C`, `68 deg F` or `20 degrés Celsius`, and where it ends. Nobody writes the product
     /// of an angle and a charge this way, nor that of an angle and a concentration named C.
     private static func temperatureScale(_ word: String, _ characters: [Character], after end: Int, names: SheetNames) -> (unit: String, end: Int)? {
-        guard ["°", "deg", "degré", "degrés", "degree", "degrees", "grado", "grados"].contains(word), !names.variables.contains(word) else { return nil }
+        guard ["°", "deg", "degré", "degrés", "degree", "degrees", "grado", "grados"].contains(word), !names.isVariable(word) else { return nil }
         let start = end + characters[end...].prefix(while: \.isWhitespace).count
         let scale = String(characters[start...].prefix(while: isIdentifierContinuation))
         return temperatureScales[scale].map { ($0, start + scale.count) }
@@ -997,7 +1030,7 @@ struct ExpressionParser {
     /// The units and numbers of a duration written without spaces after its hours or
     /// minutes: `h30` in 1h30, `h05min10s`, `min30`. Nil for any other name.
     private static func durationPieces(_ name: String, after number: Token?, names: SheetNames) -> [String]? {
-        guard name.hasPrefix("h") || name.hasPrefix("min"), !names.variables.contains(name),
+        guard name.hasPrefix("h") || name.hasPrefix("min"), !names.isVariable(name),
               let literal = number?.literal, literal.normalized.allSatisfy(NumberLiteral.isDigit) else { return nil }
         var rest = Substring(name)
         var pieces: [String] = []
