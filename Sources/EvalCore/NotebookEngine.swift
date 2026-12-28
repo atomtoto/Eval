@@ -446,8 +446,9 @@ struct ParsedLine {
             let offset = syntax.source.distance(from: syntax.source.startIndex, to: range.lowerBound)
             var parser = try ExpressionParser(text, origin: offset)
             target = ParsedMember(text: text, offset: offset, sheetNames: SheetNames(), parser: parser)
-            conversion = try parser.parse()
-            conversionSymbol = text.replacingOccurrences(of: "*", with: "·")
+            let unit = try parser.parse()
+            conversion = unit
+            conversionSymbol = unit.unitSymbol(typed: text)
         } catch let error as CalculationError {
             conversionIssue = error
         } catch {
@@ -518,6 +519,20 @@ struct ParsedLine {
     }
 }
 
+extension Expression {
+    /// The symbol of a unit as it was typed, `kg*m^2/s^2` with its dots and its superscripts. `° C` and
+    /// `℃` become °C, which the catalogue knows.
+    fileprivate func unitSymbol(typed text: String) -> String {
+        switch self {
+        case .unit(let name), .identifier(let name):
+            return UnitCatalog.lookup(text) == nil ? name : text
+        default:
+            let powers = text.replacing(/\^(?:\((-?\d+)\)|(-?\d+)(?![.,]?\d))/) { Dimension.superscript(String($0.1 ?? $0.2 ?? "")) }
+            return powers.replacingOccurrences(of: "*", with: "·")
+        }
+    }
+}
+
 extension ParsedMember {
     /// The unit of `90 km/h`, or the first unit of `1 h 30 min`, when that is the whole expression.
     func literalUnit(of expression: Expression, names: SheetNames, role: Temperature.Role) -> DisplayUnit? {
@@ -537,10 +552,10 @@ extension ParsedMember {
             } else {
                 units = node
             }
-            symbol = String(Array(text)[range])
+            symbol = units.unitSymbol(typed: String(Array(text)[range]))
         }
         guard let size = try? NotebookEngine.standaloneQuantity(units), size.value.isFinite, size.value > 0 else { return nil }
-        return DisplayUnit(symbol: symbol.replacingOccurrences(of: "*", with: "·"), scale: size.value,
+        return DisplayUnit(symbol: symbol, scale: size.value,
                            offset: role == .difference ? 0 : Temperature.zero(of: symbol) ?? 0)
     }
 }
@@ -564,7 +579,8 @@ struct UnknownSpec {
                 en: "The unit “\(text)” of the unknown is not recognized. Write only a unit, for example v = ? m/s.",
                 es: "No se reconoce la unidad «\(text)» de la incógnita. Escribe solo una unidad, por ejemplo v = ? m/s."))
         }
-        symbol = text.replacingOccurrences(of: "*", with: "·")
+        var parser = try ExpressionParser(text)
+        symbol = try parser.parse().unitSymbol(typed: text)
         unit = quantity
     }
 

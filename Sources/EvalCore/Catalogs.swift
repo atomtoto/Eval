@@ -199,7 +199,7 @@ public enum UnitCatalog: Sendable {
         "ohm": "Ω", "Ohm": "Ω", "Omega": "Ω", "l": "L", "hr": "h", "hour": "h", "heure": "h",
         "minute": "min", "°": "deg", "degree": "deg", "angstrom": "Å", "day": "jour",
         "yr": "an", "year": "an", "rev": "tr", "día": "jour", "año": "an",
-        "degC": "°C", "celsius": "°C", "Celsius": "°C", "degF": "°F", "fahrenheit": "°F", "Fahrenheit": "°F",
+        "degC": "°C", "celsius": "°C", "Celsius": "°C", "degF": "°F", "fahrenheit": "°F", "Fahrenheit": "°F", "°K": "K",
         // Units written as words take their plural.
         "jours": "jour", "days": "jour", "días": "jour", "ans": "an", "years": "an", "años": "an",
         "semaines": "semaine", "week": "semaine", "weeks": "semaine", "semana": "semaine", "semanas": "semaine",

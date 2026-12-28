@@ -42,7 +42,9 @@ struct ParsedMember {
     var nameIndices: [Int] {
         tokens.indices.filter { index in
             guard let name = name(at: index) else { return false }
-            return name != "√" && !ExpressionParser.isUnitSign(name) && !parser.unitTokens.contains(index) && !isCall(at: index)
+            // 20 °c names no unit.
+            if ExpressionParser.isUnitSign(name) { return UnitCatalog.lookup(name) == nil }
+            return name != "√" && !parser.unitTokens.contains(index) && !isCall(at: index)
         }
     }
 
@@ -495,8 +497,7 @@ extension LineAdvisor {
     }
 
     private static let everydaySymbols = [
-        "kilo": "kg", "kilos": "kg", "sec": "s", "secs": "s", "mn": "min", "mins": "min", "hrs": "h", "kgs": "kg", "kmh": "km/h", "kph": "km/h", "°K": "K",
-        "cc": "cm³"
+        "kilo": "kg", "kilos": "kg", "sec": "s", "secs": "s", "mn": "min", "mins": "min", "hrs": "h", "kgs": "kg", "kmh": "km/h", "kph": "km/h", "cc": "cm³"
     ]
 
     /// The symbol that a misspelled unit stands for: `Kg`, `kw`, `secondes`, `kmh`.

@@ -93,6 +93,21 @@ final class NotationTests: XCTestCase {
         XCTAssertEqual(value("n = 1 mol", "V = 24 L", "T = 20 °C", "n * R * T / V → bar"), "1,01558 bar")
     }
 
+    func testTheDegreeSignMayStandApart() {
+        for source in ["20° C", "20 ° C", "20 º C", "20 deg C", "20 degrés Celsius", "20 °C"] {
+            XCTAssertEqual(value("T = \(source)"), "293,15 K", source)
+            XCTAssertEqual(value("T = \(source)", "T ="), "20 °C", source)
+        }
+        XCTAssertEqual(value("T = 293,15 K", "T → ° F"), "68 °F")
+        XCTAssertEqual(value("T = 20 ℃", "T → ℉"), "68 °F")
+        XCTAssertEqual(value("ΔT = 5 ° C"), "5 K")
+        for source in ["300 °K", "300° K", "300 ° K"] { XCTAssertEqual(value("T = \(source)"), "300 K", source) }
+        // In a sheet of chemistry, C is a concentration.
+        XCTAssertEqual(value("C = 0,1 mol/L", "T = 25° C"), "298,15 K")
+        XCTAssertEqual(value("F = 10 N", "F * cos(60°) ="), "5 N")
+        XCTAssertEqual(evaluate("T = 20 °c").lines[0].advice?.corrections.map(\.source), ["T = 20 °C"])
+    }
+
     func testTemperatureDifferences() {
         XCTAssertEqual(value("80 °C - 20 °C"), "60 K")
         XCTAssertEqual(value("ΔT = 20 °C ="), "20 K")

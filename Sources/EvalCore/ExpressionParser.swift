@@ -933,9 +933,13 @@ struct ExpressionParser {
                 while index < characters.count, isIdentifierContinuation(characters[index]) {
                     index += 1
                 }
-                var name = String(characters[start..<index])
+                var name = String(characters[start..<index]), isSpaced = isSpaced
                 // The ordinal sign of a Spanish keyboard stands for the degree: 30º, 20 ºC.
                 if character == "º" { name = "°" + name.dropFirst() }
+                if let scale = temperatureScale(name, characters, after: index, names: names) {
+                    (name, index) = scale
+                    isSpaced = true
+                }
                 if let pieces = durationPieces(name, after: result.last, names: names), result.last?.end == start {
                     var offset = start
                     for piece in pieces {
@@ -973,6 +977,20 @@ struct ExpressionParser {
     }
 
     private static let temperatureSigns: [Character: String] = ["℃": "°C", "℉": "°F"]
+
+    private static let temperatureScales = [
+        "C": "°C", "Celsius": "°C", "celsius": "°C", "F": "°F", "Fahrenheit": "°F", "fahrenheit": "°F",
+        "K": "K", "Kelvin": "K", "kelvin": "K"
+    ]
+
+    /// The unit of `20° C`, `68 deg F` or `20 degrés Celsius`, and where it ends. Nobody writes the product
+    /// of an angle and a charge this way, nor that of an angle and a concentration named C.
+    private static func temperatureScale(_ word: String, _ characters: [Character], after end: Int, names: SheetNames) -> (unit: String, end: Int)? {
+        guard ["°", "deg", "degré", "degrés", "degree", "degrees", "grado", "grados"].contains(word), !names.variables.contains(word) else { return nil }
+        let start = end + characters[end...].prefix(while: \.isWhitespace).count
+        let scale = String(characters[start...].prefix(while: isIdentifierContinuation))
+        return temperatureScales[scale].map { ($0, start + scale.count) }
+    }
 
     /// The units and numbers of a duration written without spaces after its hours or
     /// minutes: `h30` in 1h30, `h05min10s`, `min30`. Nil for any other name.

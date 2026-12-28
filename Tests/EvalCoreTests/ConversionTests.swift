@@ -26,6 +26,12 @@ final class ConversionTests: XCTestCase {
         XCTAssertEqual(shown("4 Hz -> 1/s"), "4 1/s")
     }
 
+    func testTheUnitOfAResultHasItsDotsAndItsSuperscripts() {
+        let lines = NotebookEngine.evaluate("v = 5 m*s^-1\nv =\nE = 5 J\nE → kg*m^2/s^2\nE → kg*m^(2)*s^(-2)\na = 2 m^(1/2)\na → m^(1/2)").lines
+        XCTAssertEqual(lines.map(\.formattedValue),
+                       ["5 m·s⁻¹", "5 m·s⁻¹", "5 J", "5 kg·m²/s²", "5 kg·m²·s⁻²", "2 m^(0,5)", "2 m^(1/2)"])
+    }
+
     func testConversionKeepsTheVariableInSI() throws {
         let evaluation = NotebookEngine.evaluate("v = 72 km/h -> m/s\nw = v * 2\nw -> km/h")
         XCTAssertEqual(evaluation.lines[0].quantity?.value ?? 0, 20, accuracy: 1e-12)
