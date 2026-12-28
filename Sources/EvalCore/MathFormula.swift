@@ -73,19 +73,25 @@ public enum MathNotation {
     private static func parse(_ source: String, names: SheetNames) throws -> MathFormula {
         var parser = try ExpressionParser(source, names: names)
         let expression = try parser.parse()
-        var renderer = Renderer(literals: parser.literals)
+        var renderer = Renderer(numbers: parser.numbers)
         return try renderer.render(expression)
     }
 
     private enum RenderingError: Error { case tooDeep }
 
     private struct Renderer {
-        /// The numbers as they were typed, in reading order.
-        let literals: [NumberLiteral?]
-        private var numberIndex = 0
+        /// The numbers left to draw as they were typed, in reading order.
+        private var numbers: [(value: Double, literal: NumberLiteral?)]
 
-        init(literals: [NumberLiteral?]) {
-            self.literals = literals
+        init(numbers: [(value: Double, literal: NumberLiteral?)]) {
+            self.numbers = numbers
+        }
+
+        /// The way a number was typed. The expression rules: it does not always follow the reading order,
+        /// since the sine of `sin² 30°` holds 30 and its power comes after. A superscript is an exponent.
+        private mutating func literal(of value: Double, isExponent: Bool = false) -> NumberLiteral? {
+            guard let index = numbers.firstIndex(where: { $0.value == value && (isExponent || $0.literal != nil) }) else { return nil }
+            return numbers.remove(at: index).literal
         }
 
         mutating func render(_ expression: Expression, depth: Int = 0) throws -> MathFormula {
@@ -94,9 +100,7 @@ public enum MathNotation {
             guard depth <= 200 else { throw RenderingError.tooDeep }
             switch expression {
             case .number(let value):
-                let literal = numberIndex < literals.count ? literals[numberIndex] : nil
-                numberIndex += 1
-                return number(value, literal: literal)
+                return number(value, literal: literal(of: value))
             case .identifier(let name):
                 return .atom(symbol(name))
             case .unit(let unit):
@@ -135,8 +139,12 @@ public enum MathNotation {
                    let attached = units.attachingDegrees(left) {
                     return try render(attached, depth: depth + 1)
                 }
-                let lhs = try render(left, depth: depth + 1)
-                let rhs = try render(right, depth: depth + 1)
+                let lhs = try render(left, depth: depth + 1), rhs: MathFormula
+                if operation == .power, case .number(let value) = right {
+                    rhs = number(value, literal: literal(of: value, isExponent: true))
+                } else {
+                    rhs = try render(right, depth: depth + 1)
+                }
                 switch operation {
                 case .add:
                     return row([lhs, .atom(" + "), grouped(right, formula: rhs)])
@@ -151,6 +159,11 @@ public enum MathNotation {
                     // denominator, including sums and nested fractions.
                     return .fraction(lhs, rhs)
                 case .power:
+                    // sin²(30°): after the parentheses, the square could be that of the angle.
+                    if case .function(let name, _) = left, functionsRaisedByName.contains(name),
+                       case .number(let value) = right, value >= 2, value == value.rounded(), case .row(let call) = lhs, call.count == 2 {
+                        return row([.power(call[0], rhs), call[1]])
+                    }
                     let base: MathFormula
                     switch left {
                     case .number(let value) where value < 0:
@@ -169,6 +182,11 @@ public enum MathNotation {
             }
         }
     }
+
+    /// The functions whose square is written sin²(x), not sin(x)².
+    private static let functionsRaisedByName: Set = [
+        "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "ln", "log", "log10"
+    ]
 
     /// Roots keep their index at the upper left of the radical. Other functions list their
     /// arguments separated by « ; », as they are typed.

@@ -112,7 +112,11 @@ final class NotationTests: XCTestCase {
         XCTAssertEqual(value("ln 2"), "0,693147")
         XCTAssertEqual(value("θ = 60°", "2 cos θ + 1"), "2")
         XCTAssertEqual(value("θ = 30°", "sin²θ + cos²(θ)"), "1")
-        XCTAssertEqual(value("sin²(30°)"), "0,25")
+        for square in ["sin²(30°)", "sin² 30°", "sin²30°", "sin^2 30°", "sin^(2)30°", "sin^(2)(30°)"] {
+            XCTAssertEqual(value(square), "0,25", square)
+        }
+        XCTAssertEqual(value("θ = 30°", "4 sin^(2)θ"), "1")
+        XCTAssertTrue(message("sin^(-1)0,5")?.contains("asin(x)") == true)
         XCTAssertEqual(value("√ 16"), "4")
         XCTAssertTrue(message("x = 2", "sin x/2")?.contains("deux façons") == true)
         XCTAssertTrue(message("sin⁻¹(0,5)")?.contains("asin(x)") == true)

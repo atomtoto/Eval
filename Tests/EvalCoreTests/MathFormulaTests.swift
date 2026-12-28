@@ -243,6 +243,27 @@ final class MathFormulaTests: XCTestCase {
         XCTAssertNil(MathNotation.formula("max(a, b)"))
     }
 
+    func testThePowerOfAFunctionIsOnItsName() {
+        let squared = MathFormula.row([.power(.atom("sin"), .atom("2")), .parentheses(.row([.atom("30"), .atom("°")]))])
+        for source in ["sin²(30°)", "sin² 30°", "sin^2 30°", "sin^(2)30°", "sin(30°)^2"] {
+            XCTAssertEqual(MathNotation.formula(source), squared, source)
+        }
+        XCTAssertEqual(MathNotation.formula("ln(x)^3"), .row([.power(.atom("ln"), .atom("3")), .parentheses(.atom("x"))]))
+        // Neither the arcsine, nor the function applied twice.
+        let sine = MathFormula.row([.atom("sin"), .parentheses(.atom("x"))])
+        XCTAssertEqual(MathNotation.formula("sin(x)^-1"), .power(sine, .row([.atom("−"), .atom("1")])))
+        XCTAssertEqual(MathNotation.formula("sin(x)^n"), .power(sine, .atom("n")))
+        XCTAssertEqual(MathNotation.formula("exp(x)^2"), .power(.row([.atom("exp"), .parentheses(.atom("x"))]), .atom("2")))
+        XCTAssertEqual(MathNotation.formula("f(3)^2", names: SheetNames(source: "f(x) = x")),
+                       .power(.row([.atom("f"), .parentheses(.atom("3"))]), .atom("2")))
+    }
+
+    func testNumbersKeepTheirSpellingWhateverTheOrderOfTheExpression() {
+        XCTAssertEqual(MathNotation.formula("cos²(2,0)"), .row([.power(.atom("cos"), .atom("2")), .parentheses(.atom("2,0"))]))
+        XCTAssertEqual(MathNotation.formula("x² + 2,0"), .row([.power(.atom("x"), .atom("2")), .atom(" + "), .atom("2,0")]))
+        XCTAssertEqual(MathNotation.formula("1,50 + 1,5"), .row([.atom("1,50"), .atom(" + "), .atom("1,5")]))
+    }
+
     func testInverseFunctionsUseArcNamesAndRootsKeepTheirIndex() {
         XCTAssertEqual(MathNotation.formula("asin(x)"), .row([.atom("arcsin"), .parentheses(.atom("x"))]))
         XCTAssertEqual(MathNotation.formula("arccos(x)"), .row([.atom("arccos"), .parentheses(.atom("x"))]))

@@ -245,14 +245,13 @@ struct ExpressionParser {
         tokens = try Self.tokenize(source, origin: origin, names: names)
     }
 
-    /// The numbers in reading order, as they were written, for the formula that is drawn.
+    /// The numbers in reading order with the way they were written, for the formula that is drawn.
     /// A superscript has none.
-    var literals: [NumberLiteral?] {
-        var result: [NumberLiteral?] = []
-        for token in tokens {
-            if case .number = token.kind { result.append(token.literal) }
+    var numbers: [(value: Double, literal: NumberLiteral?)] {
+        tokens.compactMap { token in
+            guard case .number(let value) = token.kind else { return nil }
+            return (value, token.literal)
         }
-        return result
     }
 
     /// The characters of the units, for an expression that is only a number with its units.
@@ -559,12 +558,10 @@ struct ExpressionParser {
 
     /// Whether the token at `index` can be an argument written without parentheses: `sin 30°`,
     /// `ln 2`, `cos θ`, `cos²θ`. A space, a power, a root or a bar sets it apart from the name.
-    private func startsBareArgument(_ index: Int) -> Bool {
+    private func startsBareArgument(_ index: Int, afterPower: Bool = false) -> Bool {
         switch tokens[index].kind {
         case .number, .identifier("√"): return true
-        case .identifier:
-            if case .number = tokens[index - 1].kind { return true }
-            return isSpaced(index)
+        case .identifier: return afterPower || isSpaced(index)
         case .bar: return !isInsideBars
         default: return false
         }
@@ -596,16 +593,20 @@ struct ExpressionParser {
         return argument
     }
 
-    /// `sin²(θ)`, `cos²θ`: the square of the sine. `sin⁻¹` is refused, since it may be the
-    /// inverse function or the inverse of its value.
+    /// `sin²(θ)`, `cos²θ`, or `sin^(2)30°` which keeps 2 and 30 apart: the square of the sine.
+    /// `sin⁻¹` is refused, since it may be the inverse function or the inverse of its value.
     @inline(never)
     private mutating func parsePoweredCall(_ name: String, _ function: FunctionSpec) throws -> Expression {
         let start = position - 1, operatorPosition = position
-        var index = position + 1
-        let isNegative = tokens[index].kind == .minus
-        if isNegative { index += 1 }
-        guard case .number(let written) = tokens[index].kind, written == written.rounded(), written != 0,
-              tokens[index + 1].kind == .leftParenthesis || startsBareArgument(index + 1),
+        var end = position + 1
+        let isGrouped = tokens[end].kind == .leftParenthesis
+        if isGrouped { end += 1 }
+        let isNegative = tokens[end].kind == .minus
+        if isNegative { end += 1 }
+        guard case .number(let written) = tokens[end].kind, written == written.rounded(), written != 0,
+              !isGrouped || tokens[end + 1].kind == .rightParenthesis else { return .identifier(name) }
+        end += isGrouped ? 2 : 1
+        guard tokens[end].kind == .leftParenthesis || startsBareArgument(end, afterPower: true),
               !["sqrt", "cbrt"].contains(function.name) else { return .identifier(name) }
         guard written > 0, !isNegative else {
             let inverse = ["sin": "asin", "cos": "acos", "tan": "atan"][name]
@@ -617,7 +618,7 @@ struct ExpressionParser {
                            en: "Write 1/\(name)(x) instead of \(name)⁻¹(x).",
                            es: "Escribe 1/\(name)(x) en lugar de \(name)⁻¹(x)."))
         }
-        position = index + 1
+        position = end
         record(.power, from: start, at: operatorPosition)
         let call: Expression
         if current == .leftParenthesis {
