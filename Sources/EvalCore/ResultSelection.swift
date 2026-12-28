@@ -36,7 +36,7 @@ public struct ResultSelection: Codable, Sendable, Equatable {
     }
 
     public init(source: String, initiallySelectedLineIDs: Set<Int> = []) {
-        entries = Self.sourceLines(source).enumerated().map { index, line in
+        entries = source.sheetLines.enumerated().map { index, line in
             Entry(source: line, isSelected: initiallySelectedLineIDs.contains(index))
         }
     }
@@ -46,7 +46,7 @@ public struct ResultSelection: Codable, Sendable, Equatable {
     /// occurrence order. New lines start unselected unless they restore a
     /// recently removed line or declaration.
     public mutating func reconcile(source: String) {
-        let lines = Self.sourceLines(source)
+        let lines = source.sheetLines
         guard entries.map(\.source) != lines else { return }
         let previous = entries
         var matches: [Int: Int] = [:] // New index → previous index.
@@ -234,11 +234,6 @@ public struct ResultSelection: Codable, Sendable, Equatable {
             matches[index] = oldIndex
             available.remove(oldIndex)
         }
-    }
-
-    private static func sourceLines(_ source: String) -> [String] {
-        source.replacingOccurrences(of: "\r\n", with: "\n")
-            .replacingOccurrences(of: "\r", with: "\n").components(separatedBy: "\n")
     }
 
     private static func content(_ source: String) -> String {

@@ -81,8 +81,7 @@ public struct NotebookEngine: Sendable {
 
     /// `advises` is false when only values matter, as for the samples of a plot.
     func evaluate(_ source: String, advises: Bool) -> NotebookEvaluation {
-        let sourceLines = source.replacingOccurrences(of: "\r\n", with: "\n")
-            .replacingOccurrences(of: "\r", with: "\n").components(separatedBy: "\n")
+        let sourceLines = source.sheetLines
         guard Self.accepts(sourceLines) else { return Self.overLimit(sourceLines) }
         let sheet = evaluatedSheet(sourceLines)
         let resolver = sheet.resolver

@@ -226,3 +226,11 @@ public struct LineSyntax: Sendable, Equatable {
         return result
     }
 }
+
+extension String {
+    /// The lines of a sheet, whatever separates them: a text copied from a document may
+    /// hold other line breaks than `\n`, which the apps would show on a single line.
+    var sheetLines: [String] {
+        split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
+    }
+}

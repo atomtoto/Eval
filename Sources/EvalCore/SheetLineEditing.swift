@@ -32,6 +32,11 @@ extension ResultSelection {
         return replacingEntries(order.map { entries[$0] })
     }
 
+    /// The lines of texts to insert: one with line breaks makes several.
+    public static func lines(of texts: [String]) -> [String] {
+        texts.flatMap(\.sheetLines)
+    }
+
     /// The selection with `entry` inserted at `index` (clamped to the ends).
     public func inserting(_ entry: Entry, at index: Int) -> ResultSelection? {
         var updated = entries

@@ -39,7 +39,7 @@ public struct SheetNames: Hashable, Sendable {
 
     /// The names that a sheet declares, from its text.
     public init(source: String) {
-        self.init(lines: source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map { LineSyntax(String($0)) })
+        self.init(lines: source.sheetLines.map(LineSyntax.init))
     }
 
     /// The names that the lines of a sheet declare. A name declared as a variable is not a function.

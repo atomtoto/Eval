@@ -241,6 +241,7 @@ final class NotebookStore {
     /// editing the last of them.
     func insertLines(_ sources: [String], at position: Int?) -> LineEditingSession? {
         let before = state
+        let sources = ResultSelection.lines(of: sources)
         // A blank last line, hidden in the sheet, takes the new text rather than staying above it.
         if position == nil, sources.count == 1, let last = resultSelection.entries.last,
            !editingLineIDs.contains(last.id), last.source.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -415,7 +416,7 @@ final class NotebookStore {
     /// Adds lines at the end of the sheet as one undo step, and shows the first of them.
     /// A blank last line gives way to them.
     func appendLines(_ sources: [String], undoManager: UndoManager? = nil) {
-        let added = sources.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        let added = ResultSelection.lines(of: sources).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         guard !added.isEmpty else { return }
         recording(added.count == 1 ? "Ajouter une ligne" : "Ajouter des lignes", undoManager: undoManager) {
             if let last = resultSelection.entries.last, !editingLineIDs.contains(last.id),

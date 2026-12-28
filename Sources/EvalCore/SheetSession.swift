@@ -313,6 +313,7 @@ public final class SheetSession {
     /// editing the last of them.
     public func insertLines(_ sources: [String], at position: Int?) -> EditingSession? {
         let before = state
+        let sources = ResultSelection.lines(of: sources)
         // A blank last line, hidden in the sheet, takes the new text rather than staying above it.
         if position == nil, sources.count == 1, let last = resultSelection.entries.last,
            !editingLineIDs.contains(last.id), last.source.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -513,7 +514,7 @@ public final class SheetSession {
     /// Adds lines at the end of the sheet as one undo step, and shows the first of them.
     /// A blank last line gives way to them.
     public func appendLines(_ sources: [String]) {
-        let added = sources.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        let added = ResultSelection.lines(of: sources).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         guard !added.isEmpty else { return }
         recording(added.count == 1 ? localized("Ajouter une ligne", en: "Add Line", es: "Añadir una línea") : localized("Ajouter des lignes", en: "Add Lines", es: "Añadir líneas")) {
             if let last = resultSelection.entries.last, !editingLineIDs.contains(last.id),

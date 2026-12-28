@@ -28,8 +28,7 @@ public enum VariableSweep {
     /// stops early with the points computed so far.
     public static func sample(source: String, variableLineIndex: Int, resultLineIndex: Int,
                               range: VariableAdjustmentRange, count: Int = 101) -> [SweepPoint] {
-        var lines = source.replacingOccurrences(of: "\r\n", with: "\n")
-            .replacingOccurrences(of: "\r", with: "\n").components(separatedBy: "\n")
+        var lines = source.sheetLines
         guard lines.indices.contains(variableLineIndex), lines.indices.contains(resultLineIndex),
               let variable = AdjustableVariable(source: lines[variableLineIndex]) else { return [] }
         let count = min(max(count, 2), maximumCount)
@@ -81,8 +80,7 @@ public enum VariableSweep {
         guard function.parameters.count == 1 else { return [] }
         // The argument has a name of its own, since the sheet may declare x as well.
         let argument = "x_\(function.name)_plot"
-        let lines = source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
-            + ["\(argument) = 1", "\(function.name)(\(argument))"]
+        let lines = source.sheetLines + ["\(argument) = 1", "\(function.name)(\(argument))"]
         return sample(source: lines.joined(separator: "\n"), variableLineIndex: lines.count - 2,
                       resultLineIndex: lines.count - 1, range: range, count: count)
     }

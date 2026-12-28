@@ -445,8 +445,9 @@ private struct ScanReviewView: View {
         _lines = State(initialValue: scan.lines.map { Line(text: $0) })
     }
 
+    /// A Return typed in a line makes two of it, as in the sheet.
     private var kept: [String] {
-        lines.map(\.text).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        ResultSelection.lines(of: lines.map(\.text)).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
     }
 
     var body: some View {

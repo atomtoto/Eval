@@ -104,7 +104,7 @@ public enum RecognizedMath {
     public static func fitting(_ lines: [String], to sheet: String) -> [String] {
         let own = Set(lines.compactMap { LineSyntax($0).definitionName })
         // A name declared again in the photo counts there: declared twice, it would have no value.
-        let context = sheet.components(separatedBy: "\n").filter { line in
+        let context = sheet.sheetLines.filter { line in
             LineSyntax(line).definitionName.map { !own.contains($0) } ?? true
         }
         let declared = Set(context.compactMap { LineSyntax($0).definitionName })

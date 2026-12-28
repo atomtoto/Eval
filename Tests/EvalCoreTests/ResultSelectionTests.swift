@@ -198,6 +198,18 @@ final class ResultSelectionTests: XCTestCase {
         XCTAssertEqual(selectedIndexes(selection), [1])
     }
 
+    func testALineBreakOfADocumentSeparatesLines() {
+        // Pages, Word and web pages write U+2028 for a line break within a paragraph.
+        for lineBreak in ["\u{2028}", "\u{2029}", "\u{0B}", "\u{85}"] {
+            let source = "a = 2\(lineBreak)b = 3 m\(lineBreak)a * b ="
+            let lines = NotebookEngine.evaluate(source).lines
+            XCTAssertEqual(lines.map(\.source), ["a = 2", "b = 3 m", "a * b ="])
+            XCTAssertEqual(lines.last?.formattedValue, "6 m")
+            XCTAssertEqual(ResultSelection(source: source).entries.map(\.source), lines.map(\.source))
+            XCTAssertEqual(SheetNames(source: source).variables, ["a", "b"])
+        }
+    }
+
     func testCodableRoundTripPreservesChoicesAndReconcilesLaterEdits() throws {
         let original = ResultSelection(source: "a = 2\na*3", initiallySelectedLineIDs: [1])
         let data = try JSONEncoder().encode(original)
