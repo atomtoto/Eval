@@ -178,6 +178,8 @@ final class LineAdviceTests: XCTestCase {
     func testAProductReadAsTheNameOfALine() {
         let sheet = ["P = 1 bar", "V = 24 L", "n = 1 mol", "PV = nRT", "T ="]
         XCTAssertEqual(line(sheet, 3).advice?.text, "PV est lu comme un seul nom.")
+        // The side ab of a triangle is no product of a and b.
+        XCTAssertNil(line(["a = 3 cm", "b = 4 cm", "ab = 5 cm"]).advice)
         XCTAssertEqual(line(sheet, 3).advice?.corrections.map(\.source), ["P * V = n * R * T"])
         XCTAssertEqual(line(sheet[..<3] + ["P * V = n * R * T", "T ="]).formattedValue, "288,654 K")
         // A name that the sheet uses is a name.

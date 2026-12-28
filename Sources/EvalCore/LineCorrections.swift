@@ -754,7 +754,9 @@ extension LineAdvisor {
         let start = line.source.prefix(while: \.isWhitespace).count
         let edits = [LineEdit(range: start..<left.upperBound, text: factors.joined(separator: " * ") + " ")]
             + unknownNames(of: member, in: line).compactMap { separated(at: $0, in: member, line) }
-        guard let correction = correction(line, edits, showing: body(of: line)) else { return nil }
+        guard let correction = correction(line, edits, showing: body(of: line)), let equation = reading(correction.source) else { return nil }
+        // ab = 5 cm beside a = 3 cm and b = 4 cm is no product.
+        if let right = equation.right, AdjustableVariable.isLiteralWithUnits(right), value(of: equation) == nil { return nil }
         return LineAdvice(localized("\(name) est lu comme un seul nom.", en: "\(name) is read as one name.",
                                     es: "\(name) se lee como un solo nombre."), corrections: [correction])
     }
