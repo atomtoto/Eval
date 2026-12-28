@@ -125,6 +125,12 @@ class Checks: XCTestCase {
     func sheetMenu(_ item: String) {
         tap(button("Actions de la feuille"), "Actions de la feuille")
         tap(button(item), item)
+        // The simulator loses a touch now and then: the menu is still there.
+        Thread.sleep(forTimeInterval: 1.5)
+        if button("Réorganiser").exists, button(item).isHittable {
+            print("CHECK again « \(item) »")
+            button(item).tap()
+        }
     }
 
     /// The row of a line of the open sheet.

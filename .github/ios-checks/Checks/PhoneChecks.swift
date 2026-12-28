@@ -330,6 +330,31 @@ final class PhoneChecks: Checks {
         shot("B1 math bar")
     }
 
+    /// Each change is undone on its own, a deletion made while another line is edited as well.
+    func test15UndoAfterAnActionWhileEditing() throws {
+        let source = "m = 80 kg\nv = 5 m/s\np = m * v ="
+        try install([Checks.Sheet(title: "Mesures", source: source)])
+        launch()
+        line(0).tap()
+        appears(app.keyboards.firstMatch, "the keyboard")
+        app.typeText(" # masse")
+        line(1).swipeLeft()
+        tap(button("Supprimer"), "Supprimer")
+        Thread.sleep(forTimeInterval: 2)
+        shot("E0 a line deleted while editing")
+        print("CHECK saved", savedSources())
+        check(savedSources().contains("m = 80 kg # masse\np = m * v ="), "both changes are there")
+        sheetMenu("Annuler")
+        Thread.sleep(forTimeInterval: 2)
+        print("CHECK saved", savedSources())
+        check(savedSources().contains("m = 80 kg # masse\nv = 5 m/s\np = m * v ="), "the deleted line is back")
+        sheetMenu("Annuler")
+        Thread.sleep(forTimeInterval: 2)
+        shot("E1 all undone")
+        check(!app.alerts.firstMatch.exists, "no warning about another window")
+        check(savedSources().contains(source), "the sheet as it was")
+    }
+
     func test13Empty() throws {
         try install([Checks.Sheet(source: "")])
         launch()
