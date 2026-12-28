@@ -187,7 +187,10 @@ struct NotebookView: View {
             }
         }
         .onDisappear { finishEditing() }
-        .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidCloseUndoGroup)) { _ in refreshUndoState() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidCloseUndoGroup)) { _ in
+            // A step closes its group while the list is still deleting its line: the buttons follow just after.
+            Task { refreshUndoState() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidUndoChange)) { _ in refreshUndoState() }
         .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidRedoChange)) { _ in refreshUndoState() }
     }

@@ -510,9 +510,11 @@ final class NotebookStore {
     private func registerUndo(restoring before: SheetState, named name: LocalizedStringResource, undoManager: UndoManager?) {
         guard let undoManager, before != state else { return }
         // Two changes of one event are two steps, as when deleting a line validates the edited one:
-        // the group that the event opened for the first one ends here.
-        if undoManager.groupsByEvent, undoManager.groupingLevel == 1, !undoManager.isUndoing, !undoManager.isRedoing {
-            undoManager.endUndoGrouping()
+        // each has a group of its own, rather than that of the event.
+        let isOwnStep = undoManager.groupsByEvent && undoManager.groupingLevel == 0 && !undoManager.isUndoing && !undoManager.isRedoing
+        if isOwnStep {
+            undoManager.groupsByEvent = false
+            undoManager.beginUndoGrouping()
         }
         let after = state
         undoManager.registerUndo(withTarget: self) { target in
@@ -521,6 +523,10 @@ final class NotebookStore {
             }
         }
         undoManager.setActionName(String(localized: name))
+        if isOwnStep {
+            undoManager.endUndoGrouping()
+            undoManager.groupsByEvent = true
+        }
     }
 
     /// Returns to an earlier state. The undo manager registers the opposite
