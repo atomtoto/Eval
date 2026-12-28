@@ -260,6 +260,7 @@ final class SheetLibrary {
     private func forget(_ id: UUID) {
         sessions.removeValue(forKey: id)?.close()
         pendingWrites.remove(id: id)
+        refreshUnsavedChanges()
         sheets.removeAll { $0.id == id }
         sheetIDs.remove(id)
         if mostRecentSheetID == id { mostRecentSheetID = sheets.first?.id }
@@ -302,7 +303,13 @@ final class SheetLibrary {
             if pendingWrites.didFail(record) { storageProblem = Self.failedWriteMessage }
             scheduleFlush(after: .seconds(pendingWrites.retryDelay))
         }
-        if hasUnsavedChanges != pendingWrites.hasFailures { hasUnsavedChanges = pendingWrites.hasFailures }
+        refreshUnsavedChanges()
+    }
+
+    /// Without storage, no change is ever saved.
+    private func refreshUnsavedChanges() {
+        let isUnsaved = pendingWrites.hasFailures || !storage.isAvailable
+        if hasUnsavedChanges != isUnsaved { hasUnsavedChanges = isUnsaved }
     }
 
     // MARK: Private
@@ -377,6 +384,8 @@ final class SheetStorage: Sendable {
     init(repository: SheetRepository?) {
         self.repository = repository
     }
+
+    var isAvailable: Bool { repository != nil }
 
     /// Writes a sheet, then tells whether it could. A restored sheet leaves the deleted
     /// ones once its file is written.
