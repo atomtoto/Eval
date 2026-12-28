@@ -69,7 +69,7 @@ final class SheetLibrary {
         let contents = repository.load()
         replaceSheets(with: contents.sheets)
         unreadableFiles = contents.unreadableFiles
-        deletedSheets = repository.loadDeleted().filter { !contains($0.id) }
+        deletedSheets = repository.loadDeleted(besides: contents.sheets)
     }
 
     private static let unavailableStorageMessage = String(localized: "Eval ne peut pas enregistrer vos feuilles sur cet appareil. Elles seront perdues à la fermeture de l’app. Libérez de l’espace de stockage, puis relancez Eval.")
@@ -216,7 +216,7 @@ final class SheetLibrary {
         }
         for sheet in removed {
             forget(sheet.id)
-            storage.moveToDeleted(sheet)
+            keep(sheet)
         }
         deletedSheets = removed + deletedSheets.filter { !ids.contains($0.id) }
         return removed
@@ -227,6 +227,7 @@ final class SheetLibrary {
     func restoreSheets(_ deleted: [DeletedSheet]) {
         for sheet in deleted where deletedSheets.contains(sheet) {
             deletedSheets.removeAll { $0 == sheet }
+            pendingWrites.removeDeleted(id: sheet.id)
             // An import may have brought the same sheet back meanwhile: this one joins it.
             let record = contains(sheet.id) ? sheet.record.snapshot() : sheet.record
             insert(record)
@@ -238,7 +239,10 @@ final class SheetLibrary {
     /// Removes sheets for good from the recently deleted ones.
     func removeDeletedSheets(_ ids: Set<UUID>) {
         deletedSheets.removeAll { ids.contains($0.id) }
-        for id in ids { storage.removeDeleted(id: id) }
+        for id in ids {
+            pendingWrites.removeDeleted(id: id)
+            storage.removeDeleted(id: id)
+        }
     }
 
     /// Keeps what a sheet holds among the recently deleted ones, before it is cleared.
@@ -246,7 +250,21 @@ final class SheetLibrary {
         guard !record.source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         let copy = DeletedSheet(record: record.snapshot(), deletedAt: Date())
         deletedSheets.insert(copy, at: 0)
-        storage.keepDeleted(copy)
+        keep(copy)
+    }
+
+    /// Writes the file of a deleted sheet. Without room for it, it waits for another attempt,
+    /// as long as it can be restored.
+    private func keep(_ sheet: DeletedSheet) {
+        storage.keep(sheet, isInLibrary: contains(sheet.id)) { [weak self] succeeded in
+            guard let self else { return }
+            if succeeded {
+                pendingWrites.removeDeleted(id: sheet.id)
+            } else if deletedSheets.contains(sheet) {
+                pendingWrites.didFail(sheet)
+                scheduleFlush(after: .seconds(pendingWrites.retryDelay))
+            }
+        }
     }
 
     /// A new sheet that is left as it was created goes away, as an empty note does.
@@ -282,6 +300,7 @@ final class SheetLibrary {
     func flush(waitUntilWritten: Bool = false) {
         writeTask?.cancel()
         writeTask = nil
+        for sheet in pendingWrites.takeDeleted() { keep(sheet) }
         for record in pendingWrites.takeAll() { write(record) }
         if waitUntilWritten {
             storage.waitUntilFinished()
@@ -387,19 +406,18 @@ final class SheetStorage: Sendable {
 
     var isAvailable: Bool { repository != nil }
 
-    /// Writes a sheet, then tells whether it could. A restored sheet leaves the deleted
-    /// ones once its file is written.
-    func save(_ record: SheetRecord, restoring deletedID: UUID?, completion: @escaping @MainActor @Sendable (Bool) -> Void) {
-        guard let repository else { return }
-        queue.async {
-            do {
-                try repository.save(record)
-                if let deletedID { try? repository.removeDeleted(id: deletedID) }
-                Task { @MainActor in completion(true) }
-            } catch {
-                Self.logger.error("Sheet write failed: \(error.localizedDescription, privacy: .public)")
-                Task { @MainActor in completion(false) }
-            }
+    /// Writes a sheet. A restored one leaves the deleted ones once its file is written.
+    func save(_ record: SheetRecord, restoring deletedID: UUID?, completion: @escaping Completion) {
+        perform("write", completion: completion) {
+            try $0.save(record)
+            if let deletedID { try? $0.removeDeleted(id: deletedID) }
+        }
+    }
+
+    /// Writes the file of a deleted sheet, in place of its own unless the library holds it again.
+    func keep(_ sheet: DeletedSheet, isInLibrary: Bool, completion: @escaping Completion) {
+        perform("deletion", completion: completion) {
+            if isInLibrary { try $0.keepDeleted(sheet) } else { try $0.moveToDeleted(sheet) }
         }
     }
 
@@ -407,27 +425,25 @@ final class SheetStorage: Sendable {
         perform("deletion") { try $0.delete(id: id) }
     }
 
-    func moveToDeleted(_ sheet: DeletedSheet) {
-        perform("deletion") { try $0.moveToDeleted(sheet) }
-    }
-
-    func keepDeleted(_ sheet: DeletedSheet) {
-        perform("copy") { try $0.keepDeleted(sheet) }
-    }
-
     func removeDeleted(id: UUID) {
         perform("removal") { try $0.removeDeleted(id: id) }
     }
 
-    /// A change that fails here loses nothing: at worst a deleted sheet comes back.
-    private func perform(_ name: String, _ change: @escaping @Sendable (SheetRepository) throws -> Void) {
+    /// Whether a change could be made.
+    typealias Completion = @MainActor @Sendable (Bool) -> Void
+
+    private func perform(_ name: String, completion: Completion? = nil,
+                         _ change: @escaping @Sendable (SheetRepository) throws -> Void) {
         guard let repository else { return }
         queue.async {
+            var succeeded = true
             do {
                 try change(repository)
             } catch {
                 Self.logger.error("Sheet \(name, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+                succeeded = false
             }
+            if let completion { Task { @MainActor [succeeded] in completion(succeeded) } }
         }
     }
 

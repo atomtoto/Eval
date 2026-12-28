@@ -44,16 +44,16 @@ public final class SheetLibrary: @unchecked Sendable {
         /// Writes a sheet; `restoring` is the deleted one that it comes from.
         case save(SheetRecord, restoring: UUID?)
         case delete(UUID)
+        /// Also keeps what a cleared sheet held, under an identity of its own.
         case moveToDeleted(EvalCore.DeletedSheet)
-        case keepDeleted(EvalCore.DeletedSheet)
         case removeDeleted(UUID)
 
-        /// The sheet that this operation takes out of the library.
-        var deletedID: UUID? {
+        /// The sheet whose file changes.
+        var sheetID: UUID {
             switch self {
-            case .delete(let id): id
+            case .save(let record, _): record.id
+            case .delete(let id), .removeDeleted(let id): id
             case .moveToDeleted(let sheet): sheet.id
-            case .save, .keepDeleted, .removeDeleted: nil
             }
         }
     }
@@ -94,7 +94,7 @@ public final class SheetLibrary: @unchecked Sendable {
         replaceSheets(with: contents.sheets)
         newerSheetCount = contents.unreadableFiles.filter(\.isNewer).count
         damagedSheetCount = contents.unreadableFiles.count - newerSheetCount
-        deleted = repository.loadDeleted().filter { sheet in !records.contains { $0.id == sheet.id } }
+        deleted = repository.loadDeleted(besides: contents.sheets)
     }
 
     public var isEmpty: Bool {
@@ -232,7 +232,10 @@ public final class SheetLibrary: @unchecked Sendable {
         let record = records.contains { $0.id == id } ? sheet.sheet.record.snapshot() : sheet.sheet.record
         records.insert(record, at: insertionIndex(for: record))
         if mostRecentID == nil { mostRecentID = record.id }
-        lock.withLock { operations.append(.save(record, restoring: id)) }
+        lock.withLock {
+            pendingWrites.removeDeleted(id: id)
+            operations.append(.save(record, restoring: id))
+        }
         revision += 1
         return record.id.uuidString
     }
@@ -241,7 +244,10 @@ public final class SheetLibrary: @unchecked Sendable {
     public func removeDeletedSheet(id: String) {
         guard let id = uuid(id), deleted.contains(where: { $0.id == id }) else { return }
         deleted.removeAll { $0.id == id }
-        lock.withLock { operations.append(.removeDeleted(id)) }
+        lock.withLock {
+            pendingWrites.removeDeleted(id: id)
+            operations.append(.removeDeleted(id))
+        }
         revision += 1
     }
 
@@ -255,7 +261,7 @@ public final class SheetLibrary: @unchecked Sendable {
         guard !record.source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         let copy = EvalCore.DeletedSheet(record: record.snapshot(), deletedAt: Date())
         deleted.insert(copy, at: 0)
-        lock.withLock { operations.append(.keepDeleted(copy)) }
+        lock.withLock { operations.append(.moveToDeleted(copy)) }
         revision += 1
     }
 
@@ -266,48 +272,59 @@ public final class SheetLibrary: @unchecked Sendable {
         lock.withLock { !operations.isEmpty || !pendingWrites.isEmpty }
     }
 
-    /// The pause before another `flush()` after a failed one, longer and longer. Any thread.
+    /// The pause before another `flush()`, longer and longer, when something could not be
+    /// written; 0 otherwise. Any thread.
     public var retryDelayMillis: Int64 {
         lock.withLock { Int64(pendingWrites.retryDelay * 1_000) }
     }
 
-    /// Writes and deletes files now, in the order of the changes. Returns false if a sheet
-    /// could not be written: it then waits for another call, `retryDelayMillis` later, with
-    /// its latest edits. Any thread: call it away from the main thread.
+    /// Writes and deletes files now, in the order of the changes. What cannot be written waits
+    /// for another call, `retryDelayMillis` later, with its latest edits. Returns false when it
+    /// is a sheet of the library: a deleted one is not worth telling. Any thread: call it away
+    /// from the main thread.
     @discardableResult
     public func flush() -> Bool {
         writeLock.withLock {
-            let (operations, writes) = lock.withLock {
+            let operations = lock.withLock {
                 defer { self.operations.removeAll() }
-                return (self.operations, pendingWrites.takeAll())
+                return pendingWrites.takeDeleted().map(FileOperation.moveToDeleted) + self.operations
+                    + pendingWrites.takeAll().map { .save($0, restoring: nil) }
             }
             guard let repository else { return true }
-            for operation in operations + writes.map({ FileOperation.save($0, restoring: nil) }) {
-                perform(operation, in: repository)
+            // What happened last to each sheet: nil once its file is up to date.
+            var failures: [UUID: FileOperation?] = [:]
+            for operation in operations {
+                do {
+                    try perform(operation, in: repository)
+                    failures[operation.sheetID] = .some(nil)
+                } catch {
+                    failures[operation.sheetID] = operation
+                }
             }
-            return lock.withLock { !pendingWrites.hasFailures }
+            return lock.withLock {
+                // A sheet deleted or restored since has a newer operation of its own.
+                let newer = Set(self.operations.map(\.sheetID))
+                for (id, failure) in failures where !newer.contains(id) {
+                    switch failure {
+                    case .save(let record, _): pendingWrites.didFail(record)
+                    case .moveToDeleted(let sheet): pendingWrites.didFail(sheet)
+                    // A file that cannot be removed only brings a deleted sheet back.
+                    case .delete, .removeDeleted, nil: pendingWrites.didWrite(id: id)
+                    }
+                }
+                return !pendingWrites.hasFailures
+            }
         }
     }
 
-    /// Only a sheet that cannot be written is worth telling: at worst, another change that
-    /// fails brings a deleted sheet back.
-    private func perform(_ operation: FileOperation, in repository: SheetRepository) {
+    private func perform(_ operation: FileOperation, in repository: SheetRepository) throws {
         switch operation {
         case .save(let record, let deletedID):
-            do {
-                try repository.save(record)
-                if let deletedID { try? repository.removeDeleted(id: deletedID) }
-                lock.withLock { pendingWrites.didWrite(id: record.id) }
-            } catch {
-                lock.withLock {
-                    // The sheet may have been deleted since.
-                    if !operations.contains(where: { $0.deletedID == record.id }) { pendingWrites.didFail(record) }
-                }
-            }
-        case .delete(let id): try? repository.delete(id: id)
-        case .moveToDeleted(let sheet): try? repository.moveToDeleted(sheet)
-        case .keepDeleted(let sheet): try? repository.keepDeleted(sheet)
-        case .removeDeleted(let id): try? repository.removeDeleted(id: id)
+            try repository.save(record)
+            if let deletedID { try? repository.removeDeleted(id: deletedID) }
+        case .delete(let id): try repository.delete(id: id)
+        case .moveToDeleted(let sheet): try repository.moveToDeleted(sheet)
+        case .removeDeleted(let id): try repository.removeDeleted(id: id)
         }
     }
 

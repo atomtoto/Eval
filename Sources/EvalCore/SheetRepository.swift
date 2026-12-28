@@ -148,16 +148,14 @@ extension SheetRepository {
         deletedDirectory.appendingPathComponent("\(Int(sheet.deletedAt.timeIntervalSince1970)) \(sheet.id.uuidString).json")
     }
 
-    /// Moves a sheet to the deleted ones, with the edits that its file may lack.
+    /// Moves a sheet to the deleted ones, with the edits that its file may lack. Without room
+    /// for them this throws, once its file has moved as it is: another attempt adds them.
     public func moveToDeleted(_ sheet: DeletedSheet) throws {
         do {
             try keepDeleted(sheet)
         } catch {
-            // No room for a copy: the file itself moves.
-            let file = fileURL(for: sheet.id)
-            guard FileManager.default.fileExists(atPath: file.path) else { throw error }
-            try FileManager.default.moveItem(at: file, to: deletedFileURL(sheet))
-            return
+            try? FileManager.default.moveItem(at: fileURL(for: sheet.id), to: deletedFileURL(sheet))
+            throw error
         }
         try delete(id: sheet.id)
     }
@@ -167,8 +165,10 @@ extension SheetRepository {
         try Self.write(sheet.record, to: deletedFileURL(sheet), in: deletedDirectory)
     }
 
-    /// The sheets deleted in the last 30 days, latest first. Older ones are removed.
-    public func loadDeleted(now: Date = Date()) -> [DeletedSheet] {
+    /// The sheets deleted in the last 30 days, latest first. Older ones are removed. One that
+    /// the library holds again, as recent or more, was restored: it is left out.
+    public func loadDeleted(besides library: [SheetRecord] = [], now: Date = Date()) -> [DeletedSheet] {
+        let restored = Dictionary(library.map { ($0.id, $0.modifiedAt) }, uniquingKeysWith: max)
         var sheets: [UUID: DeletedSheet] = [:]
         for file in Self.files(in: deletedDirectory) {
             guard let seconds = file.lastPathComponent.split(separator: " ").first.flatMap({ TimeInterval($0) }) else { continue }
@@ -178,6 +178,7 @@ extension SheetRepository {
                 continue
             }
             guard let data = try? Data(contentsOf: file), case .success(let record) = Self.reading(data) else { continue }
+            if let restoredAt = restored[record.id], restoredAt >= record.modifiedAt { continue }
             if let existing = sheets[record.id], existing.deletedAt >= date { continue }
             sheets[record.id] = DeletedSheet(record: record, deletedAt: date)
         }
@@ -195,39 +196,56 @@ extension SheetRepository {
 // MARK: - Pending writes
 
 /// The sheets waiting to be written. One whose write fails stays here, with its latest
-/// edits, until another attempt succeeds.
+/// edits, until another attempt succeeds. So does a deleted one that could not be kept.
 public struct SheetWriteQueue: Sendable {
     private var pending: [UUID: SheetRecord] = [:]
+    private var pendingDeleted: [UUID: DeletedSheet] = [:]
     private var failed: Set<UUID> = []
     private var failedAttempts = 0
 
     public init() {}
 
-    public var isEmpty: Bool { pending.isEmpty }
-    /// Whether the last write of a sheet failed.
+    public var isEmpty: Bool { pending.isEmpty && pendingDeleted.isEmpty }
+    /// Whether the last write of a sheet of the library failed.
     public var hasFailures: Bool { !failed.isEmpty }
 
     /// The pause before another attempt, longer and longer: 2 s, 4 s, 8 s, up to a minute.
-    public var retryDelay: TimeInterval { min(60, pow(2, Double(min(max(failedAttempts, 1), 10)))) }
+    /// 0 when none is needed.
+    public var retryDelay: TimeInterval { failedAttempts == 0 ? 0 : min(60, pow(2, Double(min(failedAttempts, 10)))) }
 
     public mutating func add(_ record: SheetRecord) { pending[record.id] = record }
 
     /// Forgets a sheet that was deleted.
     public mutating func remove(id: UUID) {
         pending[id] = nil
-        failed.remove(id)
-        if failed.isEmpty { failedAttempts = 0 }
+        didWrite(id: id)
     }
 
-    /// The sheets to write now. The queue is empty until a write fails or a sheet changes.
+    /// Forgets a deleted sheet that was restored, or removed for good.
+    public mutating func removeDeleted(id: UUID) {
+        pendingDeleted[id] = nil
+        resetAttempts()
+    }
+
+    /// The sheets to write now. They leave the queue until a write fails or a sheet changes.
     public mutating func takeAll() -> [SheetRecord] {
         defer { pending.removeAll() }
         return pending.values.sorted { $0.modifiedAt < $1.modifiedAt }
     }
 
+    /// The deleted sheets to keep now, before the others are written.
+    public mutating func takeDeleted() -> [DeletedSheet] {
+        defer { pendingDeleted.removeAll() }
+        return pendingDeleted.values.sorted { $0.deletedAt < $1.deletedAt }
+    }
+
     public mutating func didWrite(id: UUID) {
         failed.remove(id)
-        if failed.isEmpty { failedAttempts = 0 }
+        resetAttempts()
+    }
+
+    private mutating func resetAttempts() {
+        if failed.isEmpty && pendingDeleted.isEmpty { failedAttempts = 0 }
     }
 
     /// Keeps a sheet whose write failed, unless it changed since. Returns true for the
@@ -239,5 +257,11 @@ public struct SheetWriteQueue: Sendable {
         failed.insert(record.id)
         failedAttempts += 1
         return isFirst
+    }
+
+    /// Keeps a deleted sheet whose file could not be written.
+    public mutating func didFail(_ sheet: DeletedSheet) {
+        pendingDeleted[sheet.id] = sheet
+        failedAttempts += 1
     }
 }

@@ -202,6 +202,58 @@ extension BridgeTests {
             }
         }
 
+        @Test func aFailedWriteNeverBringsAnEarlierVersionBack() throws {
+            try withLibrary { library, directory in
+                // Edited before the file of the new sheet is written at all.
+                let id = library.createSheet()
+                let editor = try #require(library.openEditor(id: id))
+                editor.editAsText("x = 1")
+                let path = file(id, in: directory)
+                try FileManager.default.createDirectory(atPath: path + "/occupé", withIntermediateDirectories: true)
+                #expect(!library.flush())
+                try FileManager.default.removeItem(atPath: path)
+                #expect(library.flush())
+                #expect(SheetLibrary(directory: directory.path).sheet(id: id)?.source == "x = 1")
+
+                // Deleted before its write fails: no other attempt is worth making.
+                let gone = library.createSheet(source: "y = 2")
+                library.deleteSheet(id: gone)
+                let other = file(gone, in: directory)
+                try FileManager.default.createDirectory(atPath: other + "/occupé", withIntermediateDirectories: true)
+                #expect(library.flush())
+                #expect(!library.hasPendingWrites)
+                try? FileManager.default.removeItem(atPath: other)
+                #expect(library.flush())
+                #expect(!FileManager.default.fileExists(atPath: other))
+                #expect(SheetLibrary(directory: directory.path).deletedSheets().map(\.id) == [gone])
+            }
+        }
+
+        @Test func aDeletedSheetThatCannotBeKeptIsTriedAgain() throws {
+            try withLibrary { library, directory in
+                let id = library.createSheet(source: "a = 1", title: "Mesures")
+                #expect(library.flush() && library.retryDelayMillis == 0)
+                // No folder can be made where a file is.
+                let place = directory.appendingPathComponent("Deleted")
+                try Data().write(to: place)
+                try #require(library.openEditor(id: id)).clear()
+                let gone = try #require(library.deleteSheet(id: library.createSheet(source: "b = 2")))
+                #expect(library.flush(), "the sheets of the library are written")
+                #expect(library.hasPendingWrites && library.retryDelayMillis > 0)
+                // Restored meanwhile, it has nothing left to keep.
+                #expect(library.restoreSheet(gone) == gone.id)
+                #expect(library.flush())
+                #expect(library.hasPendingWrites)
+
+                try FileManager.default.removeItem(at: place)
+                #expect(library.flush())
+                #expect(!library.hasPendingWrites && library.retryDelayMillis == 0)
+                let relaunched = SheetLibrary(directory: directory.path)
+                #expect(relaunched.deletedSheets().map(\.source) == ["a = 1"])
+                #expect(relaunched.sheet(id: gone.id)?.source == "b = 2")
+            }
+        }
+
         @Test func unreadableFilesAreCountedAndKept() throws {
             try withLibrary { library, directory in
                 #expect(library.flush())

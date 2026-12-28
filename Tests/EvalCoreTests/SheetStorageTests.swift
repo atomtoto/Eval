@@ -39,6 +39,42 @@ final class SheetStorageTests: XCTestCase {
         XCTAssertTrue(repository.loadDeleted(now: now).isEmpty)
     }
 
+    func testADeletedSheetWithoutRoomForItsEditsMovesAsItIsUntilAnotherAttempt() throws {
+        let sheet = SheetRecord(source: "f = 5 cm")
+        try repository.save(sheet)
+        try repository.keepDeleted(DeletedSheet(record: SheetRecord(source: "a = 1"), deletedAt: now))
+        var edited = sheet
+        edited.source = "f = 6 cm"
+        edited.normalize()
+        // Nothing can be written over a folder.
+        let deleted = DeletedSheet(record: edited, deletedAt: now)
+        let place = directory.appendingPathComponent("Deleted/\(Int(now.timeIntervalSince1970)) \(sheet.id.uuidString).json")
+        try FileManager.default.createDirectory(at: place.appendingPathComponent("full"), withIntermediateDirectories: true)
+        XCTAssertThrowsError(try repository.moveToDeleted(deleted))
+        XCTAssertEqual(repository.loadAll().map(\.source), ["f = 5 cm"], "nothing is lost")
+
+        try FileManager.default.removeItem(at: place)
+        try repository.moveToDeleted(deleted)
+        XCTAssertTrue(repository.loadAll().isEmpty)
+        XCTAssertEqual(Set(repository.loadDeleted(now: now).map(\.record.source)), ["f = 6 cm", "a = 1"])
+    }
+
+    func testADeletedSheetComesWithTheLibraryUnlessItWasRestored() throws {
+        let sheet = SheetRecord(source: "a = 2", createdAt: now, modifiedAt: now)
+        try repository.keepDeleted(DeletedSheet(record: sheet, deletedAt: now))
+        func deleted(besides library: SheetRecord) -> [String] {
+            repository.loadDeleted(besides: [library], now: now).map(\.record.source)
+        }
+        var other = sheet
+        XCTAssertEqual(deleted(besides: other), [], "restored")
+        other.modifiedAt = now.addingTimeInterval(60)
+        XCTAssertEqual(deleted(besides: other), [], "restored, then edited")
+        // An import brought an earlier version back.
+        other.modifiedAt = now.addingTimeInterval(-60)
+        XCTAssertEqual(deleted(besides: other), ["a = 2"])
+        XCTAssertEqual(deleted(besides: SheetRecord(source: "b = 1")), ["a = 2"])
+    }
+
     func testDeletedSheetsAreRemovedAfterThirtyDays() throws {
         let old = SheetRecord(source: "a = 1"), recent = SheetRecord(source: "b = 2")
         try repository.keepDeleted(DeletedSheet(record: old, deletedAt: now.addingTimeInterval(-30 * 86_400)))
@@ -149,6 +185,25 @@ final class SheetStorageTests: XCTestCase {
         XCTAssertFalse(queue.hasFailures)
     }
 
+    func testADeletedSheetThatCannotBeKeptWaitsToo() {
+        var queue = SheetWriteQueue()
+        XCTAssertEqual(queue.retryDelay, 0, "nothing to try again")
+        let sheet = DeletedSheet(record: SheetRecord(source: "x = 1"), deletedAt: now)
+        queue.didFail(sheet)
+        XCTAssertFalse(queue.isEmpty)
+        XCTAssertFalse(queue.hasFailures, "every sheet of the library is written")
+        XCTAssertEqual(queue.retryDelay, 2)
+        XCTAssertEqual(queue.takeDeleted(), [sheet])
+        XCTAssertTrue(queue.isEmpty)
+        queue.didFail(sheet)
+        XCTAssertEqual(queue.retryDelay, 4)
+
+        // Restored, or removed for good.
+        queue.removeDeleted(id: sheet.id)
+        XCTAssertTrue(queue.isEmpty)
+        XCTAssertEqual(queue.retryDelay, 0)
+    }
+
     // MARK: Files to share
 
     func testAnArchiveRoundTripKeepsTheSheets() throws {
@@ -225,6 +280,9 @@ final class SheetStorageTests: XCTestCase {
         XCTAssertEqual(kept.displayTitle, "Énergie")
         XCTAssertEqual(kept.source, sheet.source)
         XCTAssertEqual(kept.modifiedAt, now)
+        // Restored, it still takes its title from its note.
+        XCTAssertNil(kept.customTitle)
+        XCTAssertEqual(SheetRecord(customTitle: "Optique", source: "").snapshot().displayTitle, "Optique")
     }
 
     func testOnlyANewSheetLeftEmptyIsUntouched() {

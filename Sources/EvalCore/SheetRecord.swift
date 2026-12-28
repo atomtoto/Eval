@@ -141,7 +141,7 @@ public struct SheetRecord: Identifiable, Codable, Sendable, Equatable {
 
     /// The sheet as it is, under another identity: what is kept of a sheet before it is cleared.
     public func snapshot(id: UUID = UUID()) -> SheetRecord {
-        SheetRecord(id: id, customTitle: customTitle ?? displayTitle, automaticTitleAttempted: true, folder: folder,
+        SheetRecord(id: id, customTitle: customTitle, automaticTitleAttempted: automaticTitleAttempted, folder: folder,
                     source: source, resultSelection: resultSelection, adjustmentRanges: adjustmentRanges,
                     manualStepIDs: manualStepIDs, createdAt: createdAt, modifiedAt: modifiedAt)
     }

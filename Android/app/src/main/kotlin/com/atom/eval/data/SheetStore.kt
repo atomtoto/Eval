@@ -148,7 +148,7 @@ class SheetStore(context: Context) {
         }
     }
 
-    /** A write that has started finishes, even if a newer change cancels its job. A failed one is tried again. */
+    /** A write that has started finishes, even if a newer change cancels its job. What failed is tried again. */
     private suspend fun write(library: SheetLibrary) {
         if (withContext(Dispatchers.IO + NonCancellable) { library.flush() }) {
             hasToldFailure = false
@@ -156,8 +156,9 @@ class SheetStore(context: Context) {
         } else {
             Log.w("Eval", "A sheet could not be written")
             tell(StorageProblem.WriteFailed)
-            scheduleWrite(library, library.retryDelayMillis)
         }
+        val retryDelay = library.retryDelayMillis
+        if (retryDelay > 0) scheduleWrite(library, retryDelay)
     }
 
     private fun tell(problem: StorageProblem) {
