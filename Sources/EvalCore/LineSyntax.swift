@@ -1,7 +1,7 @@
 import Foundation
 
 /// The parts of one sheet line: `body -> conversion = # comment`.
-/// A comment starts at the first `#` or `//`. Before it, the first `->` or `→`
+/// A comment starts at the first `#` or `//`. Before it, the first `->`, `=>` or `→`
 /// introduces a display conversion: the engine evaluates the body and shows its
 /// result in the unit after the arrow. A final `=` (`E =`, `v → km/h =`, or
 /// `v = → km/h`) asks the line to show its value; it belongs to neither the body
@@ -40,8 +40,10 @@ public struct LineSyntax: Sendable, Equatable {
 
     public init(_ line: String) {
         var source = line, contentEnd = Self.contentEnd(of: source)
-        if source[..<contentEnd].unicodeScalars.contains(where: { Self.reading(of: $0) != $0 }) {
+        let hasArrow = source[..<contentEnd].utf8.contains(UInt8(ascii: ">")) && source[..<contentEnd].contains("=>")
+        if hasArrow || source[..<contentEnd].unicodeScalars.contains(where: { Self.reading(of: $0) != $0 }) {
             let formula = String(String.UnicodeScalarView(source[..<contentEnd].unicodeScalars.compactMap(Self.reading)))
+                .replacingOccurrences(of: "=>", with: "→")
             source = formula + source[contentEnd...]
             contentEnd = Self.contentEnd(of: source)
         }

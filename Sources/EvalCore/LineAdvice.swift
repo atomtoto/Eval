@@ -88,6 +88,11 @@ final class LineAdvisor {
         }
         return result
     }()
+    private(set) lazy var prefixesByFoldedName = UnitCatalog.prefixes.map { prefix in
+        (name: Self.folded(UnitCatalog.prefixNames[prefix.symbol] ?? prefix.name), symbol: prefix.symbol)
+    }
+    /// What each unknown word was found to stand for: the same ones come back in every line.
+    var suggestedUnits: [String: String?] = [:]
 
     init(lines: [ParsedLine], outcomes: [LineOutcome], resolver: Resolver, names: SheetNames) {
         self.lines = lines
@@ -611,8 +616,10 @@ final class LineAdvisor {
             let edits = member.nameIndices.filter { member.name(at: $0) == name }.map { index in
                 LineEdit(range: member.characters(index..<index + 1), text: other)
             }
+            // 2 pi r is no number of gas constants.
             guard let correction = correction(line, edits, showing: member.characters),
-                  let value = reading(correction.source).flatMap(value(of:)), value.dimension.isUsual else { continue }
+                  let value = reading(correction.source).flatMap(value(of:)), value.dimension.isUsual,
+                  resolver.isDeclared(other) || ConstantCatalog.lookup(other)?.quantity.dimension != value.dimension else { continue }
             return correction
         }
         return nil

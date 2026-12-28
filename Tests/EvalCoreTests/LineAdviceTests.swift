@@ -243,10 +243,36 @@ final class LineAdviceTests: XCTestCase {
         XCTAssertEqual(line(["=3+4 # note"]).advice?.corrections.map(\.source), ["3+4 = # note"])
         assertCorrection("m = 80 kg.", writes: "m = 80 kg", gives: "80 kg")
         assertCorrection("n = 3 ;", writes: "n = 3", gives: "3")
-        assertCorrection("50 km/h => m/s", writes: "50 km/h → m/s", gives: "13,8889 m/s")
-        XCTAssertEqual(line(["50 km/h ⇒ m/s"]).formattedValue, "13,8889 m/s")
+        for arrow in ["=>", "⇒", "->"] { XCTAssertEqual(line(["50 km/h \(arrow) m/s"]).formattedValue, "13,8889 m/s") }
+        assertCorrection("=> v = 5 m/s", writes: "v = 5 m/s", gives: "5 m·s⁻¹")
+        // As in an exercise.
+        assertCorrection("2 + 3 = ?", writes: "2 + 3 =", gives: "5")
+        assertCorrection("5 km = ? m", writes: "5 km → m", gives: "5000 m")
         // A correction that would be another mistake is none.
         XCTAssertNil(line(["a : b ="]).advice)
+    }
+
+    func testACorrectionLeavesNoOtherMistake() {
+        assertCorrection("5 mètres en km", writes: "5 m → km", gives: "0,005 km")
+        assertCorrection("5 km → mètres", writes: "5 km → m", gives: "5000 m")
+        assertCorrection("v = 5 mètres par seconde", writes: "5 m/s", gives: "5 m·s⁻¹")
+        assertCorrection("90 kilomètres par heure en mètres par seconde", writes: "90 km/heure → m/s", gives: "25 m/s")
+        assertCorrection("5 km = … mètres # note", writes: "5 km → m", gives: "5000 m")
+        assertCorrection("12 mètres carrés =", writes: "12 m²", gives: "12 m²")
+        assertCorrection("100 kilo ohms =", writes: "100 kΩ", gives: "100000 Ω")
+        assertCorrection("5 centilitres → mL", writes: "5 cL", gives: "50 mL")
+        assertCorrection("25 C en F", writes: "25 °C → °F", gives: "77 °F")
+        assertCorrection("3 in to cm", writes: "3 pouce → cm", gives: "7,62 cm")
+        // The words of a conversion are no products, whatever the sheet declares.
+        assertCorrection("n = 2 mol", "n en mmol", writes: "n → mmol", gives: "2000 mmol")
+        assertCorrection("p = 2 bar", "r = 3 cm", "v = 5 m per s", writes: "5 m/s", gives: "5 m·s⁻¹")
+        // 2gr is a product where r is declared, and 5 gr a mass.
+        assertCorrection("r = 5 m", "v = sqrt(2gr) =", writes: "sqrt(2 * g * r)", gives: "9,90285 m·s⁻¹")
+        assertCorrection("r = 5 m", "m = 5 gr", writes: "5 g", gives: "0,005 kg")
+        // The circumference is no number of gas constants, and a horsepower no product.
+        XCTAssertNil(line(["2 pi r ="]).advice)
+        XCTAssertNil(line(["12 ch ="]).advice)
+        XCTAssertEqual(line(["2 kilogrammes de farine"]).advice?.corrections.map(\.source), ["# 2 kilogrammes de farine"])
     }
 
     func testAnArrowInsideParentheses() {

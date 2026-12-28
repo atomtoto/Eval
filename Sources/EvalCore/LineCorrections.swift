@@ -262,6 +262,32 @@ struct ParsedMember {
 extension LineAdvisor {
     /// What to write instead of a line that has no value, when the sheet or the notation tells.
     func correctionOfMistake(_ line: ParsedLine, _ outcome: LineOutcome) -> LineAdvice? {
+        guard let advice = firstMistake(line, outcome) else { return nil }
+        var written = Set<String>()
+        return LineAdvice(advice.text, corrections: advice.corrections.map { completed($0, outcome) }
+            .filter { written.insert($0.source).inserted }, citedLines: advice.citedLines)
+    }
+
+    /// A correction may leave another mistake, as `5 m en km` for `5 mètres en km`: one tap corrects
+    /// them all, when nothing unknown is left in the end.
+    private func completed(_ correction: LineCorrection, _ outcome: LineOutcome) -> LineCorrection {
+        var source = correction.source
+        for _ in 0..<4 {
+            guard let line = reading(source), hasUnknownName(line) || (line.target != nil && value(of: line) == nil),
+                  let next = firstMistake(line, outcome)?.corrections.first else { break }
+            source = next.source
+        }
+        guard source != correction.source, let line = reading(source), !hasUnknownName(line) else { return correction }
+        return LineCorrection(text: String(Array(line.source)[formula(of: line)]).trimmingCharacters(in: .whitespaces), source: source)
+    }
+
+    /// Whether a name of the line, or of its unit after the arrow, has no meaning.
+    private func hasUnknownName(_ line: ParsedLine) -> Bool {
+        line.members.contains { !unknownNames(of: $0, in: line).isEmpty }
+            || line.target?.names.contains { UnitCatalog.lookup($0) == nil && ConstantCatalog.lookup($0) == nil } == true
+    }
+
+    private func firstMistake(_ line: ParsedLine, _ outcome: LineOutcome) -> LineAdvice? {
         if let advice = productReadAsName(line) { return advice }
         if let correction = separatedUnknownNames(line) ?? equationInsteadOfDuplicate(line) ?? joinedName(line)
             ?? declarationInsteadOfComparison(line) ?? withoutListMark(line) ?? unitNamedLikeLine(line)
@@ -270,7 +296,11 @@ extension LineAdvisor {
         }
         if let title = titleWithoutMark(line, unknownWords: 2) { return title }
         if let correction = replacedSigns(line) { return LineAdvice(corrections: [correction]) }
-        return LineAdvice(corrections: respelledNames(line, outcome) + [respelledTarget(line)]) ?? titleWithoutMark(line, unknownWords: 1)
+        let corrections = respelledNames(line, outcome) + [respelledTarget(line), temperatureLetters(line)]
+        // 2 kilogrammes de farine is a title rather than 2 kg de farine.
+        if corrections.allSatisfy({ $0.flatMap { reading($0.source) }.map(hasUnknownName) != false }),
+           let title = titleWithoutMark(line, unknownWords: 1) { return title }
+        return LineAdvice(corrections: corrections)
     }
 
     private func characters(_ range: Range<String.Index>, in line: ParsedLine) -> Range<Int> {
@@ -280,6 +310,13 @@ extension LineAdvisor {
     }
 
     private func body(of line: ParsedLine) -> Range<Int> { characters(line.syntax.bodyRange, in: line) }
+
+    /// The line without its comment and its final `=`.
+    private func formula(of line: ParsedLine) -> Range<Int> {
+        let content = characters(line.syntax.contentRange, in: line), request = line.syntax.resultRequestRange.map { characters($0, in: line) }
+        guard let request, request.upperBound > (line.target?.characters.upperBound ?? 0) else { return content }
+        return content.lowerBound..<request.lowerBound
+    }
 
     /// `E = 0,5 * m * v²` beside `E = 1000 J` states an equation, unless both cannot be equal.
     private func equationInsteadOfDuplicate(_ line: ParsedLine) -> LineCorrection? {
@@ -373,7 +410,7 @@ extension LineAdvisor {
             }
             // 10 kn → km/h are knots, not kilonewtons.
             let working = corrections.count > 1 ? corrections.filter { reading($0.source).flatMap(value(of:)) != nil } : []
-            return (working.isEmpty ? corrections : working) + [conversionWord(name, at: index, in: member, line)]
+            return working.isEmpty ? corrections : working
         }
         return []
     }
@@ -417,10 +454,11 @@ extension LineAdvisor {
             }
         }
         if let similar = similarName(name) { return [LineEdit(range: range, text: similar)] }
+        if let word = wordOfUnit(name, at: index, in: member, line) { return [word] }
         if let product = separated(at: index, in: member, line) { return [product] }
         if let call = everydayFunction(name, at: index, in: member) { return [call] }
         // 20 % of 50
-        if ["de", "of"].contains(name), member.name(at: index - 1) == "%", member.startsFactor(index + 1) {
+        if ["de", "du", "des", "del", "of"].contains(name), member.name(at: index - 1) == "%", member.startsFactor(index + 1) {
             return [LineEdit(range: member.gap(before: index, "").range.lowerBound..<member.gap(before: index + 1, "").range.upperBound, text: " * ")]
         }
         let digits = String(name.reversed().prefix(while: NumberLiteral.isDigit).reversed())
@@ -444,10 +482,36 @@ extension LineAdvisor {
         return units.map { LineEdit(range: range, text: (followsNumber && !member.isSpaced(index) ? " " : "") + $0) }
     }
 
+    private static let divisionWords = ["par", "per", "por"]
+    private static let conversionWords = ["en", "in", "to", "vers", "a", "à", "into", "as"]
+    /// The words between two units.
+    private static let linkingWords = Set(divisionWords + conversionWords)
+    private static let powerWords = [
+        "carré": "²", "carrés": "²", "squared": "²", "cuadrado": "²", "cuadrados": "²",
+        "cube": "³", "cubes": "³", "cubed": "³", "cúbico": "³", "cúbicos": "³"
+    ]
+
+    /// `5 mètres par seconde`, `12 mètres carrés`, `100 kilo ohms` or `E en kJ`.
+    private func wordOfUnit(_ name: String, at index: Int, in member: ParsedMember, _ line: ParsedLine) -> LineEdit? {
+        guard index > 0 else { return nil }
+        let start = member.gap(before: index, "").range.lowerBound
+        if let power = Self.powerWords[name], member.name(at: index - 1) != nil || member.followsNumber(index) {
+            return LineEdit(range: start..<member.characters(index..<index + 1).upperBound, text: power)
+        }
+        guard let next = member.name(at: index + 1) else { return nil }
+        if member.isSpaced(index + 1), name.count > 3, let unit = unitSuggestion(for: name + next) {
+            return LineEdit(range: member.characters(index..<index + 2), text: unit)
+        }
+        guard UnitCatalog.lookup(next) != nil || unitSuggestion(for: next) != nil else { return nil }
+        let isConversion = Self.conversionWords.contains(name) && line.syntax.arrowRange == nil && member.tokens[..<index].allSatisfy { $0.kind != .leftParenthesis }
+        guard isConversion || Self.divisionWords.contains(name) else { return nil }
+        return LineEdit(range: start..<member.gap(before: index + 1, "").range.upperBound, text: isConversion ? " → " : "/")
+    }
+
     /// The unit of `2 t`, `5 j` or `3 in`: symbols that are left to variables, but that only a unit explains
     /// after a number. Such a unit is a word, which takes a plural.
     private func unitWord(at index: Int, in member: ParsedMember) -> String? {
-        guard member.followsNumber(index), !member.startsFactor(index + 1) else { return nil }
+        guard member.followsNumber(index), !member.startsFactor(index + 1) || member.name(at: index + 1).map(Self.linkingWords.contains) == true else { return nil }
         let inch = UnitCatalog.localizedSymbol("pouce")
         guard let symbol = member.name(at: index), symbol != "psi" else { return "lbf/\(inch)²" }
         guard let id = ["t": "tonne", "d": "jour", "j": "jour", "in": "pouce", "kn": "nœud", "kt": "nœud"][symbol] else { return nil }
@@ -478,15 +542,6 @@ extension LineAdvisor {
                         text: "log(\(member.text(index + 2..<end)); \(base.map(String.init).joined()))")
     }
 
-    private static let conversionWords = ["en", "in", "to", "vers", "a"]
-
-    /// `E en kJ`
-    private func conversionWord(_ name: String, at index: Int, in member: ParsedMember, _ line: ParsedLine) -> LineCorrection? {
-        guard Self.conversionWords.contains(name), index > 0, index + 1 < member.tokens.count - 1, line.syntax.arrowRange == nil else { return nil }
-        let range = member.gap(before: index, "").range.lowerBound..<member.gap(before: index + 1, "").range.upperBound
-        return correction(line, [LineEdit(range: range, text: " → ")], showing: body(of: line))
-    }
-
     /// A declared name that differs by its case, its accents, its underscores, its subscripts or one letter.
     private func similarName(_ name: String) -> String? {
         let folded = Self.folded(name)
@@ -496,16 +551,38 @@ extension LineAdvisor {
         return foldedVariables.first { $0.name.count >= 4 && Self.differsByOneLetter(letters, Array($0.folded)) }?.name
     }
 
+    /// Everyday abbreviations and words, without accents.
     private static let everydaySymbols = [
-        "kilo": "kg", "kilos": "kg", "sec": "s", "secs": "s", "mn": "min", "mins": "min", "hrs": "h", "kgs": "kg", "kmh": "km/h", "kph": "km/h", "cc": "cm³"
+        "kilo": "kg", "kilos": "kg", "kgs": "kg", "gr": "g", "grs": "g", "lbs": "lb", "sec": "s", "secs": "s", "seg": "s", "segs": "s",
+        "mn": "min", "mins": "min", "hrs": "h", "mile": "mi", "miles": "mi", "micron": "µm", "microns": "µm", "kmh": "km/h", "kph": "km/h",
+        "cc": "cm³", "amp": "A", "amps": "A", "pourcent": "%", "percent": "%",
+        "atmosphere": "atm", "atmospheres": "atm", "atmosfera": "atm", "atmosferas": "atm"
     ]
 
     /// The symbol that a misspelled unit stands for: `Kg`, `kw`, `secondes`, `kmh`.
     private func unitSuggestion(for word: String) -> String? {
-        if let symbol = Self.everydaySymbols[word] ?? Self.everydaySymbols[word.lowercased()] { return symbol }
+        if let known = suggestedUnits[word] { return known }
+        let suggestion = unit(named: word)
+        suggestedUnits[word] = .some(suggestion)
+        return suggestion
+    }
+
+    private func unit(named word: String) -> String? {
+        let name = Self.folded(word)
+        if let symbol = Self.everydaySymbols[name] { return symbol }
         if word.count > 1, let symbol = unitsByLowercasedSymbol[word.lowercased()] { return symbol }
         guard word.count > 2 else { return nil }
-        return unitsByFoldedName[Self.folded(word)]
+        // metres and litres, beside meters and liters.
+        if let symbol = unitsByFoldedName[name] ?? unitsByFoldedName[name.replacingOccurrences(of: "tre", with: "ter")] { return symbol }
+        // centilitres, or kilohms, whose prefix loses its last letter.
+        for prefix in prefixesByFoldedName where name.hasPrefix(prefix.name.dropLast()) {
+            for start in [prefix.name.count, prefix.name.count - 1] {
+                guard let base = unitsByFoldedName[String(name.dropFirst(start))], UnitCatalog.lookup(prefix.symbol + base) != nil,
+                      start < prefix.name.count ? base == "Ω" : name.hasPrefix(prefix.name) else { continue }
+                return prefix.symbol + base
+            }
+        }
+        return nil
     }
 
     static func folded(_ name: String) -> String {
@@ -537,6 +614,19 @@ extension LineAdvisor {
         }
         return correction(line, edits, showing: body(of: line).lowerBound..<target.characters.upperBound)
     }
+
+    /// `25 C → F`: coulombs that cannot be farads are degrees.
+    private func temperatureLetters(_ line: ParsedLine) -> LineCorrection? {
+        guard let target = line.target, let member = line.members.last, target.tokens.count == 2,
+              let (index, unit) = member.tokens.indices.dropLast().last.flatMap({ index in member.name(at: index).map { (index, $0) } }),
+              member.followsNumber(index), let shown = target.name(at: 0), shown != unit,
+              [unit, shown].allSatisfy(["C", "F", "K", "°C", "°F"].contains) else { return nil }
+        let edits = [(unit, member.characters(index..<index + 1)), (shown, target.characters)].filter { ["C", "F"].contains($0.0) }
+            .map { LineEdit(range: $0.1, text: "°" + $0.0) }
+        guard let correction = correction(line, edits, showing: body(of: line).lowerBound..<target.characters.upperBound),
+              reading(correction.source).flatMap(value(of:)) != nil else { return nil }
+        return correction
+    }
 }
 
 // MARK: - Products without signs
@@ -564,7 +654,9 @@ extension LineAdvisor {
     /// E = mc² or kT, before the sheet says what m or T are.
     private func factorsOfKnownFormula(_ word: String, in line: ParsedLine) -> [String]? {
         let letters = word.map(String.init)
-        guard (2...3).contains(letters.count), UnitCatalog.lookup(word) == nil, Set(letters).count == letters.count,
+        // ch is a horsepower, or a hyperbolic cosine.
+        guard (2...3).contains(letters.count), UnitCatalog.lookup(word) == nil, Self.everydaySymbols[word] == nil, word != "ch",
+              Set(letters).count == letters.count,
               letters.contains(where: { ["c", "g", "h", "k", "G", "R"].contains($0) }),
               letters.allSatisfy({ isOwn($0, in: line) || isCatalogued($0) || UnitCatalog.lookup($0) != nil }) else { return nil }
         return letters
@@ -574,11 +666,11 @@ extension LineAdvisor {
     /// in `E/mg`, where the product is one operand.
     private func separated(at index: Int, in member: ParsedMember, _ line: ParsedLine) -> LineEdit? {
         let tokens = member.tokens, isCalled = tokens[index + 1].kind == .leftParenthesis
-        guard let name = member.name(at: index),
+        guard let name = member.name(at: index), wordOfUnit(name, at: index, in: member, line) == nil,
               let factors = factors(of: name, in: line, isCalled: isCalled) ?? factorsOfKnownFormula(name, in: line) else { return nil }
-        // In 1/2 mv², m and v are declared; in 5 Kg, g is only a constant.
+        // In 1/2 mv², m and v are declared; in 5 Kg, g is only a constant. 2gr is the product of g and r.
         if member.followsNumber(index), UnitCatalog.lookup(name) == nil, unitSuggestion(for: name) != nil,
-           !factors.allSatisfy({ isOwn($0, in: line) }) { return nil }
+           name != "gr" || member.isSpaced(index), !factors.allSatisfy({ isOwn($0, in: line) }) { return nil }
         let endsWithCall = isCalled && !isOwn(factors[factors.count - 1], in: line)
             && ExpressionParser.function(named: factors[factors.count - 1]) != nil
         var range = member.characters(index..<index + 1), text = factors.joined(separator: " * "), next = index + 1
@@ -686,12 +778,13 @@ extension LineAdvisor {
         return correction(line, [LineEdit(range: open..<close + 1, text: "(\(operand)/(1 \(unit)))")], showing: 0..<source.count)
     }
 
-    /// `a) v = 5 m/s`, `1. v = 5 m/s` or `• v = 5 m/s`, copied from an exercise or from notes.
+    /// `a) v = 5 m/s`, `1. v = 5 m/s`, `• v = 5 m/s` or `⇒ v = 5 m/s`, copied from an exercise or from notes.
     private func withoutListMark(_ line: ParsedLine) -> LineCorrection? {
-        guard line.syntax.separatorRange != nil || line.syntax.requestsValue,
-              let mark = line.source.range(of: #"^\s*(\d{1,2}[.)]|[a-zA-Z]\)|[-•*–])\s+(?=\p{L})"#, options: .regularExpression),
-              let correction = correction(line, [LineEdit(range: characters(mark, in: line), text: "")], showing: body(of: line).upperBound > 0
-                  ? characters(mark, in: line).upperBound..<body(of: line).upperBound : 0..<0) else { return nil }
+        let formula = formula(of: line)
+        guard line.source[line.syntax.contentRange].contains("="),
+              let mark = line.source.range(of: #"^\s*(\d{1,2}[.)]|[a-zA-Z]\)|[-•*–→])\s+(?=\p{L})"#, options: .regularExpression)
+                  .map({ characters($0, in: line) }), mark.upperBound < formula.upperBound,
+              let correction = correction(line, [LineEdit(range: mark, text: "")], showing: mark.upperBound..<formula.upperBound) else { return nil }
         // 1. v and - v are products too: the line must have a value without its mark.
         guard line.issue != nil || reading(correction.source).flatMap(value(of:)) != nil else { return nil }
         return correction
@@ -705,24 +798,28 @@ extension LineAdvisor {
                           showing: member.characters)
     }
 
-    /// `12 €`, `6 : 2`, `5 — 3`, `[(a + b) * c]/2`, `∛8`, `masse : 80 kg`, `E => kJ`, or signs at
-    /// the ends of a line: `=3 + 4`, as in a spreadsheet, `m = 80 kg.` and `m = 80;`.
+    /// `12 €`, `6 : 2`, `5 — 3`, `[(a + b) * c]/2`, `∛8`, `masse : 80 kg`, or signs at
+    /// the ends of a line: `=3 + 4`, as in a spreadsheet, `m = 80 kg.` and `m = 80;`. As in an exercise,
+    /// `2 + 3 = ?` asks for a value and `5 km = ? m` for a conversion.
     private func replacedSigns(_ line: ParsedLine) -> LineCorrection? {
         guard line.issue != nil else { return nil }
         let body = body(of: line), source = Array(line.source)
         var edits: [LineEdit] = []
         if let first = body.first(where: { !source[$0].isWhitespace }), source[first] == "=",
-           let start = (first + 1..<body.upperBound).first(where: { !source[$0].isWhitespace }), !"=>".contains(source[start]),
+           let start = (first + 1..<body.upperBound).first(where: { !source[$0].isWhitespace }), source[start] != "=",
            let last = body.last(where: { !source[$0].isWhitespace }) {
             edits.append(LineEdit(range: first..<start, text: ""))
             if !line.syntax.requestsValue { edits.append(LineEdit(range: last + 1..<last + 1, text: " =")) }
+        } else if let equals = line.syntax.separatorRange.map({ characters($0, in: line) }), line.syntax.separatorCount == 1,
+                  let blank = body.suffix(from: equals.upperBound).first(where: { !source[$0].isWhitespace }), "?…".contains(source[blank]) {
+            let unit = body.suffix(from: blank).first { !"?….".contains(source[$0]) && !source[$0].isWhitespace }
+            edits.append(unit.map { LineEdit(range: equals.lowerBound..<$0, text: "→ ") } ?? LineEdit(range: equals.upperBound..<body.upperBound, text: ""))
         } else if let last = body.last(where: { !source[$0].isWhitespace }), ".,;".contains(source[last]),
                   let end = body.prefix(upTo: last).last(where: { !source[$0].isWhitespace }) {
             edits.append(LineEdit(range: end + 1..<last + 1, text: ""))
         }
         for index in body {
             switch source[index] {
-            case "=" where index + 1 < body.upperBound && source[index + 1] == ">": edits.append(LineEdit(range: index..<index + 2, text: "→"))
             case "[", "{": edits.append(LineEdit(range: index..<index + 1, text: "("))
             case "]", "}": edits.append(LineEdit(range: index..<index + 1, text: ")"))
             case "—", "―": edits.append(LineEdit(range: index..<index + 1, text: "-"))
@@ -767,9 +864,11 @@ extension LineAdvisor {
               text.allSatisfy({ $0.isLetter || $0.isNumber || $0.isWhitespace || ExpressionParser.isPrime($0) || ":,.;?!()«»“”\"-–—•".contains($0) }),
               unknownWords > 1 || !text.contains(where: { "-–—(".contains($0) }) else { return nil }
         let words = text.split { !$0.isLetter && !$0.isNumber && !ExpressionParser.isPrime($0) }.map(String.init)
+        // 90 kilomètres par heure is no title.
+        let isQuantity = words.first?.allSatisfy(\.isNumber) == true
         let unknown = words.filter { word in
             word.count > 3 && word.allSatisfy { $0.isLetter || ExpressionParser.isPrime($0) } && !isKnown(word, in: line)
-                && ExpressionParser.function(named: word) == nil
+                && ExpressionParser.function(named: word) == nil && !(isQuantity && unitSuggestion(for: word) != nil)
         }
         guard unknown.count >= unknownWords else { return nil }
         guard let shown = line.source.range(of: text, options: .literal).map({ characters($0, in: line) }),
