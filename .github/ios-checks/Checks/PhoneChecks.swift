@@ -355,6 +355,27 @@ final class PhoneChecks: Checks {
         print("CHECK \(saved == typed + "b=1\nc=2\nd=3" ? "ok" : "LOST") three lines typed at once")
     }
 
+    /// A second v makes the messages of other lines name it by its number: the numbers come while it is typed.
+    func test16NumbersWhileTyping() throws {
+        for (mode, isLarge) in [("text", false), ("math", false), ("text", true)] {
+            try install([.energy])
+            launch("fr", ["-eval.formulaInput.v1", mode]
+                + (isLarge ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : []))
+            tap(button("Nouvelle ligne"), "Nouvelle ligne")
+            appears(app.keyboards.firstMatch, "the keyboard of a new line")
+            app.typeText("v = 10 m/s")
+            Thread.sleep(forTimeInterval: 2)
+            shot("F0 numbers while typing, \(mode)\(isLarge ? ", large" : "")")
+            check(app.keyboards.firstMatch.exists && button("Terminé").exists, "the keyboard stays when the numbers come")
+            app.typeText("0")
+            tap(button("Terminé"), "Terminé")
+            Thread.sleep(forTimeInterval: 2)
+            print("CHECK saved", savedSources())
+            let last = savedSources().first?.split(separator: "\n").last.map { $0.filter { $0 != " " } }
+            check(last?.hasPrefix("v=10") == true && last?.hasSuffix("0") == true, "what is typed next is there")
+        }
+    }
+
     /// Each change is undone on its own, a deletion made while another line is edited as well.
     func test15UndoAfterAnActionWhileEditing() throws {
         let source = "m = 80 kg\nv = 5 m/s\np = m * v ="

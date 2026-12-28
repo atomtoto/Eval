@@ -154,30 +154,22 @@ struct FormulaRowView: View {
 
     /// The line and its notes under it in the line’s column, with the line’s number beside it
     /// when shown: always with the setting, else while a message names a line by its number.
-    @ViewBuilder
+    /// The column stays the same view when a number appears, so that its field keeps the keyboard.
     private func numbered<Line: View>(notes: [LineNote], remedies: [LineRemedy] = [],
                                       @ViewBuilder _ line: () -> Line) -> some View {
-        let column = VStack(alignment: .leading, spacing: 8) {
-            line()
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if !notes.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(notes) { $0 }
-                    if !remedies.isEmpty { LineRemedies(remedies: remedies) }
+        let layout = stacksNumber ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                  : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        return layout {
+            if showsLineNumbers || notebook.citesLines { LineNumberLabel(number: item.number) }
+            VStack(alignment: .leading, spacing: 8) {
+                line()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if !notes.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(notes) { $0 }
+                        if !remedies.isEmpty { LineRemedies(remedies: remedies) }
+                    }
                 }
-            }
-        }
-        if !showsLineNumbers && !notebook.citesLines {
-            column
-        } else if stacksNumber {
-            VStack(alignment: .leading, spacing: 4) {
-                LineNumberLabel(number: item.number)
-                column
-            }
-        } else {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                LineNumberLabel(number: item.number)
-                column
             }
         }
     }
