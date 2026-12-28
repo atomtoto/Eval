@@ -119,6 +119,17 @@ final class SolveTests: XCTestCase {
                        "Autres solutions : −180 deg ; 180 deg. D’autres solutions sont possibles ; la plus proche de zéro est affichée.")
     }
 
+    func testTheOtherAnglesOfTheSameTurnAreListed() {
+        let more = " D’autres solutions sont possibles ; la plus proche de zéro est affichée."
+        let shot = evaluate("v0 = 20 m/s", "d = 30 m", "d == v0²*sin(2α)/g", "α = ? °")
+        XCTAssertEqual(shown(shot.lines[3]), "23,6747°")
+        XCTAssertEqual(shot.lines[3].message, "Autres solutions : −156,325° ; −113,675° ; 66,3253°." + more)
+        XCTAssertEqual(evaluate("1,5*sin(i) == 1", "i = ? deg").lines[1].message, "Autre solution : 138,19 deg." + more)
+        // Without any in the same turn, the closest one.
+        XCTAssertEqual(evaluate("sin(φ/2) == 0,5", "φ = ? °").lines[1].message, "Autre solution : 300°." + more)
+        XCTAssertNil(evaluate("1 rad == E - 0,3*sin(E)", "E = ? rad").lines[1].message)
+    }
+
     func testTheNoteSaysWhichOfManySolutionsIsShown() {
         // −0,27 s is closer to zero, but a time is more likely positive.
         let time = evaluate("t = ? s", "cos(2 rad/s * t + 1) == 0,9")

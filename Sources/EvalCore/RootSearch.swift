@@ -103,7 +103,12 @@ struct RootSearch {
         }
         outcome.positive = sides[0].roots.min()
         outcome.negative = sides[1].roots.max()
-        if collectsAll { outcome.roots = (sides.flatMap(\.roots) + (outcome.isZeroRoot ? [0] : [])).sorted() }
+        if collectsAll {
+            for root in (sides.flatMap(\.roots) + (outcome.isZeroRoot ? [0] : [])).sorted()
+            where outcome.roots.last.map({ abs(root - $0) > 1e-7 * abs(root) }) ?? true {
+                outcome.roots.append(root)
+            }
+        }
         outcome.hasMore = hasMore
         outcome.isThorough = isThorough
         outcome.valid = valid

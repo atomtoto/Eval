@@ -588,9 +588,15 @@ struct UnknownSpec {
     /// always the closest to zero, as arcsin and arctan give it: a phase of −45° rather than 135°.
     func principal(of solutions: [Double]) -> Double? {
         let first = solutions.filter { $0 > 0 }.min() ?? solutions.max()
-        guard let first, unit.dimension.isDimensionless, ["°", "deg", "rad", "tr"].contains(where: symbol.hasSuffix) else { return first }
+        guard let first, halfTurn != nil else { return first }
         // With cos(φ) == 0,5, there is one at the same distance on both sides.
         return solutions.reduce(first) { abs($1) < abs($0) * (1 - 1e-9) ? $1 : $0 }
+    }
+
+    /// Half a turn in this unit, when it is one of angle.
+    var halfTurn: Double? {
+        guard unit.dimension.isDimensionless, ["°", "deg", "rad", "tr"].contains(where: symbol.hasSuffix) else { return nil }
+        return .pi / unit.value
     }
 
     /// The solution is shown in the unit that was asked for.
@@ -1285,7 +1291,7 @@ final class Resolver {
                 return (Measured(Quantity(value: root * scale, dimension: dimension)), othersNote(values.filter { $0 != root }))
             }
         }
-        let found = try roots(of: equation, scale: scale, dimension: dimension, collectsAll: false, sides: sides)
+        let found = try roots(of: equation, scale: scale, dimension: dimension, collectsAll: spec.halfTurn != nil, sides: sides)
         guard found.valid > 0 else {
             let reason = firstError?.localizedDescription ?? localized(
                 "Aucune valeur n’a pu être calculée.",
@@ -1297,7 +1303,7 @@ final class Resolver {
                 es: "La relación de la línea \(relation.number) no se puede evaluar para «\(name)»: \(reason)"),
                 lines: [relation.id])
         }
-        let solutions = [found.negative, found.isZeroRoot ? 0 : nil, found.positive].compactMap { $0 }
+        let solutions = spec.halfTurn == nil ? [found.negative, found.isZeroRoot ? 0 : nil, found.positive].compactMap { $0 } : found.roots
         guard let root = spec.principal(of: solutions) else {
             let unit = spec.symbol.isEmpty ? "" : " " + spec.symbol
             throw CalculationError.invalid(localized(
@@ -1305,9 +1311,15 @@ final class Resolver {
                 en: "No solution found between 10⁻¹² and 10¹²\(unit).",
                 es: "No se ha encontrado ninguna solución entre 10⁻¹² y 10¹²\(unit)."))
         }
-        let rest = solutions.filter { $0 != root }
+        var rest = solutions.filter { $0 != root }
+        if let halfTurn = spec.halfTurn {
+            // Those of the same turn say the most: a ball falls at the same place thrown at 24° or at 66°.
+            let closest = rest.sorted { abs($0) < abs($1) }
+            let sameTurn = closest.filter { abs($0) <= halfTurn * (1 + 1e-9) }
+            rest = (sameTurn.isEmpty ? closest.prefix(1) : sameTurn.prefix(3)).sorted()
+        }
         var notes = [othersNote(rest)].compactMap { $0 }
-        if found.hasMore {
+        if found.hasMore || rest.count + 1 < solutions.count {
             if !found.isThorough {
                 notes.append(Self.maybeMoreNote)
             } else if rest.allSatisfy({ abs(root) <= abs($0) * (1 + 1e-9) }) {
@@ -1671,19 +1683,15 @@ final class Resolver {
                 es: "La ecuación de la línea \(relation.number) no se puede evaluar para «\(name)»: \(reason)"),
                 lines: [relation.id])
         }
-        var distinct: [Double] = []
-        for root in found.roots where distinct.last.map({ abs(root - $0) > 1e-7 * abs(root) }) ?? true {
-            distinct.append(root)
-        }
-        guard !distinct.isEmpty else {
+        guard !found.roots.isEmpty else {
             throw CalculationError.invalid(localized(
                 "Aucune solution trouvée pour « \(name) » entre 10⁻¹² et 10¹².",
                 en: "No solution found for “\(name)” between 10⁻¹² and 10¹².",
                 es: "No se ha encontrado ninguna solución para «\(name)» entre 10⁻¹² y 10¹²."))
         }
         var notes: [String] = []
-        let areClosest = distinct.count > 6 && found.isThorough
-        distinct = distinct.sorted { abs($0) < abs($1) }.prefix(6).sorted()
+        let areClosest = found.roots.count > 6 && found.isThorough
+        let closest = found.roots.sorted { abs($0) < abs($1) }.prefix(6).sorted()
         if areClosest {
             notes.append(localized(
                 "D’autres solutions existent ; les six plus proches de zéro sont affichées.",
@@ -1692,7 +1700,7 @@ final class Resolver {
         } else if found.hasMore {
             notes.append(Self.maybeMoreNote)
         }
-        return (distinct, dimension, nil, notes)
+        return (closest, dimension, nil, notes)
     }
 
     /// The dimension that makes the equation homogeneous for the unknown. Each part
