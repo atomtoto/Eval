@@ -316,26 +316,55 @@ extension MathEditorState {
                 }
                 index -= 1
             }
-            guard index >= 0 else { return end }
-            // A function name before the group belongs to the operand: sin(x).
-            while index > 0, case .symbol(let character) = items[index - 1], MathSerialization.isNameCharacter(character) {
-                index -= 1
-            }
-            return index
+            return index >= 0 ? callStart(in: items, group: index) : end
         case .symbol("|"):
             // Every other bar closes an absolute value: |x|.
             let bars = items[..<(start - 1)].indices.filter { items[$0] == .symbol("|") }
             guard let opening = bars.last, !bars.count.isMultiple(of: 2) else { return end }
             return opening
-        case .symbol(let character) where MathSerialization.isOperandCharacter(character):
-            var index = start - 1
-            while index > 0, case .symbol(let previous) = items[index - 1], MathSerialization.isOperandCharacter(previous) {
-                index -= 1
-            }
+        case .symbol where isOperandCharacter(at: start - 1, in: items):
+            let index = operandRunStart(in: items, before: start)
             return groupedNumberStart(in: items, from: index, before: start) ?? index
         default:
             return end
         }
+    }
+
+    /// Whether the item at `index` is a character of a name or a number. A comma is decimal only before a digit.
+    private static func isOperandCharacter(at index: Int, in items: [MathItem]) -> Bool {
+        guard case .symbol(let character) = items[index] else { return false }
+        guard character == "," else { return MathSerialization.isOperandCharacter(character) }
+        guard index + 1 < items.count, case .symbol(let next) = items[index + 1] else { return false }
+        return NumberLiteral.isDigit(next)
+    }
+
+    /// Where the characters of a name or a number that end at `end` start.
+    private static func operandRunStart(in items: [MathItem], before end: Int) -> Int {
+        var start = end
+        while start > 0, isOperandCharacter(at: start - 1, in: items) { start -= 1 }
+        return start
+    }
+
+    /// Where the group that opens at `group` starts with the name of its function: sin(x), sin²(x).
+    private static func callStart(in items: [MathItem], group: Int) -> Int {
+        guard group > 0, case .superscript = items[group - 1] else { return operandRunStart(in: items, before: group) }
+        // x²(a) is a product.
+        let start = operandRunStart(in: items, before: group - 1)
+        let name = MathSerialization.text(of: MathRow(Array(items[start..<group - 1]))).drop { !$0.isLetter }
+        return ExpressionParser.function(named: String(name)) == nil ? group : start
+    }
+
+    /// Where the base of the power that ends at `end` starts: the 2 of 2x² multiplies the power.
+    static func baseStart(in items: [MathItem], before end: Int) -> Int {
+        let start = operandStart(in: items, before: end)
+        let symbols = items[start..<end].map { (item: MathItem) -> Character in
+            if case .symbol(let character) = item { character } else { "²" }
+        }
+        guard !symbols.isEmpty, NumberLiteral.starts(at: 0, in: symbols),
+              var next = try? NumberLiteral.scan(symbols, at: 0).range.upperBound else { return start }
+        while next < symbols.count, "%°".contains(symbols[next]) { next += 1 }
+        guard next < symbols.count, !"!²".contains(symbols[next]) else { return start }
+        return start + next
     }
 
     /// The start of a number written in groups of digits, `2 500`, when the characters
@@ -658,7 +687,7 @@ enum MathSerialization {
             if tracksStarts { starts.append(output.count) }
             // The text x²^3 would read x^(2³), and 3^n! would read 3^(n!), but 3²! is (3²)!.
             if followsPower(index), item != .symbol("!") || superscriptCharacters[output.last ?? " "] == nil {
-                let start = MathEditorState.operandStart(in: items, before: index)
+                let start = MathEditorState.baseStart(in: items, before: index)
                 if start < index {
                     output.insert("(", at: output.index(output.startIndex, offsetBy: starts[start]))
                     output.append(")")

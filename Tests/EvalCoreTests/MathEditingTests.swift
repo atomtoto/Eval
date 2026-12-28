@@ -246,6 +246,11 @@ final class MathEditingTests: XCTestCase {
 
         state = typed("n!/2")
         XCTAssertEqual(state.source, "n!/2")
+
+        // A function comes with its power, a number with its decimals.
+        let sources = ["sin²(x)/2": "sin²(x)/2", "2sin²(x)/3": "(2sin²(x))/3", "2,5(a+b)/2": "(2,5(a+b))/2",
+                       "ln(x)²/2": "ln(x)²/2", "x²(a)/2": "x²((a)/2)", "max(1,a/2": "max(1,(a/2)"]
+        for (keys, source) in sources { XCTAssertEqual(typed(keys).source, source, keys) }
     }
 
     func testTypedStructuresKeepTheirMeaning() {
@@ -326,6 +331,11 @@ final class MathEditingTests: XCTestCase {
         state.insert("!")
         XCTAssertEqual(state.source, "(x^a)!")
         XCTAssertEqual(lastLine(state.source).value, 40_320)
+        // The 2 of 2x² multiplies the power.
+        state = MathEditorState(source: "2x²")
+        state.insertPower(); state.insert("3")
+        XCTAssertEqual(state.source, "2(x²)³")
+        XCTAssertEqual(lastLine(state.source).value, 128)
         XCTAssertEqual(typed("x²!").source, "x²!")
         XCTAssertEqual(lastLine("x²!").value, 24)
         XCTAssertEqual(typed("x²³").source, "x²³")

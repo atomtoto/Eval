@@ -1109,8 +1109,12 @@ extension ExpressionParser {
                 index += 1
             case .identifier(let name):
                 index += 1
+                let isFunction = function(named: name) != nil
+                // In sin²(x), the power comes before the argument.
+                if isFunction, name != "√", tokens[index].kind == .power, case .number = tokens[index + 1].kind,
+                   tokens[index + 2].kind == .leftParenthesis { index += 2 }
                 if tokens[index].kind == .leftParenthesis {
-                    guard function(named: name) != nil, let close = closing(index) else { return false }
+                    guard isFunction, let close = closing(index) else { return false }
                     index = close + 1
                 } else if name == "√" {
                     return false
