@@ -244,6 +244,8 @@ struct RootSearch {
         }
         guard edge.x != point.x else { return }
         if point.f != 0, edge.f * point.f >= 0, abs(edge.f) <= Self.edgeRatio * abs(point.f) {
+            // Against its edge, a logarithm is lost in rounding errors: there may be a root just before.
+            if edge.f == 0, let root = try crossing(from: point, toward: edge.x, closest: 1e-12) { try add(root, to: &side) }
             try add(edge.x, to: &side)
         } else {
             try advance(to: edge, &side)
@@ -290,10 +292,14 @@ struct RootSearch {
     }
 
     /// The other root between a point and a root, when the function has the other sign beside that root.
-    private mutating func crossing(from point: Point, toward root: Double) throws -> Double? {
-        let beside = root + (point.x - root) * 1e-6
-        guard let f = try value(beside), f != 0, (f < 0) != (point.f < 0) else { return nil }
-        return try refine(point, (beside, f))
+    private mutating func crossing(from point: Point, toward root: Double, closest: Double = 1e-6) throws -> Double? {
+        var distance = 1e-6
+        while distance >= closest {
+            let beside = root + (point.x - root) * distance
+            if let f = try value(beside), f != 0, (f < 0) != (point.f < 0) { return try refine(point, (beside, f)) }
+            distance *= 1e-3
+        }
+        return nil
     }
 
     /// Adds a root where the function is zero, or the first one when it is zero all along, as in floor(x) = 3.

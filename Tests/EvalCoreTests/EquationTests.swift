@@ -165,6 +165,23 @@ final class EquationTests: XCTestCase {
         assertSolutions("sqrt(1 - (x - 5)^2) = 0,5", [5 - 0.75.squareRoot(), 5 + 0.75.squareRoot()])
     }
 
+    func testAValueThatTheEquationCannotTakeIsNoSolution() {
+        // Simplified, they give 0, 0, 1 and −4.
+        for equation in ["(x^2 + 3x)/x = 3", "x^2/x = 0", "x*(x - 1)/(x - 1) = 1", "sqrt(x)^2 = -4"] {
+            XCTAssertEqual(evaluate(equation, "x =").lines[1].message, "L’équation de la ligne 1 n’a pas de solution.", equation)
+        }
+        XCTAssertEqual(evaluate("x^2*(x - 5)/x = 0", "x =").lines[1].formattedValue, "5")
+        XCTAssertEqual(evaluate("(x^2 - 4)/(x - 2) = 0", "x =").lines[1].formattedValue, "−2")
+        // √2 rounded is not quite allowed.
+        XCTAssertEqual(evaluate("sqrt(x^2 - 2)^2 = 0", "x =").lines[1].formattedValue, "±√2 ≈ 1,41421 ; −1,41421")
+        XCTAssertEqual(evaluate("sqrt(2 - x^2)^2 = 0", "x =").lines[1].formattedValue, "±√2 ≈ 1,41421 ; −1,41421")
+    }
+
+    func testASolutionAgainstTheEdgeOfALogarithmIsFound() {
+        XCTAssertEqual(evaluate("0,2/(x - 7)*ln(50 - x^2) = 0,2", "x =").lines[1].formattedValue, "−7,07107")
+        XCTAssertEqual(evaluate("ln(1 - x) == -20", "x = ? %").lines[1].formattedValue, "100 %")
+    }
+
     func testRoundingErrorsGiveNoSolution() {
         for equation in ["exp(-x) = 0", "tanh(x) = 1", "cos(x)*tan(x) = 20", "sin((0,3x)^2) + 0,3 = 1,5", "sin(x) = 2"] {
             XCTAssertEqual(evaluate(equation, "x =").lines[1].message,

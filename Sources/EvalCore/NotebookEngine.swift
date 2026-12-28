@@ -1411,15 +1411,30 @@ final class Resolver {
     /// denominators. Those fit the equation itself: with (x² − 1)/(x − 1) = 0, 1 is none.
     private func solveExactly(_ equation: Equation) throws -> Roots? {
         if let residual = equation.residual, let found = try solvePolynomial(equation.name, residual, relation: equation.relation) {
-            return found
+            return try keeping(found.roots.filter { isAllowed($0, in: equation, dimension: found.dimension) }, of: found, for: equation)
         }
         guard let whole = equation.whole, let found = try solvePolynomial(equation.name, whole, relation: equation.relation) else { return nil }
-        let roots = try found.roots.filter { root in
+        return try keeping(found.roots.filter { root in
             try Self.isSolution(root) { try? sides(of: equation, with: Quantity(value: $0, dimension: found.dimension)) }
-        }
+        }, of: found, for: equation)
+    }
+
+    private func keeping(_ roots: [Double], of found: Roots, for equation: Equation) throws -> Roots {
         guard roots.count < found.roots.count else { return found }
         guard !roots.isEmpty else { throw Self.noSolution(of: equation.relation) }
         return (roots, found.dimension, nil, [])
+    }
+
+    /// Whether an equation can take a root of its simplified form: x²/x = 0 cannot take 0, nor √x² = −4 take −4.
+    private func isAllowed(_ root: Double, in equation: Equation, dimension: Dimension) -> Bool {
+        let isDefined = { [self] (value: Double) in (try? sides(of: equation, with: Quantity(value: value, dimension: dimension))) != nil }
+        guard !isDefined(root) else { return true }
+        // Rounded, √2 may be just outside of where √(x² − 2) is defined.
+        let step = 1e-9 * (root == 0 ? 1 : abs(root))
+        let (before, after) = (isDefined(root - step), isDefined(root + step))
+        guard !before, !after else { return before != after }
+        // Never defined, it says nothing about its solutions.
+        return !(-9...9).contains { isDefined(Foundation.pow(10, Double($0))) || isDefined(-Foundation.pow(10, Double($0))) }
     }
 
     /// Whether the sides of an equation come together at a root: nearer to it, their difference is smaller,
