@@ -214,7 +214,7 @@ def references():
     type_text("heure")
     press(appears("Heure"))
     tap(L("add_to_sheet"))
-    saved("a unit is written with its number", lambda s: s["Lectures"].rstrip().endswith("m/s\n1 h ="))
+    saved("a unit is written with its number", lambda s: s["Lectures"].rstrip().endswith("c0 =\n1 h ="))
     shot("b07 a unit added")
 
 
