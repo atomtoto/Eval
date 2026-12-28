@@ -66,6 +66,8 @@ class EditedField {
     var math: MathActions? by mutableStateOf(null)
     /** True while « Constantes et unités… » is open: the line stays edited meanwhile. */
     var isPicking by mutableStateOf(false)
+    /** The line whose field has the keyboard. After a Return it still is the line above, until the new field takes it. */
+    var focusedLineId: String? by mutableStateOf(null)
 
     companion object {
         /** When the phone turns, the picker stays open; the line gives its field again. */

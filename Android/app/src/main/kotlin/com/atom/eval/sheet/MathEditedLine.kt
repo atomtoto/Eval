@@ -79,6 +79,9 @@ fun MathEditedLine(line: LineState, names: DeclaredNames?, viewModel: SheetViewM
     // Its cursor stays in place when the phone turns.
     var editor by rememberSaveable(line.id, stateSaver = editorSaver(names)) { mutableStateOf(MathLineEditor(line.source, names)) }
     var revision by remember { mutableIntStateOf(0) }
+    val writer = remember(line.id) { LineWriter(line.id, line.source, viewModel) }
+    // After a Return, the line below as the next keys write it, until its own field has the keyboard.
+    var below by remember(line.id) { mutableStateOf<MathLineEditor?>(null) }
     val hidden = rememberTextFieldState(FILLER, TextRange(PADDING))
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
@@ -88,9 +91,20 @@ fun MathEditedLine(line: LineState, names: DeclaredNames?, viewModel: SheetViewM
     val spokenFormula = remember(editor, revision) { editor.spokenFormula }
 
     fun changed(writes: Boolean) {
-        if (writes) viewModel.updateEditedLine(editor.source)
+        if (writes) writer.write((below ?: editor).source)
         revision++
     }
+
+    fun edit(text: String) {
+        editor = MathLineEditor(text, names)
+        editor.key("end")
+        revision++
+    }
+
+    fun follow() {
+        writer.textFromAbove()?.let(::edit)
+    }
+    LaunchedEffect(line.source) { follow() }
 
     // The keyboard bar and the picker of constants type into this editor.
     DisposableEffect(editor) {
@@ -112,19 +126,18 @@ fun MathEditedLine(line: LineState, names: DeclaredNames?, viewModel: SheetViewM
 
     /** Typed text and backspaces, taken from the hidden field in the order of the keys. */
     fun keyboardEdit(typed: String, deleted: Int) {
+        val edited = below ?: editor
+        repeat(deleted) { edited.deleteBackward() }
         if (typed.contains('\n')) {
             // Return validates the line and starts a new one below, still in math.
-            repeat(deleted) { editor.deleteBackward() }
-            editor.type(typed.substringBefore('\n'))
-            val below = typed.substringAfter('\n')
-            viewModel.updateEditedLine(editor.source + "\n" + below)
-            // Until the screen follows, the next keys still come here: they are for the new line.
-            editor = MathLineEditor(below.substringAfterLast('\n'), names)
-            editor.key("end")
+            edited.type(typed.substringBefore('\n'))
+            val rest = typed.substringAfter('\n')
+            writer.write(edited.source + "\n" + rest)
+            below = MathLineEditor(rest.substringAfterLast('\n'), names).also { it.key("end") }
+            revision++
             return
         }
-        repeat(deleted) { editor.deleteBackward() }
-        if (typed.isNotEmpty()) editor.type(typed)
+        if (typed.isNotEmpty()) edited.type(typed)
         changed(true)
     }
 
@@ -202,7 +215,7 @@ fun MathEditedLine(line: LineState, names: DeclaredNames?, viewModel: SheetViewM
                 modifier = Modifier
                     .size(1.dp)
                     .alpha(0f)
-                    .editsLine(line.id, viewModel, field, focusRequester)
+                    .editsLine(line.id, viewModel, field, focusRequester, onFocus = ::follow)
                     // The arrows of a hardware keyboard move the cursor through the structures.
                     .onPreviewKeyEvent { event ->
                         val key = when (event.key) {
@@ -225,11 +238,7 @@ fun MathEditedLine(line: LineState, names: DeclaredNames?, viewModel: SheetViewM
         if (line.editingNotes.isNotEmpty()) LineNotes(line.editingNotes, Modifier.padding(top = 4.dp))
         LineRemedies(line.editingRemedies) { remedy ->
             // The corrected line replaces the one being edited, with the cursor at its end.
-            viewModel.applyRemedy(line.id, remedy.id)?.let {
-                editor = MathLineEditor(it, names)
-                editor.key("end")
-                revision++
-            }
+            viewModel.applyRemedy(line.id, remedy.id)?.let(::edit)
         }
     }
 }

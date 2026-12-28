@@ -70,7 +70,7 @@ def clear_field(length=60):
     shell("input keyevent " + "67 " * length)
 
 
-def saved(what, test, timeout=6):
+def saved(what, test, timeout=6, stops=True):
     """Waits for what is on disk to pass a test."""
     end = time.time() + timeout
     while True:
@@ -78,7 +78,7 @@ def saved(what, test, timeout=6):
         if test(sources): return check(True, what)
         if time.time() > end:
             print("   on disk:", sources)
-            return check(False, what)
+            return check(False, what, stops=stops)
         time.sleep(0.5)
 
 
@@ -468,27 +468,32 @@ def math_input():
 
 
 def quick_returns():
-    """Lines typed key after key, then faster than any hand: some keys may then come between two fields and be
-    lost, but the end of a line never goes elsewhere, nor comes twice."""
-    keys = "29 70 8 66 30 70 9 66 31 70 10".split()  # a=1 Return b=2 Return c=3
+    """Lines typed key after key, then faster than any hand: some keys may then be lost while the keyboard goes to
+    the next field, but the end of a line never goes elsewhere, nor comes twice."""
+    keys = "66 29 70 8 66 30 70 9 66 31 70 10".split()  # Return a=1 Return b=2 Return c=3
+    long = {"title": "Longue", "source": "\n".join(f"x{index} = {index}" for index in range(40))}
     for mode in ("text", "math"):
-        for is_fast in (False, True, True):
-            start([ENERGY], settings={"settings": [f'<string name="eval.formulaInput.v1">{mode}</string>']})
-            tap(L("add_line"))
+        for sheet, is_fast in ((ENERGY, False), (long, False), (ENERGY, True), (ENERGY, True)):
+            start([sheet], settings={"settings": [f'<string name="eval.formulaInput.v1">{mode}</string>']})
+            # In the long sheet the new lines come under the keyboard, out of the list on the screen.
+            tap_at(*lines()[-1 if sheet is ENERGY else 9].center)
             time.sleep(1.5)
+            before = saved_sources()[sheet["title"]].count("\n")
             if is_fast: shell("input keyevent " + " ".join(keys))
             else: shell("; ".join(f"input keyevent {key}" for key in keys))
             time.sleep(1)
-            name = f"three lines, {mode}, {'as fast as the phone takes them' if is_fast else 'key after key'}"
+            name = f"three lines, {mode}, {sheet['title']}, {'as fast as the phone takes them' if is_fast else 'key after key'}"
             shot("c60 " + name)
             tap(L("done"))
 
             def is_right(sources):
-                lines = [line.replace(" ", "") for line in sources["Énergie cinétique"].splitlines()][4:]
-                print("   lines", lines)
-                if not is_fast: return lines == ["a=1", "b=2", "c=3"]
-                return len(lines) == 3 and all(whole.endswith(line) for line, whole in zip(lines, ("a=1", "b=2", "c=3")))
-            saved(name, is_right)
+                after = [line.replace(" ", "") for line in sources[sheet["title"]].splitlines()]
+                known = [line.replace(" ", "") for line in sheet["source"].splitlines()]
+                new = [line for line in after if line not in known]
+                print("   new lines", new)
+                if not is_fast: return "a=1\nb=2\nc=3" in "\n".join(after) and len(after) == before + 4
+                return len(new) == 3 and all(whole.endswith(line) for line, whole in zip(new, ("a=1", "b=2", "c=3")))
+            saved(name, is_right, stops=False)
 
 
 def edited_formula(text):

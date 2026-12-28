@@ -264,6 +264,8 @@ fun SheetScreen(
                         Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
                             SheetLineRow(
                                 line = line,
+                                // The keyboard goes from field to field: without one in between, it would lose keys.
+                                showsField = line.isEditing || (state.editingLineId != null && field.focusedLineId == line.id),
                                 names = state.names,
                                 viewModel = viewModel,
                                 isReordering = isReordering,

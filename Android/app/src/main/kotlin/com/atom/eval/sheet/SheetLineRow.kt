@@ -50,6 +50,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -103,6 +104,7 @@ import eval.bridge.LineState
 @Composable
 fun SheetLineRow(
     line: LineState,
+    showsField: Boolean,
     names: DeclaredNames?,
     viewModel: SheetViewModel,
     isReordering: Boolean,
@@ -122,7 +124,7 @@ fun SheetLineRow(
     val number = line.number?.takeIf { showsLineNumber }
 
     Box(modifier) {
-        if (line.isEditing) {
+        if (showsField) {
             WithoutSuggestions {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     number?.let { LineNumber(it, Modifier.padding(top = 20.dp)) }
@@ -231,13 +233,54 @@ private fun trailingComment(source: String): String? =
  * keyboard bar closes and when the phone turns. The line is validated once its field loses it.
  */
 @Composable
-internal fun Modifier.editsLine(lineId: String, viewModel: SheetViewModel, field: EditedField, focusRequester: FocusRequester): Modifier {
+internal fun Modifier.editsLine(
+    lineId: String,
+    viewModel: SheetViewModel,
+    field: EditedField,
+    focusRequester: FocusRequester,
+    onFocus: () -> Unit,
+): Modifier {
     val activity = LocalActivity.current
     var hadFocus by remember { mutableStateOf(false) }
     TakeKeyboard(focusRequester, isWanted = !field.isPicking)
+    fun lostFocus() {
+        if (field.focusedLineId == lineId) field.focusedLineId = null
+    }
+    DisposableEffect(lineId) { onDispose(::lostFocus) }
     return focusRequester(focusRequester).onFocusChanged {
-        if (it.isFocused) hadFocus = true
-        else if (hadFocus && !field.isPicking && activity?.isChangingConfigurations != true) viewModel.endEditing(lineId)
+        if (it.isFocused) {
+            hadFocus = true
+            field.focusedLineId = lineId
+            onFocus()
+        } else {
+            lostFocus()
+            if (hadFocus && !field.isPicking && activity?.isChangingConfigurations != true) viewModel.endEditing(lineId)
+        }
+    }
+}
+
+/**
+ * Writes the text of a field in the sheet. After a Return the line below is edited, but the keys still come to
+ * the field above until the new one has the keyboard: they go to the new line, whose field then shows them.
+ */
+internal class LineWriter(private val lineId: String, private var written: String, private val viewModel: SheetViewModel) {
+    private var editedLineId: String? = lineId
+
+    /** Writes the line being edited; a line break splits it, and the last part is the line edited from then on. */
+    fun write(text: String) {
+        if (viewModel.state.value.editingLineId != editedLineId) return
+        viewModel.updateEditedLine(text)
+        written = text
+        editedLineId = viewModel.state.value.editingLineId
+    }
+
+    /** The text of the line, when the field above has written it since; null when the field already has it. */
+    fun textFromAbove(): String? {
+        if (editedLineId != lineId) return null
+        val text = viewModel.state.value.lines.firstOrNull { it.id == lineId }?.source
+        if (text == null || text == written) return null
+        written = text
+        return text
     }
 }
 
@@ -249,18 +292,23 @@ private fun EditedLine(line: LineState, viewModel: SheetViewModel, field: Edited
         mutableStateOf(TextFieldValue(line.source, TextRange(line.source.length)))
     }
     val focusRequester = remember { FocusRequester() }
-    // Where the text of the line now edited starts, once a Return has split this one: until the
-    // screen follows, this field still receives the next keys.
+    val writer = remember(line.id) { LineWriter(line.id, line.source, viewModel) }
+    // Where the text of the line now edited starts, once a Return has split this one.
     var start by remember(line.id) { mutableIntStateOf(0) }
 
     fun change(newValue: TextFieldValue) {
         val isNewText = newValue.text != value.value.text
         value.value = newValue
         if (!isNewText) return
-        viewModel.updateEditedLine(newValue.text.drop(start))
+        writer.write(newValue.text.drop(start))
         // The last of the pasted lines is edited.
         start = maxOf(start, newValue.text.lastIndexOf('\n') + 1)
     }
+
+    fun follow() {
+        writer.textFromAbove()?.let { if (it != value.value.text) value.value = TextFieldValue(it, TextRange(it.length)) }
+    }
+    LaunchedEffect(line.source) { follow() }
 
     // The keyboard bar inserts into this field.
     DisposableEffect(value) {
@@ -282,12 +330,12 @@ private fun EditedLine(line: LineState, viewModel: SheetViewModel, field: Edited
                 // Splits the line at the cursor, like Return on iOS.
                 val text = value.value.text
                 val cursor = maxOf(value.value.selection.end, start)
-                viewModel.updateEditedLine(text.substring(start, cursor) + "\n" + text.substring(cursor))
+                writer.write(text.substring(start, cursor) + "\n" + text.substring(cursor))
                 start = cursor
             }),
             modifier = Modifier
                 .fillMaxWidth()
-                .editsLine(line.id, viewModel, field, focusRequester),
+                .editsLine(line.id, viewModel, field, focusRequester, onFocus = ::follow),
         )
         if (line.editingNotes.isNotEmpty()) LineNotes(line.editingNotes, Modifier.padding(top = 4.dp))
         LineRemedies(line.editingRemedies) { remedy ->
