@@ -24,6 +24,7 @@ concurrency:
 
 jobs:
   translations:
+    if: ${{ !contains(github.event.head_commit.message, 'only the keyboard') }}
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -46,8 +47,15 @@ jobs:
       - name: Open and close lines at many paces
         shell: bash
         run: bash .github/ios-checks/focus.sh 'iPhone 17e'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-focus
+          path: shots
+          retention-days: 3
 
   screens:
+    if: ${{ !contains(github.event.head_commit.message, 'only the keyboard') }}
     runs-on: xcode-27
     timeout-minutes: 60
     strategy:

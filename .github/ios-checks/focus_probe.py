@@ -1,6 +1,5 @@
-"""Adds to the sources of this checkout a probe that opens and closes lines at many paces, and counts those left without
-the keyboard: with the former way to take the focus, then with the new one."""
-import re
+"""Adds to the sources of this checkout a probe that opens and closes the first line of an empty sheet, in several
+variants, counts the openings left without the keyboard, and describes the first of them."""
 
 def patch(path, pairs):
     text = open(path, encoding='utf-8').read()
@@ -9,88 +8,86 @@ def patch(path, pairs):
         text = text.replace(old, new)
     open(path, 'w', encoding='utf-8').write(text)
 
-TAKE = 'await focus.take(lineID)\n'
-BOTH = '''if FocusProbe.isOld {
-                    if focus.wrappedValue != lineID { focus.wrappedValue = lineID }
-                    try? await Task.sleep(for: .milliseconds(150))
-                } else {
-                    await focus.take(lineID)
-                }
-'''
 patch('EvalApp/FormulaInput.swift', [
-    (TAKE, BOTH),
-    ('if wrappedValue != lineID { wrappedValue = lineID }\n            try? await',
-     'if wrappedValue != lineID { wrappedValue = lineID; FocusProbe.asks += 1 }\n            try? await'),
+    ('''            if Task.isCancelled || wrappedValue == lineID { return }
+        }
+''', '''            if Task.isCancelled { return }
+            if wrappedValue == lineID { break }
+        }
+        guard FocusProbe.variant == "toggle" else { return }
+        for _ in 0..<3 where !FocusProbe.hasResponder {
+            FocusProbe.toggles += 1
+            FocusProbe.isToggling = true
+            wrappedValue = nil
+            try? await Task.sleep(for: .milliseconds(50))
+            wrappedValue = lineID
+            try? await Task.sleep(for: .milliseconds(50))
+            FocusProbe.isToggling = false
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+'''),
 ])
-patch('EvalApp/MathEditorView.swift', [(TAKE, BOTH)])
 patch('EvalApp/NotebookView.swift', [
-    ('import SwiftUI\n', 'import SwiftUI\nimport UIKit\n'),
+    ('''                }
+            }
+            .warmPage()
+''', '''                }
+            }
+            .id(FocusProbe.variant == "fresh" ? emptiness : 0)
+            .onChange(of: isEmpty) { if isEmpty { emptiness += 1 } }
+            .warmPage()
+'''),
+    ('    @State private var canRedo = false\n', '    @State private var canRedo = false\n    @State private var emptiness = 0\n'),
+    ('                withAnimation { proxy.scrollTo(lineID, anchor: UnitPoint(x: 0.5, y: 0.6)) }\n',
+     '                if FocusProbe.variant != "noscroll" { withAnimation { proxy.scrollTo(lineID, anchor: UnitPoint(x: 0.5, y: 0.6)) } }\n'),
+    ('    private func focusDidChange(from old: UUID?, to new: UUID?) {\n',
+     '    private func focusDidChange(from old: UUID?, to new: UUID?) {\n        if FocusProbe.isToggling { return }\n'),
     ('        .onDisappear { finishEditing() }\n', '        .onDisappear { finishEditing() }\n        .task { await probeFocus() }\n'),
     ('    /// The keyboard bar of the edited line.\n', '''    private func probeFocus() async {
         guard ProcessInfo.processInfo.arguments.contains("-probeFocus") else { return }
         let start = Date()
         func wait(_ milliseconds: Int) async { if milliseconds > 0 { try? await Task.sleep(for: .milliseconds(milliseconds)) } }
-        func hasResponder() -> Bool {
-            func find(_ view: UIView) -> Bool { view.isFirstResponder || view.subviews.contains { find($0) } }
-            return UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\\.windows).contains { find($0) }
-        }
-        func state() -> String {
-            guard let editing else { return "closed at once" }
-            let value = focusedLineID == nil ? "nil" : focusedLineID == editing.lineID ? "kept" : "other"
-            if hasResponder() { return value == "kept" ? "ok" : "keyboard, but the value is \\(value)" }
-            return "NO KEYBOARD, value \\(value)"
+        func stilly(_ action: () -> Void) {
+            guard FocusProbe.variant == "still" else { return action() }
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction, action)
         }
         await wait(3_000)
-        for mode in [FormulaInputMode.text, .math] {
+        for (mode, variant) in [(FormulaInputMode.text, "old"), (.text, "new"), (.text, "fresh"), (.text, "still"), (.text, "noscroll"),
+                                (.text, "toggle"), (.math, "new"), (.math, "fresh"), (.math, "toggle")] {
             inputMode = mode
-            for isOld in [true, false] {
-                FocusProbe.isOld = isOld
-                let name = "\\(mode == .text ? "text" : "math") \\(isOld ? "old" : "new")"
-                var counts: [String: Int] = [:]
-                func note(_ scenario: String, _ pause: Int) {
-                    let result = state()
-                    counts["\\(scenario): \\(result)\\(FocusProbe.asks > 1 ? " after \\(FocusProbe.asks) requests" : "")", default: 0] += 1
-                    if result != "ok" { FocusProbe.log("  \\(name), \\(scenario), \\(pause) ms: \\(result)") }
-                    FocusProbe.asks = 0
+            FocusProbe.variant = variant
+            let name = "\\(mode == .text ? "text" : "math") \\(variant)"
+            var results = "", described = false
+            for index in 0..<16 {
+                stilly { newLine() }
+                await wait(1_100)
+                let value = focusedLineID == nil ? "nil" : focusedLineID == editing?.lineID ? "kept" : "other"
+                if editing == nil { results += "c" } else if FocusProbe.hasResponder { results += value == "kept" ? "." : "v" } else {
+                    results += value == "nil" ? "N" : "K"
+                    if !described {
+                        described = true
+                        FocusProbe.log("  \\(name), opening \\(index), no keyboard, value \\(value)")
+                        FocusProbe.describe()
+                        FocusProbe.log("SHOT \\(name)")
+                        await wait(3_000)
+                        FocusProbe.log("  the field asked directly: \\(FocusProbe.askDirectly())")
+                        await wait(500)
+                        FocusProbe.describe()
+                    }
                 }
-                let pauses = [0, 10, 30, 60, 100, 150, 200, 250, 300, 350, 400, 500, 700]
-                for pause in pauses + pauses {
-                    newLine()
-                    await wait(1_050)
-                    note("empty sheet", pause)
-                    focusedLineID = nil
-                    await wait(pause)
-                    if editing != nil { finishEditing() }
-                }
-                await wait(500)
-                notebook.appendLines(["x = 1", "y = 2", "z = x + y ="], undoManager: undoManager)
-                await wait(500)
-                for (index, pause) in pauses.enumerated() {
-                    // From a line straight to another one, then after « Terminé ».
-                    startEditing(notebook.formulaLines[index % 3].id)
-                    await wait(1_050)
-                    note("after Terminé", pause)
-                    startEditing(notebook.formulaLines[(index + 1) % 3].id)
-                    await wait(1_050)
-                    note("line to line", pause)
-                    focusedLineID = nil
-                    await wait(pause)
-                    if editing != nil { finishEditing() }
-                }
-                await wait(500)
-                newLine()
-                await wait(1_050)
-                for pause in pauses where editing != nil {
-                    let id = editing!.lineID
-                    breakLine("a = 1\\n", lineID: id)
-                    await wait(1_050)
-                    note("Return", pause)
-                }
-                closeEditedLine()
-                notebook.clear(undoManager: undoManager)
-                await wait(500)
-                for (what, count) in counts.sorted(by: { $0.key < $1.key }) { FocusProbe.log("\\(name) | \\(what) | \\(count)") }
+                focusedLineID = nil
+                await wait([100, 300, 600, 900][index % 4])
+                stilly { if editing != nil { finishEditing() } }
             }
+            FocusProbe.log("\\(name) | \\(results) | \\(FocusProbe.toggles) toggles")
+            FocusProbe.toggles = 0
+            await wait(500)
+            notebook.appendLines(["x = 1", "y = 2", "z = x + y ="], undoManager: undoManager)
+            await wait(800)
+            notebook.clear(undoManager: undoManager)
+            await wait(800)
         }
         FocusProbe.log("PROBE end after \\(Int(Date().timeIntervalSince(start))) s")
     }
@@ -100,10 +97,37 @@ patch('EvalApp/NotebookView.swift', [
 ])
 with open('EvalApp/FormulaInput.swift', 'a', encoding='utf-8') as file:
     file.write('''
+import UIKit
+
 @MainActor
 enum FocusProbe {
-    static var isOld = false
-    static var asks = 0
+    static var variant = "new"
+    static var isToggling = false
+    static var toggles = 0
+    static var windows: [UIWindow] { UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\\.windows) }
+    static func views(where test: (UIView) -> Bool) -> [UIView] {
+        var found: [UIView] = [], pending: [UIView] = windows
+        while let view = pending.popLast() {
+            if test(view) { found.append(view) }
+            pending += view.subviews
+        }
+        return found
+    }
+    static var hasResponder: Bool { !views { $0.isFirstResponder }.isEmpty }
+    static var fields: [UIView] { views { $0 is UITextField || $0 is UITextView } }
+    static func describe() {
+        for window in windows { log("    window \\(type(of: window)) key \\(window.isKeyWindow) hidden \\(window.isHidden) \\(window.bounds)") }
+        for case let list as UICollectionView in views(where: { $0 is UICollectionView }) {
+            log("    list offset \\(list.contentOffset) insets \\(list.adjustedContentInset) size \\(list.contentSize) bounds \\(list.bounds) visible \\(list.visibleCells.count) updates \\(list.hasUncommittedUpdates)")
+            for cell in list.subviews where cell is UICollectionViewCell {
+                log("      cell \\(cell.frame) hidden \\(cell.isHidden) alpha \\(cell.alpha) fields \\(fields.filter { $0.isDescendant(of: cell) }.count)")
+            }
+        }
+        for field in fields {
+            log("    field \\(type(of: field)) \\(field.convert(field.bounds, to: nil)) can \\(field.canBecomeFirstResponder) is \\(field.isFirstResponder) interaction \\(field.isUserInteractionEnabled) enabled \\((field as? UITextField)?.isEnabled ?? (field as? UITextView)?.isEditable ?? false)")
+        }
+    }
+    static func askDirectly() -> String { fields.map { "\\($0.becomeFirstResponder())" }.joined(separator: " ") }
     static func log(_ line: String) {
         let url = URL.libraryDirectory.appending(path: "focus.log")
         let text = ((try? String(contentsOf: url, encoding: .utf8)) ?? "") + line + "\\n"
