@@ -511,6 +511,11 @@ extension BridgeTests {
             #expect(source == "v = (d/t)²")
         }
 
+        @Test func theEditedFormulaIsSaidWithItsValue() {
+            #expect(MathLineEditor(source: "").spokenFormula == "Ligne vide")
+            #expect(MathLineEditor(source: "m = 80 kg").spokenFormula == "m égale 80 kilogrammes")
+        }
+
         @Test func aRootsRadicandIsItsSecondSlot() {
             let editor = MathLineEditor(source: "")
             editor.key("root")

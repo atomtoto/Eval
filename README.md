@@ -146,7 +146,7 @@ L’interface est construite avec les composants système, ce qui donne accès �
 ## Syntaxe
 
 - Opérateurs : `+`, `-`, `*`, `/`, `^`, ainsi que `−`, `×`, `÷`, `·` et les exposants Unicode (`²`, `³`, `⁻¹`…). Les puissances sont associatives à droite : `2^3^2` vaut 512 ; `-2^2` vaut −4.
-- Parenthèses et multiplication implicite : `2a`, `3(a+1)`, `2π√3`. `√2 m` se lit `(√2) · m`.
+- Parenthèses et multiplication implicite : `2a`, `3(a+1)`, `2πr`, `2π√3`. `√2 m` se lit `(√2) · m`. Une division ne porte que sur le facteur qui la suit : `h/2pi` vaut `(h/2) · pi`, et une note propose `h/(2pi)`.
 - Commentaires avec `#` ou `//`, en début ou en fin de ligne.
 - Les symboles respectent la casse : `g` et `G` sont différents. Les noms de variables peuvent comporter des lettres, des chiffres et `_`, sans commencer par un chiffre. Un nom de fonction reste utilisable comme variable (`max = 10 m`) : c’est un appel seulement quand il est suivi de `(`, comme dans `max(a; b)`.
 - Unités SI de base et dérivées, préfixes SI, `min`, `h`, `L`, `bar`, `eV`, `rad`, `deg`, et les unités ci-dessous. Une durée ou une longueur composée s’additionne : `1 h 30 min`, `1h30`, `5 m 20 cm`.
@@ -208,7 +208,7 @@ Les chaînes d’unités compactes `72km/h` et `3g/cm³` sont lues comme des uni
 
 ### Distinguer unités et variables
 
-Un espace entre un nombre et un symbole connu d’unité force l’unité : `5 m` est une longueur même si `m = 80 kg` représente une masse ailleurs. Sans cet espace, `2m` utilise la variable déclarée ; à défaut, les constantes puis les unités sont recherchées.
+Un espace entre un nombre et un symbole connu d’unité force l’unité : `5 m` est une longueur même si `m = 80 kg` représente une masse ailleurs. Sans cet espace, `2m` utilise la variable déclarée ; à défaut, les constantes puis les unités sont recherchées. Une unité ainsi trouvée reste avec son nombre : `12V/4A` vaut **3 Ω**, mais `1/2kg` vaut **0,5 kg**.
 
 Les opérateurs **sans espaces** prolongent le suffixe d’unités : `2 kg*m/s²` est une force. Les opérateurs **avec espaces** reviennent au calcul sur les variables : `2 m/s² * m`, avec `m = 3 kg`, donne **6 N**. Pour une formule, utiliser explicitement `*` entre les variables.
 
@@ -233,7 +233,7 @@ x =
 
 La ligne `x =` affiche **(−1 ± √10)/3 ≈ 0,720759 ; −1,38743**. L’équation est une ligne avec `=` (dont le membre gauche n’est pas un simple nom) ou `==`. Le nom demandé ne doit pas être déclaré. Il peut être celui d’une unité (`P * V = n * R * T`, puis `T =`), mais pas d’une constante comme `g` : écrire alors `g = ?`. Seule une ligne `x =` (ou `x → unité`) en fait une inconnue, de sorte qu’une faute de frappe dans une relation reste signalée, avec le conseil d’ajouter `x =`.
 
-- **Polynômes** : l’équation est développée et réduite (les déclarations qui lisent l’inconnue sont remplacées par leur formule). Jusqu’au degré 2, les solutions s’affichent sous forme exacte, puis en décimales : `x^2 - 5x + 6 = 0` donne **2 ; 3**, `3x = 2` donne **2/3 ≈ 0,666667**, `x^3 = 2x` donne **0 ; ±√2 ≈ 0 ; 1,41421 ; −1,41421**. Au-delà, les racines rationnelles sont trouvées exactement et le reste numériquement. Une racine double est signalée (« Solution double. ») ; sans solution réelle, les solutions complexes sont données (`3x^2 + 2x + 1 = 0` : « x = (−1 ± i√2)/3 »). La forme exacte suppose des coefficients sans dimension et de petites fractions ; sinon les solutions sont numériques.
+- **Polynômes** : l’équation est développée et réduite (les déclarations qui lisent l’inconnue sont remplacées par leur formule). Jusqu’au degré 2, les solutions s’affichent sous forme exacte, puis en décimales : `x^2 - 5x + 6 = 0` donne **2 ; 3**, `3x = 2` donne **2/3 ≈ 0,666667**, `x^3 = 2x` donne **0 ; ±√2 ≈ 0 ; 1,41421 ; −1,41421**. L’inconnue peut être au dénominateur : `d/t = 90 km/h`. Au-delà, les racines rationnelles sont trouvées exactement et le reste numériquement. Une racine double est signalée (« Solution double. ») ; sans solution réelle, les solutions complexes sont données (`3x^2 + 2x + 1 = 0` : « x = (−1 ± i√2)/3 »). La forme exacte suppose des coefficients sans dimension et de petites fractions ; sinon les solutions sont numériques.
 - **Unités** : la dimension de l’inconnue se déduit de l’équation. Avec `m = 80 kg` et `1000 J = 0,5 * m * v^2`, `v =` affiche **−5 m·s⁻¹ ; 5 m·s⁻¹**, et `v → km/h =` les montre en km/h.
 - **Autres équations** : `exp(x) = 2` ou `2 s = 2 * pi * sqrt(d / g)` sont résolues numériquement (balayage de 10⁻¹² à 10¹² aux deux signes, puis méthode de Brent), et toutes les solutions trouvées sont listées, six au plus.
 - Les autres lignes qui utilisent l’inconnue prennent la plus petite solution positive (sinon la plus proche de zéro), ce qu’une note rappelle. Une seule équation doit contenir l’inconnue, et une seule inconnue par équation ; sinon un message l’explique. Une équation vraie pour toute valeur, ou qui ne dépend plus de l’inconnue une fois simplifiée, est signalée.

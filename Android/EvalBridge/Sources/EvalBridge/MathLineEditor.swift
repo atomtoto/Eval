@@ -22,11 +22,13 @@ public struct MathEditItem: Hashable, Sendable {
 /// a slot index from the outer row inward, and an offset in the innermost row.
 public final class MathLineEditor {
     private var state: MathEditorState
+    private let names: SheetNames
 
     /// A note alone on its line is edited as plain symbols, like the rest of a line.
     /// `names` are those of the sheet, whose functions keep their parentheses.
     public init(source: String, names: DeclaredNames? = nil) {
-        let state = MathEditorState(source: source, names: names?.names ?? SheetNames())
+        self.names = names?.names ?? SheetNames()
+        let state = MathEditorState(source: source, names: self.names)
         self.state = state.root.isEmpty && !state.comment.isEmpty ? MathEditorState(root: MathRow(text: state.comment)) : state
     }
 
@@ -91,6 +93,13 @@ public final class MathLineEditor {
             index += 2
         }
         return state.setCursor(MathCursor(path: steps, offset: offset))
+    }
+
+    /// The formula as VoiceOver says it on iOS, rather than « Valeur de m » as when the line is at rest.
+    public var spokenFormula: String {
+        let text = state.source
+        if text.trimmingCharacters(in: .whitespaces).isEmpty { return localized("Ligne vide", en: "Empty line", es: "Línea vacía") }
+        return MathSpeech.description(text, names: names) ?? text
     }
 
     /// Where the cursor is, as VoiceOver says it on iOS: « Au dénominateur », « Fin de ligne »…

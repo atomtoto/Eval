@@ -85,6 +85,7 @@ fun MathEditedLine(line: LineState, names: DeclaredNames?, viewModel: SheetViewM
     val keyboard = LocalSoftwareKeyboardController.current
     val tree = remember(editor, revision) { editor.tree() }
     val cursor = remember(editor, revision) { editor.cursor() }
+    val spokenFormula = remember(editor, revision) { editor.spokenFormula }
 
     fun changed(writes: Boolean) {
         if (writes) viewModel.updateEditedLine(editor.source)
@@ -154,7 +155,7 @@ fun MathEditedLine(line: LineState, names: DeclaredNames?, viewModel: SheetViewM
                 .pointerInput(Unit) { detectTapGestures { place(EditCursor(emptyList(), editor.tree().items.size)) } }
                 .padding(horizontal = 12.dp, vertical = 6.dp)
                 .semantics {
-                    contentDescription = line.accessibilityLabel
+                    contentDescription = spokenFormula
                     stateDescription = editor.cursorDescription
                     onClick { place(editor.cursor()); true }
                     customActions = customActionLabels.map { (key, label) ->
