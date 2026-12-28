@@ -498,6 +498,20 @@ def quick_returns():
             if pause == 0.4: check(new == typed, "nothing lost, " + name, stops=False)
 
 
+def errors_elsewhere():
+    """A second v puts errors under the lines above the one being typed: it stays in sight."""
+    start([ENERGY])
+    tap(L("add_line"))
+    time.sleep(1.5)
+    type_text("v = 10 m/s")
+    time.sleep(2)
+    shot("c70 errors under other lines")
+    field, bar = find(kind="EditText"), find(L("done"))
+    print("   field", field and field.bounds, "bar", bar and bar.bounds)
+    check(field is not None and bar is not None and field.bounds[3] <= bar.bounds[1], "the line typed stays in sight", stops=False)
+    check(keyboard_is_shown(), "with its keyboard")
+
+
 def edited_formula(text):
     """The frame of the line edited in mathematical notation: the other lines take a long press."""
     return check_there(next((n for n in screen() if text in n.description and not n.long_clickable), None), "the edited formula")
@@ -776,7 +790,7 @@ GROUPS = {
     "turns": [turns],
     "a": [first_launch, delete_the_open_sheet, swipe_a_sheet, long_list, unreadable],
     "b": [references, text_editor, plots],
-    "c": [ruler, corrections, add_button, empty_sheet, scanner, math_input, quick_returns],
+    "c": [ruler, corrections, add_button, empty_sheet, scanner, math_input, quick_returns, errors_elsewhere],
     "d": [help_topics, settings, in_english, in_spanish, in_german, another_language_while_open],
     "e": [dark, large_text, landscape, tablet],
     "oldest": [android_9],

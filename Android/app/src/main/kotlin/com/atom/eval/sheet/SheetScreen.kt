@@ -4,6 +4,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -157,6 +158,12 @@ fun SheetScreen(
     LaunchedEffect(state.editingLineId, state.revealRequestId) {
         val lineId = state.editingLineId ?: state.revealLineId ?: return@LaunchedEffect
         val index = state.lines.indexOfFirst { it.id == lineId }
+        if (index >= 0) listState.reveal(firstLineItem + index)
+    }
+    // The errors that come under other lines while one is typed push it down: it comes back.
+    val messages = remember(state.lines) { state.lines.map { line -> if (line.isEditing) emptyList() else line.notes.map { it.text } } }
+    LaunchedEffect(messages) {
+        val index = state.lines.indexOfFirst { it.isEditing }
         if (index >= 0) listState.reveal(firstLineItem + index)
     }
     // The line of an open ruler stays in view above it.
@@ -529,8 +536,11 @@ private suspend fun LazyListState.reveal(index: Int) {
     // Once the lines have moved, and the ruler has taken its room.
     withFrameNanos {}
     val shown = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
-    if (shown == null || shown.offset < 0 || shown.offset + shown.size > layoutInfo.viewportEndOffset) {
-        animateScrollToItem(index)
+    val hidden = shown?.let { it.offset + it.size - layoutInfo.viewportEndOffset } ?: 0
+    when {
+        shown == null || shown.offset < 0 || hidden > shown.offset -> animateScrollToItem(index)
+        // The lines above stay in sight.
+        hidden > 0 -> animateScrollBy(hidden.toFloat())
     }
 }
 

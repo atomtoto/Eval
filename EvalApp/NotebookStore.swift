@@ -84,6 +84,9 @@ final class NotebookStore {
     private(set) var names = SheetNames()
     /// True while a message shown in the sheet names another line by its number.
     private(set) var citesLines = false
+    /// Changes with what is said under the lines that are not edited, which moves the edited one.
+    private(set) var messagesRevision = 0
+    @ObservationIgnored private var messages: [UUID: [String?]] = [:]
     /// Asks the sheet view to scroll to a line.
     private(set) var revealRequest: RevealRequest?
     /// The line that a message led to, set apart for a moment.
@@ -742,6 +745,11 @@ final class NotebookStore {
         hasEvaluation = true
         refreshCitations()
         refreshPreview()
+        let messages = resultsByLineID.filter { !editingLineIDs.contains($0.key) }.mapValues { [$0.message, $0.advice?.text] }
+        if self.messages != messages {
+            self.messages = messages
+            messagesRevision += 1
+        }
         // An evaluation that a newer edit already supersedes stays silent.
         if announcesNextEvaluation && pendingSnapshot == nil {
             announcesNextEvaluation = false

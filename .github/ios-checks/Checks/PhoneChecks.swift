@@ -367,6 +367,11 @@ final class PhoneChecks: Checks {
             Thread.sleep(forTimeInterval: 2)
             shot("F0 numbers while typing, \(mode)\(isLarge ? ", large" : "")")
             check(app.keyboards.firstMatch.exists && button("Terminé").exists, "the keyboard stays when the numbers come")
+            if mode == "text" {
+                let field = [app.textViews.firstMatch, app.textFields.firstMatch].first { $0.exists } ?? app.textViews.firstMatch
+                print("CHECK field", field.frame, "bar", button("Terminé").frame)
+                check(field.frame.maxY <= button("Terminé").frame.minY + 8 && field.frame.minY > 100, "the line typed stays in sight")
+            }
             app.typeText("0")
             tap(button("Terminé"), "Terminé")
             Thread.sleep(forTimeInterval: 2)

@@ -103,12 +103,10 @@ struct NotebookView: View {
                 withAnimation { proxy.scrollTo(request.lineID, anchor: .center) }
             }
             .task(id: editing?.id) { await giveKeyboard(scrollingWith: proxy) }
-            .task(id: focusedLineID) {
-                // Once the keyboard is up, the edited line moves into view above it.
-                guard let lineID = focusedLineID else { return }
-                do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
-                withAnimation { proxy.scrollTo(lineID, anchor: UnitPoint(x: 0.5, y: 0.6)) }
-            }
+            // Once the keyboard is up, the edited line moves into view above it.
+            .task(id: focusedLineID) { await showEditedLine(scrollingWith: proxy, after: .milliseconds(350)) }
+            // The errors that come under other lines while it is typed push it down: it comes back.
+            .task(id: notebook.messagesRevision) { await showEditedLine(scrollingWith: proxy, after: .milliseconds(100)) }
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
@@ -280,6 +278,12 @@ struct NotebookView: View {
         if let new, editing?.lineID != new {
             startEditing(new)
         }
+    }
+
+    private func showEditedLine(scrollingWith proxy: ScrollViewProxy, after delay: Duration) async {
+        guard let lineID = focusedLineID else { return }
+        do { try await Task.sleep(for: delay) } catch { return }
+        withAnimation { proxy.scrollTo(lineID, anchor: UnitPoint(x: 0.5, y: 0.6)) }
     }
 
     /// Keeps the keyboard on the line just opened. Its field asks for it when it appears, but it may lose it
