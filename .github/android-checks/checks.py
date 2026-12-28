@@ -453,6 +453,8 @@ def math_input():
     tap(L("done"))
     saved("the long formula is saved", lambda s: "15" in s["Lectures"].splitlines()[-1])
     # Beside a formula, the cursor goes to its end.
+    scroll(down=False)
+    scroll(down=False)
     tap_at(*lines()[0].center)
     appears(L("key_equal"), "the first line is edited")
     key("MOVE_HOME")
@@ -701,7 +703,7 @@ def turns():
     check(lost == 0, f"the keyboard follows the turns, {lost} lost of 32", stops=False)
     type_text("Essai")
     tap(L("rename"))
-    appears("Essai", "the sheet is renamed")
+    saved("the sheet is renamed", lambda s: any(title.endswith("Essai") for title in s))
 
 
 def turned(what, begin, turns=14):

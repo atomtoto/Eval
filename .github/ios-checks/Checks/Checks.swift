@@ -135,10 +135,12 @@ class Checks: XCTestCase {
 
     /// Opens a line for editing. The simulator loses a touch now and then: the line is touched again.
     func edit(_ index: Int) {
-        line(index).tap()
+        // The start of the formula: its value opens a menu.
+        let start = line(index).coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
+        start.tap()
         if !app.keyboards.firstMatch.waitForExistence(timeout: 6) {
             print("CHECK again line \(index)")
-            line(index).tap()
+            start.tap()
         }
         appears(app.keyboards.firstMatch, "the keyboard")
     }
