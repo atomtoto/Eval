@@ -1,0 +1,46 @@
+diff --git a/EvalApp/NotebookStore.swift b/EvalApp/NotebookStore.swift
+index b5a7175..52556f2 100644
+--- a/EvalApp/NotebookStore.swift
++++ b/EvalApp/NotebookStore.swift
+@@ -510,9 +510,11 @@ final class NotebookStore {
+     private func registerUndo(restoring before: SheetState, named name: LocalizedStringResource, undoManager: UndoManager?) {
+         guard let undoManager, before != state else { return }
+         // Two changes of one event are two steps, as when deleting a line validates the edited one:
+-        // the group that the event opened for the first one ends here.
+-        if undoManager.groupsByEvent, undoManager.groupingLevel == 1, !undoManager.isUndoing, !undoManager.isRedoing {
+-            undoManager.endUndoGrouping()
++        // each has a group of its own, rather than that of the event.
++        let isOwnStep = undoManager.groupsByEvent && undoManager.groupingLevel == 0 && !undoManager.isUndoing && !undoManager.isRedoing
++        if isOwnStep {
++            undoManager.groupsByEvent = false
++            undoManager.beginUndoGrouping()
+         }
+         let after = state
+         undoManager.registerUndo(withTarget: self) { target in
+@@ -521,6 +523,10 @@ final class NotebookStore {
+             }
+         }
+         undoManager.setActionName(String(localized: name))
++        if isOwnStep {
++            undoManager.endUndoGrouping()
++            undoManager.groupsByEvent = true
++        }
+     }
+ 
+     /// Returns to an earlier state. The undo manager registers the opposite
+diff --git a/EvalApp/NotebookView.swift b/EvalApp/NotebookView.swift
+index 1654898..466fe7a 100644
+--- a/EvalApp/NotebookView.swift
++++ b/EvalApp/NotebookView.swift
+@@ -187,7 +187,10 @@ struct NotebookView: View {
+             }
+         }
+         .onDisappear { finishEditing() }
+-        .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidCloseUndoGroup)) { _ in refreshUndoState() }
++        .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidCloseUndoGroup)) { _ in
++            // A step closes its group while the list is still deleting its line: the buttons follow just after.
++            Task { refreshUndoState() }
++        }
+         .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidUndoChange)) { _ in refreshUndoState() }
+         .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidRedoChange)) { _ in refreshUndoState() }
+     }

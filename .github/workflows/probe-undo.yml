@@ -1,0 +1,60 @@
+name: Probe undo
+
+# Why the app closes when a line is deleted while another one is edited, and whether a patch cures it.
+on:
+  push:
+    branches: [claude/clever-gates-mae7w7]
+    paths:
+      - '.github/probe/**'
+      - '.github/workflows/probe-undo.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probe-undo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  manager:
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Try Apple's undo manager
+        shell: bash
+        run: |
+          set +e
+          swiftc .github/probe/undo.swift -o undo || exit 1
+          for variant in plain end own; do ./undo $variant 2>&1 | cut -c1-300 | head -60; echo "$variant: ${PIPESTATUS[0]}"; done
+
+  app:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [now, explicit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - if: matrix.variant != 'now'
+        run: git apply ".github/probe/${{ matrix.variant }}.patch"
+      - name: Delete a line while another one is edited
+        shell: bash
+        run: |
+          set +e
+          bash .github/ios-checks/run.sh 'iPhone 17e' PhoneChecks/test15UndoAfterAnActionWhileEditing
+          status=$?
+          mkdir -p shots
+          for report in ~/Library/Logs/DiagnosticReports/Eval*.ips; do
+            [ -f "$report" ] || continue
+            cp "$report" shots/
+            python3 .github/probe/crash.py "$report"
+          done
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe-${{ matrix.variant }}
+          path: shots
+          retention-days: 3
