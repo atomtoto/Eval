@@ -645,15 +645,19 @@ enum MathSerialization {
     static func text(of row: MathRow) -> String {
         var output = ""
         let items = row.items
-        // Where each item starts in `output`, to parenthesize the base of a second exponent.
-        let tracksStarts = items.indices.dropFirst().contains { index in
-            if case .superscript = items[index], case .superscript = items[index - 1] { true } else { false }
+        // The second exponent of x, ^2, ^3 and the factorial of 3, ^n, ! apply to the whole power before them.
+        func followsPower(_ index: Int) -> Bool {
+            guard index > 0, case .superscript = items[index - 1] else { return false }
+            if case .superscript = items[index] { return true }
+            return items[index] == .symbol("!")
         }
+        // Where each item starts in `output`, to parenthesize the base of a second exponent.
+        let tracksStarts = items.indices.contains(where: followsPower)
         var starts: [Int] = []
         for (index, item) in items.enumerated() {
             if tracksStarts { starts.append(output.count) }
-            if case .superscript = item, index > 0, case .superscript = items[index - 1] {
-                // x, ^2, ^3 is (x²)³; the text x²^3 would read x^(2³).
+            // The text x²^3 would read x^(2³), and 3^n! would read 3^(n!), but 3²! is (3²)!.
+            if followsPower(index), item != .symbol("!") || superscriptCharacters[output.last ?? " "] == nil {
                 let start = MathEditorState.operandStart(in: items, before: index)
                 if start < index {
                     output.insert("(", at: output.index(output.startIndex, offsetBy: starts[start]))
@@ -701,7 +705,7 @@ enum MathSerialization {
         let touchesDigits = output.last.map { superscriptCharacters[$0] != nil } ?? false
             || next.first.map { if case .symbol(let character) = $0 { character.isNumber || character == "." || character == "," } else { false } } ?? false
         if isInteger, !touchesDigits { return String(digits) }
-        let operatorFollows = next.first.map { if case .symbol(let character) = $0 { character.isWhitespace || operators.contains(character) || ")|".contains(character) } else { false } } ?? true
+        let operatorFollows = next.first.map { if case .symbol(let character) = $0 { character.isWhitespace || operators.contains(character) || ")|!".contains(character) } else { false } } ?? true
         if operatorFollows, ExpressionParser.isSingleOperand(text) { return "^" + text }
         return "^(" + text + ")"
     }

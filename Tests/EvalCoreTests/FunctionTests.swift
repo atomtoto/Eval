@@ -200,6 +200,12 @@ final class FunctionTests: XCTestCase {
         XCTAssertEqual(try quantity("(2+1)!").value, 6)
         XCTAssertEqual(try quantity("n = 4\nn!", 1).value, 24)
         XCTAssertEqual(try quantity("3!!").value, 720)
+        // After a superscript, the factorial is that of the whole power.
+        for source in ["3²!", "3² !", "(3²)!"] { XCTAssertEqual(try quantity(source).value, 362_880, source) }
+        XCTAssertEqual(try quantity("3!²").value, 36)
+        XCTAssertEqual(try quantity("2²!^2").value, 576)
+        XCTAssertEqual(try quantity("n = 2\n4 n²! - 1", 1).value, 95)
+        XCTAssertEqual(try quantity("16 * 2⁻¹ * 2²!").value, 192)
         XCTAssertEqual(try quantity("170!").value, 7.257415615307994e306, accuracy: 1e292)
         let domain = "La factorielle nécessite un entier sans dimension compris entre 0 et 170."
         for source in ["171!", "2,5!", "(2 m)!", "(-1)!"] { XCTAssertEqual(message(source), domain, source) }

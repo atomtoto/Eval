@@ -37,7 +37,7 @@ final class MathEditingTests: XCTestCase {
         "v = ? m/s", "w = ? m/s", "m * v == 400 kg*m/s", "a + b == 7",
         "√2 m", "√(2) m", "√x", "√x²", "sqrt(x)²", "sqrt(a² + b²)", "2√a", "a√b", "√(a/b)", "√a/b",
         "-5", "-a/b", "- a / b", "-(a + b)/c_1", "a * -b/x", "2,5 / 0,5", "1,5e3/3", "0.5 * a",
-        "a² + b²", "x²/2", "-x²/2", "x²³", "n!/2", "(n+1)!/n", "sin(θ)/cos(θ)", "sin(θ)²", "y/2 m", "1/2 m",
+        "a² + b²", "x²/2", "-x²/2", "x²³", "n!/2", "(n+1)!/n", "2²!/3", "x²!²", "sin(θ)/cos(θ)", "sin(θ)²", "y/2 m", "1/2 m",
         "y / t / 2", "y / 2 t", "2 x/a", "a*b/c_1", "a b/c_1", "(a + b)/(a - b)", "π/2", "100 %",
         "a/b²", "a/(b²)", "(a/b)/c_1", "y/(t*2)²", "exp(-(t/tau)²)", "abs(-a)/a",
         "F = m * a", "p = m * v", "p", "q = a/b + b/a", "r = root(x; 3) + cbrt(a)",
@@ -320,6 +320,14 @@ final class MathEditingTests: XCTestCase {
         XCTAssertEqual(state.source, "(x²)³")
         XCTAssertEqual(lastLine(state.source).value, 64)
         XCTAssertEqual(MathEditorState(source: state.source).source, "(x²)³")
+        // Typing x, ^, a, →, ! writes the factorial of the power, as it is drawn: a is 3.
+        state = MathEditorState(source: "x")
+        state.insertPower(); state.insert("a"); state.moveRight()
+        state.insert("!")
+        XCTAssertEqual(state.source, "(x^a)!")
+        XCTAssertEqual(lastLine(state.source).value, 40_320)
+        XCTAssertEqual(typed("x²!").source, "x²!")
+        XCTAssertEqual(lastLine("x²!").value, 24)
         XCTAssertEqual(typed("x²³").source, "x²³")
         XCTAssertEqual(lastLine(typed("(a + x)²").source).value, 25)
 

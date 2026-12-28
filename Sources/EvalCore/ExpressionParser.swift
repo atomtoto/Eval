@@ -382,15 +382,17 @@ struct ExpressionParser {
     @inline(never)
     private mutating func parsePower(of operand: Expression, from start: Int, allowUnitSuffix: Bool) throws -> Expression {
         var expression = operand
-        while current == .factorial {
-            advance()
-            expression = .factorial(expression)
-        }
-        if current == .power {
+        // 3²! is the factorial of 9, written after the exponent, whereas 3^2! is 3^(2!).
+        let isSuperscript = start > 0 && tokens[start - 1].kind == .power && tokens[start - 1].end == tokens[start - 1].start
+        while current == .power || current == .factorial && !isSuperscript {
             let operatorPosition = position
             advance()
-            expression = .binary(.power, expression, try parseUnary(allowUnitSuffix: false))
-            record(.power, from: start, at: operatorPosition)
+            if tokens[operatorPosition].kind == .factorial {
+                expression = .factorial(expression)
+            } else {
+                expression = .binary(.power, expression, try parseUnary(allowUnitSuffix: false))
+                record(.power, from: start, at: operatorPosition)
+            }
         }
         return try parseUnitSuffix(expression, from: start, allowUnitSuffix: allowUnitSuffix)
     }
