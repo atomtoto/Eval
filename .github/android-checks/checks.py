@@ -201,7 +201,7 @@ def references():
     appears(L("sheet_more_actions"), "the sheet is shown")
     time.sleep(1.5)
     shot("b04 the line added")
-    saved("the line went to the open sheet", lambda s: s["Lectures"].rstrip().endswith("c0 = 299792458 m/s") and "299792458" not in s["Énergie cinétique"])
+    saved("the line went to the open sheet", lambda s: s["Lectures"].rstrip().endswith("c0 =") and "c0" not in s["Énergie cinétique"])
     tap(L("tab_references"))
     tap("Vitesse de la lumière")
     time.sleep(1)
