@@ -136,6 +136,19 @@ final class SheetStorageTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: newer.path))
     }
 
+    func testAnAbsurdDateBecomesOneThatCanBeShown() throws {
+        let sheet = SheetRecord(source: "x = 1", createdAt: now)
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(sheet)) as? [String: Any])
+        json["createdAt"] = 1e300
+        json["modifiedAt"] = -1e300
+        let read = try JSONDecoder().decode(SheetRecord.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertEqual(read.source, "x = 1")
+        for date in [read.createdAt, read.modifiedAt] {
+            XCTAssertLessThanOrEqual(abs(date.timeIntervalSince1970), 100_000_000_000)
+        }
+        XCTAssertEqual(try JSONDecoder().decode(SheetRecord.self, from: JSONEncoder().encode(sheet)), sheet)
+    }
+
     // MARK: Writes that fail
 
     func testASheetWhoseWriteFailsWaitsForAnotherAttempt() {

@@ -228,8 +228,8 @@ public struct SheetRecord: Identifiable, Codable, Sendable, Equatable {
         automaticTitleAttempted = (try? values.decodeIfPresent(Bool.self, forKey: .automaticTitleAttempted)) ?? false
         folder = (try? values.decodeIfPresent(String.self, forKey: .folder)) ?? nil
         source = try values.decode(String.self, forKey: .source)
-        createdAt = try values.decode(Date.self, forKey: .createdAt)
-        modifiedAt = try values.decodeIfPresent(Date.self, forKey: .modifiedAt) ?? createdAt
+        createdAt = Self.calendarDate(try values.decode(Date.self, forKey: .createdAt))
+        modifiedAt = try values.decodeIfPresent(Date.self, forKey: .modifiedAt).map(Self.calendarDate) ?? createdAt
         schemaVersion = try values.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
         var selection = try? values.decode(ResultSelection.self, forKey: .resultSelection)
         if schemaVersion < 2 {
@@ -249,6 +249,11 @@ public struct SheetRecord: Identifiable, Codable, Sendable, Equatable {
         let steps = (try? values.decode([String].self, forKey: .manualStepIDs)) ?? []
         manualStepIDs = Set(steps.compactMap(UUID.init(uuidString:)))
         normalize()
+    }
+
+    /// A damaged file may hold a date out of any calendar, which no view can show.
+    private static func calendarDate(_ date: Date) -> Date {
+        min(max(date, Date(timeIntervalSince1970: 0)), Date(timeIntervalSince1970: 100_000_000_000))
     }
 
     public func encode(to encoder: any Encoder) throws {
