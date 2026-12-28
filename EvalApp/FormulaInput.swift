@@ -127,9 +127,11 @@ struct LineTextField: View {
             .accessibilityLabel("Ligne en cours de modification")
             .accessibilityHint("La touche Retour valide la ligne et en crée une nouvelle en dessous.")
             .task(id: keyboard.sessionID) {
-                // The field takes the focus once it exists, then the caret goes to the end.
+                // The field takes the focus once it exists, then the caret goes to the end of a line
+                // opened again. In a new one it would jump back over what is typed meanwhile.
+                let opened = text
                 await focus.take(lineID)
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, !opened.isEmpty, text == opened else { return }
                 selection.placeCaretAtEnd(of: text)
             }
     }
