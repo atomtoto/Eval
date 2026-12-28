@@ -21,8 +21,9 @@ public struct UnitDefinition: Identifiable, Hashable, Sendable {
     public var symbol: String { UnitCatalog.localizedSymbol(id) }
 
     public var name: String {
-        guard let names = UnitCatalog.names[base] else { return frenchName }
-        return prefix == nil ? names.singular : prefixName + names.singular.lowercased()
+        let names = UnitCatalog.names[base]
+        let name = names.map { prefix == nil ? $0.singular : prefixName + $0.singular.lowercased() } ?? frenchName
+        return name.prefix(1).uppercased() + name.dropFirst()
     }
 
     /// What the unit is worth in the SI, for the references: `1000 m` for km. A degree of temperature

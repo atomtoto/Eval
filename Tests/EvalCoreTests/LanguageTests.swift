@@ -86,11 +86,11 @@ final class LanguageTests: XCTestCase {
                 for domain in ExampleDomain.allCases { assertNotFrench(domain.title) }
             }
         }
-        XCTAssertEqual(using(.english) { UnitCatalog.lookup("kWh")?.name }, "kilowatt-hour")
-        XCTAssertEqual(using(.spanish) { UnitCatalog.lookup("mm")?.name }, "milímetro")
-        XCTAssertEqual(using(.spanish) { UnitCatalog.lookup("mg")?.name }, "miligramo")
-        XCTAssertEqual(using(.english) { UnitCatalog.lookup("kΩ")?.name }, "kilohm")
-        XCTAssertEqual(using(.french) { UnitCatalog.lookup("mm")?.name }, "millimètre")
+        XCTAssertEqual(using(.english) { UnitCatalog.lookup("kWh")?.name }, "Kilowatt-hour")
+        XCTAssertEqual(using(.spanish) { UnitCatalog.lookup("mm")?.name }, "Milímetro")
+        XCTAssertEqual(using(.spanish) { UnitCatalog.lookup("mg")?.name }, "Miligramo")
+        XCTAssertEqual(using(.english) { UnitCatalog.lookup("kΩ")?.name }, "Kilohm")
+        XCTAssertEqual(using(.french) { UnitCatalog.lookup("mm")?.name }, "Millimètre")
     }
 
     func testDisplaySuggestionsAreReadBack() {
