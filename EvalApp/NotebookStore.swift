@@ -98,6 +98,8 @@ final class NotebookStore {
     private var resultsByLineID: [UUID: EvaluatedLine] = [:]
     @ObservationIgnored private let createdAt: Date
     @ObservationIgnored private var lineIndexByID: [UUID: Int] = [:]
+    /// The line identities `formulaLines` and `lineIndexByID` describe.
+    @ObservationIgnored private var refreshedLineIDs: [UUID] = []
     /// The lines of the text last evaluated, which the numbers of its messages count.
     @ObservationIgnored private var evaluatedLineIDs: [UUID] = []
     @ObservationIgnored private var highlightTask: Task<Void, Never>?
@@ -284,9 +286,12 @@ final class NotebookStore {
         }
         var removed = false
         if resultSelection.entries[index].source.trimmingCharacters(in: .whitespaces).isEmpty {
-            resultSelection.removeEntry(at: index)
             removed = true
-            setSource(joinedSource, evaluatesImmediately: false)
+            // An empty sheet keeps its one blank line, hidden, with its identity.
+            if resultSelection.entries.count > 1 {
+                resultSelection.removeEntry(at: index)
+                setSource(joinedSource, evaluatesImmediately: false)
+            }
         }
         refreshLines()
         let name: LocalizedStringResource = session.isNew ? "Ajouter une ligne" : removed ? "Supprimer la ligne" : "Modifier la ligne"
@@ -556,7 +561,8 @@ final class NotebookStore {
     }
 
     private func setSource(_ newValue: String, evaluatesImmediately: Bool) {
-        guard newValue != text else { return }
+        // Equal lines that swap change the identities without the text.
+        guard newValue != text || resultSelection.entries.map(\.id) != refreshedLineIDs else { return }
         text = newValue
         resultSelection.reconcile(source: text)
         // A line cut and pasted back keeps its ruler, so detached lines count.
@@ -610,6 +616,7 @@ final class NotebookStore {
         }
         variableCache = cache
         lineIndexByID = indices
+        refreshedLineIDs = resultSelection.entries.map(\.id)
         if formulaLines != formulas { formulaLines = formulas }
         adjustableVariables = variables
         variablesByLineID = variablesByID
