@@ -1527,12 +1527,12 @@ final class Resolver {
                 return (try measure(.identifier(other), depth: 0).dimension, 0)
             case .unit(let symbol):
                 return (try Self.unit(symbol).dimension, 0)
-            case .sum(let terms):
-                let parts = try terms.map(visit)
+            case .sum:
+                let parts = try term.flattened.map(visit)
                 parts.dropFirst().forEach { agree(parts[0], $0) }
                 return parts.first ?? none
-            case .product(let factors):
-                return try factors.map(visit).reduce(none) { ($0.base + $1.base, $0.weight + $1.weight) }
+            case .product:
+                return try term.flattened.map(visit).reduce(none) { ($0.base + $1.base, $0.weight + $1.weight) }
             case .power(let base, let exponent):
                 let inner = try visit(base)
                 if exponent.contains(symbol: name) {

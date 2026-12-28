@@ -41,9 +41,25 @@ public struct LineAdvice: Hashable, Sendable {
 }
 
 /// A replacement in a line, by characters from its start.
-struct LineEdit {
+struct LineEdit: Equatable {
     let range: Range<Int>
     let text: String
+
+    /// The replacements in their order, once each. Two products side by side share the sign between
+    /// them: it is written once. Nil when two replacements exclude each other.
+    static func inOrder(_ edits: [LineEdit], of characters: [Character]) -> [LineEdit]? {
+        let sign = " * "
+        var result: [LineEdit] = []
+        for edit in edits.sorted(by: { ($0.range.lowerBound, $0.range.upperBound) < ($1.range.lowerBound, $1.range.upperBound) })
+        where edit != result.last {
+            guard let last = result.last, edit.range.lowerBound < last.range.upperBound else { result.append(edit); continue }
+            guard edit.range.upperBound >= last.range.upperBound, last.text.hasSuffix(sign), edit.text.hasPrefix(sign),
+                  characters[edit.range.lowerBound..<last.range.upperBound].allSatisfy(\.isWhitespace) else { return nil }
+            result[result.count - 1] = LineEdit(range: last.range.lowerBound..<edit.range.upperBound,
+                                                text: last.text + edit.text.dropFirst(sign.count))
+        }
+        return result
+    }
 }
 
 /// Explains the lines whose reading may surprise: a variable read as a unit, degrees read
@@ -111,12 +127,11 @@ final class LineAdvisor {
     /// The line with its replacements; `shown` is the part that the button writes.
     /// Nil when the result does not read back, or no longer has a valid unit after its arrow.
     func correction(_ line: ParsedLine, _ edits: [LineEdit], showing shown: Range<Int>) -> LineCorrection? {
-        guard !edits.isEmpty else { return nil }
         let characters = Array(line.source)
+        guard !edits.isEmpty, let edits = LineEdit.inOrder(edits, of: characters) else { return nil }
         func written(_ range: Range<Int>) -> String {
             var text = "", index = range.lowerBound
-            for edit in edits.sorted(by: { $0.range.lowerBound < $1.range.lowerBound })
-            where edit.range.lowerBound >= range.lowerBound && edit.range.upperBound <= range.upperBound {
+            for edit in edits where edit.range.lowerBound >= range.lowerBound && edit.range.upperBound <= range.upperBound {
                 text += String(characters[index..<edit.range.lowerBound]) + edit.text
                 index = edit.range.upperBound
             }

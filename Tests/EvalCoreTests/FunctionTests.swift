@@ -238,6 +238,40 @@ final class FunctionTests: XCTestCase {
         wait(for: [done], timeout: 30)
     }
 
+    func testFormulasThatGrowWithEachCallAreRefused() {
+        func nest(_ depth: Int) -> String { String(repeating: "f(", count: depth) + "1" + String(repeating: ")", count: depth) }
+        let tooMany = "Cette ligne appelle trop de fonctions imbriquées."
+        // Three times x: 38 nested calls would read the argument 3³⁸ times.
+        let nested = NotebookEngine.evaluate("f(x) = x x x^2 + 1\n\(nest(38)) =\n\(nest(3)) =").lines
+        XCTAssertEqual(nested[1].message, tooMany)
+        XCTAssertEqual(nested[2].formattedValue, "83522")
+        // Each function calls the previous one twice.
+        let doubling = NotebookEngine.evaluate((["f1(x) = x + 1"] + (2...40).map { "f\($0)(x) = f\($0 - 1)(x) + f\($0 - 1)(x)" }
+            + ["f5(1) =", "f40(1) ="]).joined(separator: "\n")).lines
+        XCTAssertEqual(doubling[40].formattedValue, "32")
+        XCTAssertNotNil(doubling[41].message)
+        // The size counts for a line, not for the sheet.
+        let many = NotebookEngine.evaluate("f(x) = x^3/6 - x^2/2 + 3 x - 1\n"
+            + (1...490).map { "a\($0) = f(\($0)) + f(2) - f(3) + f(4) =" }.joined(separator: "\n")).lines
+        XCTAssertEqual(many.filter { $0.status != .success }.compactMap(\.message), [])
+    }
+
+    func testLongChainsOfFunctionsEvaluateOnTheSmallStackOfASecondaryThread() {
+        let chain = ["f1(x) = x + 1"] + (2...490).map { "f\($0)(x) = f\($0 - 1)(x) + 1" }
+        let deep = "g(x) = " + String(repeating: "(", count: 60) + "x" + String(repeating: " + 1)", count: 60)
+        let done = expectation(description: "Feuilles évaluées")
+        let thread = Thread {
+            for sheet in [chain, chain.reversed(), [deep, String(repeating: "g(", count: 60) + "1" + String(repeating: ")", count: 60)]] {
+                XCTAssertNotNil(NotebookEngine.evaluate((sheet + ["f3(1) ="]).joined(separator: "\n")).lines.last)
+            }
+            XCTAssertEqual(NotebookEngine.evaluate((chain + ["f90(1) ="]).joined(separator: "\n")).lines.last?.formattedValue, "91")
+            done.fulfill()
+        }
+        thread.stackSize = 512 * 1024
+        thread.start()
+        wait(for: [done], timeout: 30)
+    }
+
     func testNestedCallsAtTheGuardLimitDoNotOverflowTheSmallStack() {
         func nest(_ function: String, _ depth: Int) -> String {
             String(repeating: "\(function)(", count: depth) + "1" + String(repeating: ")", count: depth)

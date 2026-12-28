@@ -149,8 +149,30 @@ struct FunctionExpander {
     private let names: SheetNames
     private var bodies: [String: Result<Expression, CalculationError>] = [:]
     private var open: [String] = []
-    /// What is left to write: nested calls grow exponentially.
-    private var budget = 20_000
+
+    /// An expression with the number of its nodes and its height. Formulas share the arguments that
+    /// they use several times, but everything that reads the expression goes through each of them:
+    /// f(f(f(x))) grows exponentially.
+    private struct Written {
+        let expression: Expression
+        var size = 1
+        var height = 0
+
+        init(expression: Expression) { self.expression = expression }
+
+        init(_ expression: Expression, over operands: [Written]) {
+            self.expression = operands.isEmpty ? expression : expression.applied(to: operands.map(\.expression))
+            for operand in operands {
+                size += operand.size
+                height = max(height, operand.height + 1)
+            }
+        }
+    }
+
+    private static let largestSize = 10_000
+    private static let largestHeight = 200
+    /// How many functions may call one another, when they are defined after their calls.
+    private static let longestChain = 50
 
     init(lines: [ParsedLine], names: SheetNames) {
         self.names = names
@@ -163,21 +185,15 @@ struct FunctionExpander {
     /// The expression with its calls replaced; unchanged when it calls none.
     mutating func expand(_ expression: Expression) throws -> Expression {
         guard calls(expression) else { return expression }
-        return try rewrite(expression, values: [:], depth: 0)
+        return try rewrite(expression, values: [:], depth: 0).expression
     }
 
     /// Searched without recursion: most lines call none.
     private func calls(_ expression: Expression) -> Bool {
         var pending = [expression]
         while let next = pending.popLast() {
-            switch next {
-            case .function(let name, let arguments):
-                if definitions[name] != nil { return true }
-                pending.append(contentsOf: arguments)
-            case .binary(_, let left, let right): pending.append(contentsOf: [left, right])
-            case .unary(_, let argument), .factorial(let argument): pending.append(argument)
-            case .number, .identifier, .unit, .compactUnits: break
-            }
+            if case .function(let name, _) = next, definitions[name] != nil { return true }
+            pending.append(contentsOf: next.operands)
         }
         return false
     }
@@ -199,11 +215,12 @@ struct FunctionExpander {
                 en: "The definition of \(function.signature) (line \(line.number)) contains an error.",
                 es: "La definición de \(function.signature) (línea \(line.number)) contiene un error."), lines: [line.id])
         }
+        guard open.count < Self.longestChain else { throw Self.tooComplex }
         open.append(name)
         defer { open.removeLast() }
         let result: Result<Expression, CalculationError>
         do {
-            result = .success(calls(expression) ? try rewrite(expression, values: [:], depth: 0) : expression)
+            result = .success(try expand(expression))
         } catch let error as CalculationError {
             result = .failure(error)
         } catch {
@@ -214,36 +231,32 @@ struct FunctionExpander {
     }
 
     /// The expression where each parameter of `values` is replaced by its argument.
-    private mutating func rewrite(_ expression: Expression, values: [String: Expression], depth: Int) throws -> Expression {
-        budget -= 1
-        guard depth <= 200, budget > 0 else { throw Self.tooComplex }
-        switch expression {
-        case .identifier(let name):
-            return values[name] ?? expression
-        case .number, .unit:
-            return expression
-        case .compactUnits(let units):
+    private mutating func rewrite(_ expression: Expression, values: [String: Written], depth: Int) throws -> Written {
+        var result = Written(expression: expression)
+        if case .identifier(let name) = expression, let argument = values[name] {
+            result = argument
+        } else if case .compactUnits(let units) = expression, !values.isEmpty {
             // 2x/m with a parameter among the symbols: names, as in the sheet.
-            guard !values.isEmpty else { return expression }
             let reading = units.compactReading { values[$0] != nil || names.variables.contains($0) }
-            if case .compactUnits = reading { return expression }
+            if case .compactUnits = reading { return result }
             return try rewrite(reading, values: values, depth: depth + 1)
-        case .unary(let operation, let argument):
-            return .unary(operation, try rewrite(argument, values: values, depth: depth + 1))
-        case .factorial(let argument):
-            return .factorial(try rewrite(argument, values: values, depth: depth + 1))
-        case .binary(let operation, let left, let right):
-            return .binary(operation, try rewrite(left, values: values, depth: depth + 1),
-                           try rewrite(right, values: values, depth: depth + 1))
-        case .function(let name, let arguments):
-            var written: [Expression] = []
-            for argument in arguments { written.append(try rewrite(argument, values: values, depth: depth + 1)) }
-            guard let parameters = definitions[name]?.function?.parameters, parameters.count == written.count else {
-                return .function(name, written)
+        } else {
+            guard depth <= Self.largestHeight else { throw Self.tooComplex }
+            var operands: [Written] = []
+            for operand in expression.operands { operands.append(try rewrite(operand, values: values, depth: depth + 1)) }
+            if case .function(let name, _) = expression, let arguments = arguments(operands, of: name) {
+                return try rewrite(body(of: name), values: arguments, depth: depth + 1)
             }
-            let formula = try body(of: name)
-            return try rewrite(formula, values: Dictionary(uniqueKeysWithValues: zip(parameters, written)), depth: depth + 1)
+            result = Written(expression, over: operands)
         }
+        guard result.size <= Self.largestSize, depth + result.height <= Self.largestHeight else { throw Self.tooComplex }
+        return result
+    }
+
+    /// The arguments of a function of the sheet by the names of its parameters, or nil for another function.
+    private func arguments(_ written: [Written], of name: String) -> [String: Written]? {
+        guard let parameters = definitions[name]?.function?.parameters, parameters.count == written.count else { return nil }
+        return Dictionary(uniqueKeysWithValues: zip(parameters, written))
     }
 
     private static var tooComplex: CalculationError { .invalid(localized(

@@ -756,8 +756,8 @@ extension LineAdvisor {
                 && ExpressionParser.function(named: word) == nil
         }
         guard unknown.count >= unknownWords else { return nil }
-        let start = line.source.prefix(while: \.isWhitespace).count
-        guard let correction = correction(line, [LineEdit(range: start..<start, text: "# ")], showing: start..<start + text.count) else { return nil }
+        guard let shown = line.source.range(of: text, options: .literal).map({ characters($0, in: line) }),
+              let correction = correction(line, [LineEdit(range: shown.lowerBound..<shown.lowerBound, text: "# ")], showing: shown) else { return nil }
         return LineAdvice(localized("Un titre commence par #, et une note par //.", en: "A title starts with #, and a note with //.",
                                     es: "Un título empieza por #, y una nota por //."), corrections: [correction])
     }

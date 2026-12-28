@@ -210,8 +210,9 @@ final class NumberLiteral: Sendable {
     /// narrow space between the groups when some were typed, and × 10ⁿ apart.
     var displayed: (mantissa: String, exponent: Int?) {
         if let fraction {
-            let whole = Int(value.rounded(.down))
-            return ((whole == 0 ? "" : Self.grouping(String(whole), isGrouped: groupSeparator != nil)) + String(fraction), nil)
+            // Maybe more than an integer holds.
+            let whole = String(format: "%.0f", value.rounded(.down))
+            return ((whole == "0" ? "" : Self.grouping(whole, isGrouped: groupSeparator != nil)) + String(fraction), nil)
         }
         let parts = normalized.split(separator: "e", omittingEmptySubsequences: false)
         let digits = parts[0].split(separator: ".", omittingEmptySubsequences: false)

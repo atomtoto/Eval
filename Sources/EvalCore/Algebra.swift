@@ -220,6 +220,19 @@ indirect enum Term: Hashable, Sendable {
         }
     }
 
+    /// The terms of nested sums or the factors of nested products, in their order. A long one leans to
+    /// the left: reading it must not go one level down for each term.
+    var flattened: [Term] {
+        var result: [Term] = [], pending = [self]
+        while let next = pending.popLast() {
+            switch (self, next) {
+            case (.sum, .sum(let terms)), (.product, .product(let terms)): pending.append(contentsOf: terms.reversed())
+            default: result.append(next)
+            }
+        }
+        return result
+    }
+
     /// Whether `name` occurs as a name anywhere in the term.
     func contains(symbol name: String) -> Bool {
         switch self {

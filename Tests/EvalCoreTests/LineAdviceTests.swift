@@ -321,6 +321,12 @@ final class LineAdviceTests: XCTestCase {
     }
 
     /// Every text exists in the three languages, and a correction reads the same in each.
+    /// The products of a line may touch, or share the sign between them.
+    func testNeighbouringProductsAreCorrectedTogether() {
+        assertCorrection("m = 80 kg", "v = 5 m/s", "E = 0,5 m 5 m v² =", writes: "0,5 * m * 5 * m * v²", gives: "400000 kg²·m²·s⁻²")
+        assertCorrection("m = 2 kg", "v = 5 m/s", "h = 3 m", "x = gh mv =", writes: "g * h * m * v", gives: "294,2 kg·m³·s⁻³")
+    }
+
     func testAdviceFollowsTheLanguage() {
         let sheet = ["m = 80 kg", "v = 5 m/s", "E = 0.5 m v² ="]
         EvalLanguage.use(localization: "en")

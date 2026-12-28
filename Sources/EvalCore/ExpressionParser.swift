@@ -52,6 +52,27 @@ indirect enum Expression: Sendable {
         }
     }
 
+    /// What an operation or a function applies to.
+    var operands: [Expression] {
+        switch self {
+        case .number, .identifier, .unit, .compactUnits: []
+        case .unary(_, let argument), .factorial(let argument): [argument]
+        case .binary(_, let left, let right): [left, right]
+        case .function(_, let arguments): arguments
+        }
+    }
+
+    /// The same operation or function, applied to others.
+    func applied(to operands: [Expression]) -> Expression {
+        switch self {
+        case .number, .identifier, .unit, .compactUnits: self
+        case .unary(let operation, _): .unary(operation, operands[0])
+        case .factorial: .factorial(operands[0])
+        case .binary(let operation, _, _): .binary(operation, operands[0], operands[1])
+        case .function(let name, _): .function(name, operands)
+        }
+    }
+
     /// How a chain of `compactUnits` reads. `5m/s` is a speed even if the sheet declares
     /// m; it is 5 times m over s once every symbol has a value there. A constant counts
     /// when another symbol is declared, as in `2m*g`.

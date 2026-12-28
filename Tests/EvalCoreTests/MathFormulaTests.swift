@@ -13,6 +13,12 @@ final class MathFormulaTests: XCTestCase {
         ))
     }
 
+    func testANumberWithAFractionIsDrawnAsItIsTyped() {
+        for source in ["½", "2½", "1 234½", "9223372036854775808½"] {
+            XCTAssertEqual(MathNotation.formula(source), .atom(source.replacingOccurrences(of: " ", with: "\u{202F}")))
+        }
+    }
+
     func testDivisionAndMultiplicationRetainTheirGrouping() {
         XCTAssertEqual(MathNotation.formula("a/b*c"), .row([
             .fraction(.atom("a"), .atom("b")), .atom(" · "), .atom("c")
