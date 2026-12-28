@@ -163,6 +163,7 @@ public final class SheetEditor {
     public func applyRemedy(lineId: String, remedyId: String) -> Bool {
         guard let lineID = UUID(uuidString: lineId) else { return false }
         if let correction = session.result(for: lineID)?.advice?.corrections.first(where: { $0.id == remedyId }) {
+            if editing?.lineID != lineID { endEditing() }
             session.correctLine(id: lineID, with: correction)
             return true
         }
@@ -195,12 +196,11 @@ public final class SheetEditor {
     /// position before the move where they go. Blank lines keep their place, and the
     /// screen follows the lines that move.
     public func moveLines(fromOffsets offsets: [Int], toOffset destination: Int) {
-        let lines = session.formulaLines
         let moving = lineIDs(atOffsets: offsets)
-        let anchor = lines.indices.contains(destination) ? lines[destination].id : nil
+        let above = Set(session.formulaLines.prefix(max(destination, 0)).map(\.id))
         endEditing()
-        let current = session.formulaLines
-        let target = anchor.flatMap { id in current.firstIndex { $0.id == id } } ?? current.count
+        // An edited line left blank has just gone away.
+        let target = session.formulaLines.filter { above.contains($0.id) }.count
         session.moveLines(fromOffsets: visibleOffsets(of: moving), toOffset: target)
         if let first = moving.first { session.reveal(lineID: first) }
     }
@@ -325,9 +325,10 @@ public final class SheetEditor {
     public var activeRulerLineId: String? { session.activeRulerLineID?.uuidString }
 
     /// Opens the ruler of a line that declares a number, closing any other: a
-    /// long press on its value, or « Afficher la réglette ».
+    /// long press on its value, or « Afficher la réglette ». The edited line is validated.
     public func showRuler(lineId: String) {
         guard let lineID = UUID(uuidString: lineId) else { return }
+        endEditing()
         session.showRuler(lineID: lineID)
     }
 
@@ -353,6 +354,7 @@ public final class SheetEditor {
     /// A drag of the ruler, from touch down to release, is one undo step, « Ajuster v ».
     public func beginRulerGesture(lineId: String) {
         guard let lineID = UUID(uuidString: lineId) else { return }
+        endEditing()
         session.beginRulerGesture(lineID: lineID)
     }
 
@@ -371,12 +373,14 @@ public final class SheetEditor {
     /// `takeAnnouncement()` returns the new results once they are applied.
     public func adjustVariable(lineId: String, value: Double, announcesResults: Bool = false) {
         guard let lineID = UUID(uuidString: lineId) else { return }
+        endEditing()
         session.adjustVariable(value, lineID: lineID, announcesResults: announcesResults)
     }
 
     /// Moves a ruler value by whole steps, as TalkBack's adjust actions do: one
     /// undo step, and the new results are announced.
     public func stepVariable(lineId: String, steps: Int) {
+        endEditing()
         guard let lineID = UUID(uuidString: lineId), let variable = session.variable(for: lineID) else { return }
         let value = VariableAdjustmentRange.stepped(from: variable.value, steps: steps,
                                                     step: session.rulerStep(for: lineID, variable: variable))
@@ -395,6 +399,7 @@ public final class SheetEditor {
     @discardableResult
     public func setRulerSettings(lineId: String, lowerBound: Double, upperBound: Double, step: Double,
                                  usesAutomaticStep: Bool) -> Bool {
+        endEditing()
         guard let lineID = UUID(uuidString: lineId), let variable = session.variable(for: lineID),
               let range = VariableAdjustmentRange(lowerBound: lowerBound, upperBound: upperBound,
                                                   step: usesAutomaticStep ? variable.automaticStep : step) else { return false }
@@ -431,6 +436,7 @@ public final class SheetEditor {
     /// Returns false, saving nothing, when it is empty or already saved.
     @discardableResult
     public func setPlotInterval(variableLineId: String, lowerBound: Double, upperBound: Double) -> Bool {
+        endEditing()
         guard let lineID = UUID(uuidString: variableLineId), let variable = session.variable(for: lineID),
               let current = session.adjustmentRange(for: lineID, variable: variable),
               let range = VariableAdjustmentRange(lowerBound: lowerBound, upperBound: upperBound, step: current.step),

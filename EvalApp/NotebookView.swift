@@ -155,6 +155,7 @@ struct NotebookView: View {
         }
         .confirmationDialog("Effacer la feuille ?", isPresented: $showsClearConfirmation, titleVisibility: .visible) {
             Button("Effacer", role: .destructive) {
+                closeEditedLine()
                 library.keepCopy(of: notebook.record)
                 notebook.clear(undoManager: undoManager)
             }
@@ -181,8 +182,7 @@ struct NotebookView: View {
         }
         .onChange(of: editMode) { _, mode in
             if mode.isEditing {
-                focusedLineID = nil
-                finishEditing()
+                closeEditedLine()
                 notebook.activeRulerLineID = nil
             }
         }
@@ -240,6 +240,21 @@ struct NotebookView: View {
         guard let session = editing else { return }
         editing = nil
         notebook.endEditing(session, undoManager: undoManager)
+    }
+
+    /// Validates the edited line before an action on another one or on the whole sheet: each
+    /// is an undo step of its own, and one inside the other could not be undone.
+    private func closeEditedLine() {
+        focusedLineID = nil
+        finishEditing()
+    }
+
+    /// The same before an action on rows, with their new places: a line left blank goes away.
+    private func rowsOnceClosed(_ rows: IndexSet) -> IndexSet {
+        let lines = notebook.formulaLines.map(\.id)
+        closeEditedLine()
+        let remaining = notebook.formulaLines.map(\.id)
+        return IndexSet(rows.compactMap { lines.indices.contains($0) ? remaining.firstIndex(of: lines[$0]) : nil })
     }
 
     /// The focus leaving the edited line ends its session, unless the catalog
@@ -306,8 +321,7 @@ struct NotebookView: View {
     }
 
     private func editAsText() {
-        focusedLineID = nil
-        finishEditing()
+        closeEditedLine()
         showsTextEditor = true
     }
 
@@ -315,8 +329,7 @@ struct NotebookView: View {
     /// Intelligence a warning comes first, unless the person turned it off.
     private func scan() {
         if editMode.isEditing { editMode = .inactive }
-        focusedLineID = nil
-        finishEditing()
+        closeEditedLine()
         if FormulaRecognizer.engine == .textRecognition && !hidesReadingWarning {
             showsReadingWarning = true
         } else {
@@ -368,14 +381,12 @@ struct NotebookView: View {
 
     /// Undo and Redo of the menu apply to whole lines: the line being edited is validated first.
     private func undo() {
-        focusedLineID = nil
-        finishEditing()
+        closeEditedLine()
         undoManager?.undo()
     }
 
     private func redo() {
-        focusedLineID = nil
-        finishEditing()
+        closeEditedLine()
         undoManager?.redo()
     }
 
@@ -388,13 +399,21 @@ struct NotebookView: View {
                                inputMode: inputMode, focus: $focusedLineID, selection: textSelection,
                                keyboard: lineKeyboard, edit: startEditing,
                                breakLine: { breakLine($0, lineID: item.id) },
-                               plot: { plotRequest = $0 })
+                               closeEditedLine: closeEditedLine,
+                               plot: { request in
+                                   closeEditedLine()
+                                   plotRequest = request
+                               })
             }
             .onMove { offsets, destination in
-                notebook.moveLines(fromOffsets: offsets, toOffset: destination, undoManager: undoManager)
+                let above = Set(notebook.formulaLines.prefix(destination).map(\.id))
+                let moving = rowsOnceClosed(offsets)
+                notebook.moveLines(fromOffsets: moving,
+                                   toOffset: notebook.formulaLines.filter { above.contains($0.id) }.count,
+                                   undoManager: undoManager)
             }
             .onDelete { offsets in
-                notebook.removeLines(atOffsets: offsets, undoManager: undoManager)
+                notebook.removeLines(atOffsets: rowsOnceClosed(offsets), undoManager: undoManager)
             }
             if editing == nil && !editMode.isEditing {
                 SheetTipView(hasRuler: !notebook.adjustableVariables.isEmpty)

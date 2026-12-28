@@ -232,6 +232,37 @@ extension BridgeTests {
             #expect(!editor.beginEditing(lineId: "inconnue"))
         }
 
+        @Test func anActionOnAnotherLineValidatesTheEditedOne() throws {
+            // Each is then an undo step of its own; one inside the other could not be undone.
+            let actions: [(SheetEditor, String) -> Void] = [
+                { $0.removeLine(id: $1) },
+                { $0.simplifyLine(id: $1) },
+                { editor, _ in editor.moveLines(fromOffsets: [1], toOffset: 0) },
+                { $0.showRuler(lineId: $1); $0.adjustVariable(lineId: $1, value: 7); $0.stepVariable(lineId: $1, steps: 2) },
+                { $0.beginRulerGesture(lineId: $1); $0.adjustVariable(lineId: $1, value: 7); $0.endRulerGesture() },
+                { $0.stepVariable(lineId: $1, steps: 1) },
+                { $0.setRulerSettings(lineId: $1, lowerBound: 0, upperBound: 50, step: 5, usesAutomaticStep: false) }
+            ]
+            for act in actions {
+                let editor = makeEditor("a = 1\nb = 2\nc = b * 3 =")
+                evaluate(editor)
+                let ids = editor.lines().map(\.id)
+                #expect(editor.beginEditing(lineId: ids[0]))
+                editor.updateEditedLine("a = 10")
+                act(editor, ids[1])
+                #expect(editor.editingLineId == nil)
+                while editor.canUndo { #expect(editor.undo()) }
+                #expect(editor.source == "a = 1\nb = 2\nc = b * 3 =")
+            }
+        }
+
+        @Test func aLineMovesAboveTheOneEditedLeftBlank() {
+            let editor = makeEditor("a = 1\nb = 2\nc = 3")
+            _ = editor.insertLines([""], position: 1)
+            editor.moveLines(fromOffsets: [3], toOffset: 1)
+            #expect(editor.source == "a = 1\nc = 3\nb = 2")
+        }
+
         @Test func insertedLinesAreEditedBelowTheirAnchor() throws {
             let editor = makeEditor("a = 1\nc = 3")
             let anchor = editor.lines()[0].id
@@ -242,6 +273,9 @@ extension BridgeTests {
             #expect(editor.undoActionName == "Ajouter une ligne")
             let atStart = try #require(editor.insertLines(["z = 0"], position: 0))
             #expect(editor.lines()[0].id == atStart)
+            // A text of several lines makes as many.
+            let last = editor.insertLines(["d = 4\ne = 5"], position: nil)
+            #expect(editor.lines().last?.id == last && editor.line(id: last ?? "")?.source == "e = 5")
         }
 
         // MARK: Line actions

@@ -18,6 +18,8 @@ struct FormulaRowView: View {
     let edit: (UUID) -> Void
     /// Receives the text of the line when it contains line breaks: a Return or a paste.
     let breakLine: (String) -> Void
+    /// Validates the line edited elsewhere, so that an action on this one is its own undo step.
+    let closeEditedLine: () -> Void
     let plot: (PlotRequest) -> Void
     @Environment(\.editMode) private var editMode
     @Environment(\.undoManager) private var undoManager
@@ -248,6 +250,7 @@ struct FormulaRowView: View {
         (line.advice?.corrections ?? []).map { correction in
             LineRemedy(id: correction.id, title: correction.title, spokenTitle: correction.spokenTitle,
                        systemImage: "wand.and.sparkles") {
+                if !isEditing { closeEditedLine() }
                 notebook.correctLine(id: id, with: correction, undoManager: undoManager)
                 // The caret of a line being edited follows its new text.
                 if isEditing { selection.placeCaretAtEnd(of: correction.source) }
@@ -274,7 +277,7 @@ struct FormulaRowView: View {
             notebook.activeRulerLineID == id && !isReordering && !isEditing
         } set: { isPresented in
             if isPresented {
-                notebook.showRuler(lineID: id)
+                showRuler()
             } else if notebook.activeRulerLineID == id {
                 notebook.activeRulerLineID = nil
             }
@@ -282,11 +285,13 @@ struct FormulaRowView: View {
     }
 
     private func showRuler() {
+        closeEditedLine()
         notebook.showRuler(lineID: id)
     }
 
     /// One step of the ruler, for VoiceOver’s adjustable action: one undo step.
     private func adjust(_ variable: AdjustableVariable, increasing: Bool) {
+        closeEditedLine()
         let step = notebook.rulerStep(for: id, variable: variable)
         notebook.rulerEditingChanged(true, name: variable.name, undoManager: undoManager)
         notebook.adjustVariable(VariableAdjustmentRange.stepped(from: variable.value, steps: increasing ? 1 : -1, step: step),
@@ -385,21 +390,25 @@ struct FormulaRowView: View {
 
     private func showIn(_ symbol: String?) {
         EvalTips.lineMenuWasUsed()
+        closeEditedLine()
         notebook.setDisplayUnit(symbol, lineID: id, undoManager: undoManager)
     }
 
     private func simplify() {
         EvalTips.lineMenuWasUsed()
+        closeEditedLine()
         notebook.simplifyLine(id: id, undoManager: undoManager)
     }
 
     /// The copy opens for editing: a declaration’s copy needs another name.
     private func duplicate() {
         EvalTips.lineMenuWasUsed()
+        closeEditedLine()
         if let copy = notebook.duplicateLine(id: id, undoManager: undoManager) { edit(copy) }
     }
 
     private func remove() {
+        closeEditedLine()
         notebook.removeLine(id: id, undoManager: undoManager)
     }
 }
