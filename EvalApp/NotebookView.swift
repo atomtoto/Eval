@@ -102,6 +102,7 @@ struct NotebookView: View {
                 do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
                 withAnimation { proxy.scrollTo(request.lineID, anchor: .center) }
             }
+            .task(id: editing?.id) { await giveKeyboard(scrollingWith: proxy) }
             .task(id: focusedLineID) {
                 // Once the keyboard is up, the edited line moves into view above it.
                 guard let lineID = focusedLineID else { return }
@@ -281,6 +282,25 @@ struct NotebookView: View {
         }
     }
 
+    /// Keeps the keyboard on the line just opened. Its field asks for it when it appears, but it may lose it
+    /// with the field of the line above, or not be there at all, out of sight after a few quick Returns.
+    private func giveKeyboard(scrollingWith proxy: ScrollViewProxy) async {
+        guard let session = editing else { return }
+        var timesSeen = 0
+        for _ in 0..<8 where timesSeen < 3 {
+            do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+            if showsReferences { break }
+            if focusedLineID == session.lineID {
+                timesSeen += 1
+            } else {
+                timesSeen = 0
+                proxy.scrollTo(session.lineID)
+                focusedLineID = session.lineID
+            }
+        }
+        settledSessionID = session.id
+    }
+
     /// A new blank line at the end of the sheet, edited at once.
     private func newLine() {
         if editMode.isEditing { editMode = .inactive }
@@ -332,7 +352,7 @@ struct NotebookView: View {
     private var lineKeyboard: LineKeyboard {
         var keyboard = LineKeyboard(mathKeys: mathKeys, variableNames: notebook.declaredNames, insert: insertIntoLine,
                                     showReferences: { showsReferences = true }, done: closeEditedLine,
-                                    sessionID: editing?.id, settle: { settledSessionID = editing?.id })
+                                    sessionID: editing?.id)
         if FormulaRecognizer.isSupported { keyboard.scan = scanBelowLine }
         return keyboard
     }

@@ -142,7 +142,6 @@ struct MathEditorView: View {
                 // then its caret goes between the sentinels, which the focus does not do.
                 await focus.take(lineID)
                 guard !Task.isCancelled else { return }
-                keyboard.settle()
                 flushBuffer()
                 resetField()
             }

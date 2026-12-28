@@ -13,6 +13,7 @@ patch('EvalApp/FormulaInput.swift', [
      'if wrappedValue != lineID { wrappedValue = lineID; FocusProbe.asks += 1 }\n            try? await'),
 ])
 patch('EvalApp/NotebookView.swift', [
+    ('                proxy.scrollTo(session.lineID)\n', '                proxy.scrollTo(session.lineID)\n                FocusProbe.log("  asked again by the list")\n'),
     ('import SwiftUI\n', 'import SwiftUI\nimport UIKit\n'),
     ('        .onDisappear { finishEditing() }\n', '        .onDisappear { finishEditing() }\n        .task { await probeFocus() }\n'),
     ('    /// The keyboard bar of the edited line.\n', '''    private func probeFocus() async {
