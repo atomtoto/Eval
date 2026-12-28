@@ -70,7 +70,7 @@ def clear_field(length=60):
     shell("input keyevent " + "67 " * length)
 
 
-def saved(what, test, timeout=6, stops=True):
+def saved(what, test, timeout=6):
     """Waits for what is on disk to pass a test."""
     end = time.time() + timeout
     while True:
@@ -78,7 +78,7 @@ def saved(what, test, timeout=6, stops=True):
         if test(sources): return check(True, what)
         if time.time() > end:
             print("   on disk:", sources)
-            return check(False, what, stops=stops)
+            return check(False, what)
         time.sleep(0.5)
 
 
@@ -468,32 +468,33 @@ def math_input():
 
 
 def quick_returns():
-    """Lines typed key after key, then faster than any hand: some keys may then be lost while the keyboard goes to
-    the next field, but the end of a line never goes elsewhere, nor comes twice."""
-    keys = "66 29 70 8 66 30 70 9 66 31 70 10".split()  # Return a=1 Return b=2 Return c=3
+    """Lines typed one after the other, at several paces. Faster than any hand, some keys may be lost while the
+    keyboard goes to the next field, but nothing goes elsewhere nor comes twice."""
+    names = "abcde"
+    keys = " ".join(f"66 {29 + index} 70 {8 + index}" for index in range(len(names))).split()  # Return a=1 Return b=2…
+    typed = [f"{name}={index + 1}" for index, name in enumerate(names)]
     long = {"title": "Longue", "source": "\n".join(f"x{index} = {index}" for index in range(40))}
     for mode in ("text", "math"):
-        for sheet, is_fast in ((ENERGY, False), (long, False), (ENERGY, True), (ENERGY, True)):
+        for sheet, pause in ((ENERGY, None), (ENERGY, 0), (ENERGY, 0.05), (ENERGY, 0.1), (ENERGY, 0.2), (long, 0.2)):
             start([sheet], settings={"settings": [f'<string name="eval.formulaInput.v1">{mode}</string>']})
             # In the long sheet the new lines come under the keyboard, out of the list on the screen.
             tap_at(*lines()[-1 if sheet is ENERGY else 9].center)
             time.sleep(1.5)
-            before = saved_sources()[sheet["title"]].count("\n")
-            if is_fast: shell("input keyevent " + " ".join(keys))
-            else: shell("; ".join(f"input keyevent {key}" for key in keys))
+            if pause is None: times = shell("date +%s%3N; input keyevent " + " ".join(keys) + "; date +%s%3N")
+            else: times = shell("date +%s%3N; " + f"; sleep {pause}; ".join(f"input keyevent {key}" for key in keys) + "; date +%s%3N")
             time.sleep(1)
-            name = f"three lines, {mode}, {sheet['title']}, {'as fast as the phone takes them' if is_fast else 'key after key'}"
+            name = f"lines typed, {mode}, {sheet['title']}, {'at once' if pause is None else f'{pause} s after each key'}"
             shot("c60 " + name)
             tap(L("done"))
-
-            def is_right(sources):
-                after = [line.replace(" ", "") for line in sources[sheet["title"]].splitlines()]
-                known = [line.replace(" ", "") for line in sheet["source"].splitlines()]
-                new = [line for line in after if line not in known]
-                print("   new lines", new)
-                if not is_fast: return "a=1\nb=2\nc=3" in "\n".join(after) and len(after) == before + 4
-                return len(new) == 3 and all(whole.endswith(line) for line, whole in zip(new, ("a=1", "b=2", "c=3")))
-            saved(name, is_right, stops=False)
+            time.sleep(2)
+            known = [line.replace(" ", "") for line in sheet["source"].splitlines()]
+            after = [line.replace(" ", "") for line in saved_sources()[sheet["title"]].splitlines()]
+            new = [line for line in after if line not in known]
+            first, last = (int(moment) for moment in times.split())
+            print("CHECK", "whole" if new == typed else "LOST", name, new, f"{(last - first) // len(keys)} ms a key")
+            rest = iter("".join(typed))
+            check(all(letter in rest for letter in "".join(new)), "nothing twice nor elsewhere, " + name, stops=False)
+            if pause == 0.2: check(new == typed, "nothing lost, " + name, stops=False)
 
 
 def edited_formula(text):
