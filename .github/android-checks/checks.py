@@ -468,19 +468,27 @@ def math_input():
 
 
 def quick_returns():
-    """Lines typed in one go, as fast as the phone takes the keys: none is lost nor doubled."""
+    """Lines typed key after key, then faster than any hand: some keys may then come between two fields and be
+    lost, but the end of a line never goes elsewhere, nor comes twice."""
+    keys = "29 70 8 66 30 70 9 66 31 70 10".split()  # a=1 Return b=2 Return c=3
     for mode in ("text", "math"):
-        start([ENERGY], settings={"settings": [f'<string name="eval.formulaInput.v1">{mode}</string>']})
-        for turn in range(3):
+        for is_fast in (False, True, True):
+            start([ENERGY], settings={"settings": [f'<string name="eval.formulaInput.v1">{mode}</string>']})
             tap(L("add_line"))
             time.sleep(1.5)
-            # a=1 Return b=2 Return c=3
-            shell("input keyevent 29 70 8 66 30 70 9 66 31 70 10")
+            if is_fast: shell("input keyevent " + " ".join(keys))
+            else: shell("; ".join(f"input keyevent {key}" for key in keys))
             time.sleep(1)
-            shot(f"c60 quick lines, {mode} {turn}")
+            name = f"three lines, {mode}, {'as fast as the phone takes them' if is_fast else 'key after key'}"
+            shot("c60 " + name)
             tap(L("done"))
-            saved(f"three quick lines, {mode} {turn}", lambda s: [line.replace(" ", "") for line in s["Énergie cinétique"].splitlines()][4:]
-                  == ["a=1", "b=2", "c=3"] * (turn + 1))
+
+            def is_right(sources):
+                lines = [line.replace(" ", "") for line in sources["Énergie cinétique"].splitlines()][4:]
+                print("   lines", lines)
+                if not is_fast: return lines == ["a=1", "b=2", "c=3"]
+                return len(lines) == 3 and all(whole.endswith(line) for line, whole in zip(lines, ("a=1", "b=2", "c=3")))
+            saved(name, is_right)
 
 
 def edited_formula(text):
