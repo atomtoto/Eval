@@ -10,7 +10,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +25,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.atom.eval.R
+import com.atom.eval.ui.TakeKeyboard
 
 /**
  * « Renommer la feuille », as the iOS alert: the current title, selected, ready to
@@ -49,6 +49,7 @@ fun RenameSheetDialog(currentTitle: String, onRename: (String) -> Unit, onDismis
         },
         title = { Text(stringResource(R.string.rename_sheet)) },
         text = {
+            TakeKeyboard(focusRequester, isWanted = true)
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(stringResource(R.string.rename_message))
                 OutlinedTextField(
@@ -66,6 +67,4 @@ fun RenameSheetDialog(currentTitle: String, onRename: (String) -> Unit, onDismis
             }
         },
     )
-
-    LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
 }

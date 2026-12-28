@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.atom.eval.ui.icons.MaterialSymbols as Icons
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.AddCircleOutline
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Check
@@ -252,7 +253,7 @@ private fun MathInsertMenu(variableNames: List<String>, math: MathActions, onSho
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SymbolPicker(sheet: String, onPick: (kind: String, value: String) -> Unit, onDismiss: () -> Unit) {
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     val constants = remember(query) { ReferenceCatalog.constantSections(query, null).flatMap { it.constants } }
     val units = remember(query) { ReferenceCatalog.units(query) }
     ModalBottomSheet(onDismissRequest = onDismiss) {

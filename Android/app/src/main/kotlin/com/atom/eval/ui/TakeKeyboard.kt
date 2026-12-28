@@ -27,24 +27,25 @@ import kotlinx.coroutines.delay
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TakeKeyboard(field: FocusRequester, isWanted: Boolean) {
-    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: LocalActivity.current?.window
+    val view = LocalView.current
+    val window = (view.parent as? DialogWindowProvider)?.window ?: LocalActivity.current?.window
     val keyboard = LocalSoftwareKeyboardController.current
     val isInFront = LocalWindowInfo.current.isWindowFocused
     val isShown by rememberUpdatedState(WindowInsets.isImeVisible)
     LaunchedEffect(field, isWanted, isInFront) {
-        // Without this the system hides the keyboard when the window comes to the front, maybe after the request.
+        // A window that comes to the front with its caret in a field then gets the keyboard; the system hides it otherwise.
         window?.setKeyboardState(if (isWanted) SOFT_INPUT_STATE_ALWAYS_VISIBLE else SOFT_INPUT_STATE_UNSPECIFIED)
-        if (!isWanted || !isInFront) return@LaunchedEffect
+        if (!isWanted) return@LaunchedEffect
         field.requestFocus()
-        keyboard?.show()
-        // A window that settles may drop the request: it is repeated until the keyboard is there, and stays.
-        // The requests end, since a physical keyboard shows none.
+        if (!isInFront) return@LaunchedEffect
+        // The keyboard may still go away while the window settles: it is asked for again until it stays. The field must
+        // be ready to be typed in, since in landscape a keyboard shown for no field hides by itself.
         var timesSeen = 0
-        repeat(5) {
+        repeat(6) {
             delay(400)
             timesSeen = if (isShown) timesSeen + 1 else 0
             if (timesSeen == 2) return@LaunchedEffect
-            if (!isShown) keyboard?.show()
+            if (!isShown && view.onCheckIsTextEditor()) keyboard?.show()
         }
     }
     DisposableEffect(window) {

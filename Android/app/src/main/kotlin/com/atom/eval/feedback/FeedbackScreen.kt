@@ -72,7 +72,7 @@ fun FeedbackScreen(contentPadding: PaddingValues) {
     var message by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
-    var outcome by remember { mutableStateOf(FeedbackOutcome.None) }
+    var outcome by rememberSaveable { mutableStateOf(FeedbackOutcome.None) }
     var linkFailed by remember { mutableStateOf(false) }
     val emailSubject = stringResource(R.string.feedback_subject)
 

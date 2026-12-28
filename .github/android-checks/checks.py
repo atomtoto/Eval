@@ -694,15 +694,22 @@ def turns():
     start([ENERGY])
     sheet_menu("edit_as_text")
     lost += turned("the text", lambda: tap_at(*appears(kind="EditText", what="the text editor").center))
-    check(lost == 0, f"the keyboard follows the turns, {lost} lost of 28", stops=False)
+    # The title takes the keyboard as its dialog opens, and is typed over the one there.
+    start([ENERGY])
+    sheet_menu("rename")
+    lost += turned("the title", lambda: appears(kind="EditText", what="the field of the title"), turns=4)
+    check(lost == 0, f"the keyboard follows the turns, {lost} lost of 32", stops=False)
+    type_text("Essai")
+    tap(L("rename"))
+    appears("Essai", "the sheet is renamed")
 
 
-def turned(what, begin):
+def turned(what, begin, turns=14):
     begin()
     time.sleep(1.5)
-    print("TURN", what, "before", keyboard_is_shown())
+    check(keyboard_is_shown(), f"the keyboard opens with {what}", stops=False)
     lost = 0
-    for turn in range(14):
+    for turn in range(turns):
         adb("logcat", "-c")
         rotate(1 - turn % 2)
         states = []
@@ -711,22 +718,17 @@ def turned(what, begin):
             time.sleep(0.7)
         print("TURN", what, turn, states, flush=True)
         if all(states) and turn > 0: continue
-        lost += not states[-1]
-        log = adb("logcat", "-d", "-v", "time", "*:D")
-        for line in log.splitlines():
-            if re.search(r"ImeTracker|InsetsController|InputMethodManager|ImeInsets|WindowManager.*[Ff]ocus|Eval", line): print("   LOG", line[:230])
-        dump = shell("dumpsys input_method")
-        for line in dump.splitlines():
-            if re.search(r"mInputShown|mCurFocusedWindow|mShowRequested|mServedView|mServedInputConnection|mImeWindowVis|requestedImeVisible|softInputMode", line): print("   IMM", line.strip()[:200])
-        dump = shell("dumpsys window displays")
-        for line in dump.splitlines():
-            if re.search(r"mCurrentFocus|imeLayeringTarget|imeInputTarget|imeControlTarget|mImeShowing", line): print("   WMS", line.strip()[:200])
-        if not states[-1]:
-            field = find(kind="EditText")
-            print("TURN", what, turn, "caret", field and field.focused)
-            if field: tap_at(*field.center)
-            time.sleep(1.5)
-            print("TURN", what, turn, "after a touch", keyboard_is_shown(), flush=True)
+        for line in adb("logcat", "-d", "-v", "time", "*:D").splitlines():
+            if re.search(r"ImeTracker.*onRequest|requestedVisibleTypes|service.*onStartInput\(", line): print("   LOG", line[:200])
+        if states[-1]: continue
+        lost += 1
+        # In landscape the list has a search field too.
+        field = next((n for n in screen() if n.kind == "EditText" and n.focused), None)
+        print("TURN", what, turn, "caret", field is not None)
+        if field: tap_at(*field.center)
+        else: begin()
+        time.sleep(1.5)
+        print("TURN", what, turn, "after a touch", keyboard_is_shown(), flush=True)
     rotate(0)
     return lost
 

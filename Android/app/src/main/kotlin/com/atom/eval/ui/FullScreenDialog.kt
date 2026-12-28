@@ -3,6 +3,9 @@ package com.atom.eval.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
@@ -16,7 +19,9 @@ import androidx.core.view.WindowCompat
  */
 @Composable
 fun FullScreenDialog(onDismissRequest: () -> Unit, content: @Composable () -> Unit) {
-    Dialog(onDismissRequest, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    // Always the same action: with another one, the dialog would set its window again and drop what TakeKeyboard asks of it.
+    val dismiss by rememberUpdatedState(onDismissRequest)
+    Dialog(remember { { dismiss() } }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current
         val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
         SideEffect {
