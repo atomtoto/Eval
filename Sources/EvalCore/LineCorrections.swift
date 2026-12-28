@@ -498,9 +498,11 @@ extension LineAdvisor {
         if let power = Self.powerWords[name], member.name(at: index - 1) != nil || member.followsNumber(index) {
             return LineEdit(range: start..<member.characters(index..<index + 1).upperBound, text: power)
         }
-        // 2 minutes et 30 secondes
-        if ["et", "and", "y"].contains(name), case .number = member.tokens[index + 1].kind, member.followsNumber(index - 1),
-           member.name(at: index - 1).map({ UnitCatalog.lookup($0) != nil || unitSuggestion(for: $0) != nil }) == true {
+        // 2 minutes et 30 secondes: units that do not get smaller, as in 10 N et 5 N, would be multiplied.
+        if ["et", "and", "y"].contains(name), member.followsNumber(index - 1), member.followsNumber(index + 2),
+           let first = unit(at: index - 1, in: member)?.quantity, let last = unit(at: index + 2, in: member)?.quantity,
+           !first.dimension.isDimensionless, first.dimension.isEquivalent(to: last.dimension), last.value < first.value,
+           ![.power, .multiply, .divide].contains(member.tokens[index + 3].kind) {
             return LineEdit(range: start..<member.gap(before: index + 1, "").range.upperBound, text: " ")
         }
         guard let next = member.name(at: index + 1) else { return nil }
@@ -511,6 +513,11 @@ extension LineAdvisor {
         let isConversion = Self.conversionWords.contains(name) && line.syntax.arrowRange == nil && member.tokens[..<index].allSatisfy { $0.kind != .leftParenthesis }
         guard isConversion || Self.divisionWords.contains(name) else { return nil }
         return LineEdit(range: start..<member.gap(before: index + 1, "").range.upperBound, text: isConversion ? " → " : "/")
+    }
+
+    /// The unit at `index`, by its name or by the one that corrects it.
+    private func unit(at index: Int, in member: ParsedMember) -> UnitDefinition? {
+        member.name(at: index).flatMap { UnitCatalog.lookup($0) ?? unitSuggestion(for: $0).flatMap(UnitCatalog.lookup) }
     }
 
     /// The unit of `2 t`, `5 j` or `3 in`: symbols that are left to variables, but that only a unit explains

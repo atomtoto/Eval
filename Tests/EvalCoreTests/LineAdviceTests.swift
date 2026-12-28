@@ -262,6 +262,9 @@ final class LineAdviceTests: XCTestCase {
         assertCorrection("5 km = … mètres # note", writes: "5 km → m", gives: "5000 m")
         assertCorrection("12 mètres carrés =", writes: "12 m²", gives: "12 m²")
         assertCorrection("d = 2 minutes et 30 secondes", writes: "2 min 30 s", gives: "150 s")
+        for source in ["F = 10 N et 5 N", "E = 5 J et 3 m", "t = 5 s et 3 min", "L = 5 m et 20 cm²"] {
+            XCTAssertEqual(line([source]).advice?.corrections.map(\.text) ?? [], [], source)
+        }
         assertCorrection("100 kilo ohms =", writes: "100 kΩ", gives: "100000 Ω")
         assertCorrection("5 centilitres → mL", writes: "5 cL", gives: "50 mL")
         assertCorrection("25 C en F", writes: "25 °C → °F", gives: "77 °F")
