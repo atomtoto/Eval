@@ -130,6 +130,53 @@ final class SolveTests: XCTestCase {
         XCTAssertNil(evaluate("1 rad == E - 0,3*sin(E)", "E = ? rad").lines[1].message)
     }
 
+    func testRoundingErrorsNeitherHideNorInventSolutions() {
+        // The energy of a person who runs is lost beside their m·c²: their speed is not zero.
+        for relation in ["E == (1/sqrt(1 - v²/c²) - 1)*m*c²", "m*c² + E == m*c²/sqrt(1 - v²/c²)", "E == sqrt(m²*v²*c² + m²*c^4) - m*c²"] {
+            let line = evaluate("E = 1000 J", "m = 80 kg", relation, "v = ? m/s").lines[3]
+            XCTAssertEqual(line.status, .error, relation)
+            XCTAssertEqual(line.message, "Aucune solution trouvée : près de zéro, les deux membres ne diffèrent que par des erreurs d’arrondi.", relation)
+        }
+        // With more energy, only some digits are lost, and the line says so.
+        let train = evaluate("E = 10 MJ", "m = 1000 kg", "E == (1/sqrt(1 - v²/c²) - 1)*m*c²", "v = ? m/s").lines[3]
+        XCTAssertEqual(train.quantity?.value ?? 0, 141.421, accuracy: 0.1)
+        XCTAssertTrue(train.message?.hasPrefix("Précision limitée par les erreurs d’arrondi. Autre solution : −141,") == true, train.message ?? "")
+        let small = evaluate("ln(1 + x) == 1e-9", "x = ?").lines[1]
+        XCTAssertEqual(shown(small), "1 × 10⁻⁹")
+        XCTAssertNil(small.message)
+        XCTAssertEqual(evaluate("ceil(x) = 3", "x =").lines[1].message, "D’autres solutions sont possibles.")
+        // The equation holds within its rounding errors where cos(x) = −1, far away: that is no solution.
+        XCTAssertEqual(evaluate("x*(1 + cos(x)) == 20", "x = ?").lines[1].message, "D’autres solutions sont possibles.")
+        XCTAssertEqual(shown(evaluate("0,1*cos(x) + 0,2 - 0,3 == 0", "x = ? rad").lines[1]), "0 rad")
+    }
+
+    func testAnEquationThatIsAlwaysTrueGivesNoValue() {
+        for equation in ["x == x", "2*x == x + x", "sin(x)² + cos(x)² == 1", "exp(ln(x)) == x", "ln(x) == ln(x)"] {
+            XCTAssertEqual(evaluate(equation, "x = ?").lines[1].message,
+                           "L’équation de la ligne 1 est vérifiée pour toute valeur de « x » : elle ne permet pas de le calculer.", equation)
+        }
+    }
+
+    func testARootLostInRoundingErrorsIsThatOfThePolynomial() {
+        XCTAssertEqual(shown(evaluate("(x - 0,1)^4 + 100 == 100", "x = ?").lines[1]), "0,1")
+        XCTAssertEqual(shown(evaluate("(x - 2)² + 1e9 == 1e9", "x = ?").lines[1]), "2")
+    }
+
+    func testASolutionInTheNotchOfALogarithmIsFound() {
+        for gain in ["-60", "-80", "-100"] {
+            let line = evaluate("f0 = 50 Hz", "G = \(gain)", "G == 20*log10(abs(1 - (f/f0)²))", "f = ? Hz").lines[3]
+            let expected = 50 * (1 - Foundation.pow(10, (Double(gain) ?? 0) / 20)).squareRoot()
+            XCTAssertEqual(line.quantity?.value ?? 0, expected, accuracy: 1e-6, gain)
+        }
+        XCTAssertEqual(evaluate("ln((x - 5)²) = -20", "x =").lines[1].solutions?.values.count, 2)
+    }
+
+    func testTheNoteSaysThatAWaveHasMoreSolutions() {
+        // It touches 1 without crossing it.
+        XCTAssertEqual(evaluate("sin(x) == 1", "x = ?").lines[1].message,
+                       "Autre solution : −4,71239. D’autres solutions sont possibles ; la plus proche de zéro est affichée.")
+    }
+
     func testTheNoteSaysWhichOfManySolutionsIsShown() {
         // −0,27 s is closer to zero, but a time is more likely positive.
         let time = evaluate("t = ? s", "cos(2 rad/s * t + 1) == 0,9")

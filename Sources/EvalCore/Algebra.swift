@@ -245,6 +245,19 @@ indirect enum Term: Hashable, Sendable {
         }
     }
 
+    /// The term once a name is zero.
+    func zeroing(_ name: String) -> Term {
+        switch self {
+        case .symbol(let symbol): symbol == name ? .zero : self
+        case .number, .real, .unit: self
+        case .sum(let terms): .sum(terms.map { $0.zeroing(name) })
+        case .product(let factors): .product(factors.map { $0.zeroing(name) })
+        case .power(let base, let exponent): .power(base.zeroing(name), exponent.zeroing(name))
+        case .function(let function, let arguments): .function(function, arguments.map { $0.zeroing(name) })
+        case .factorial(let argument): .factorial(argument.zeroing(name))
+        }
+    }
+
     /// The names of the term, units excluded.
     var symbols: Set<String> {
         switch self {

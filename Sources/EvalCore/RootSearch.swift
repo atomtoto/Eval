@@ -31,6 +31,10 @@ struct RootSearch {
         var hasMore = false
         /// Whether no root closer to zero may have been missed for lack of evaluations.
         var isThorough = true
+        /// Whether rounding errors hide the function around zero.
+        var isLost = false
+        /// Whether the function is zero wherever it has a value.
+        var isAlwaysZero = false
         /// The roots closest to zero, ascending, when the search collects them.
         var roots: [Double] = []
         /// Evaluations that returned a value, and all evaluations.
@@ -57,10 +61,17 @@ struct RootSearch {
         /// How many times to halve the next interval.
         var levels = RootSearch.levels
         var roots: [Double] = []
+        /// Whether its first root is one where the function turns back, as for sin(x) = 1: no change of sign tells the next ones.
+        var isTurn = false
+        var isDone: Bool { roots.count > (isTurn ? 1 : 0) }
+        /// Whether its waves have become too short to be followed.
+        var isBlurred = false
     }
 
     private let function: (Double) throws -> Double?
     private let accepts: (Double) throws -> Bool
+    /// Whether the function is hardly more than its rounding errors at a point.
+    private let isNoise: (Double) throws -> Bool
     /// Looks for the closest roots to zero instead of the first one on each side.
     private let collectsAll: Bool
     private let pointsPerSign: Int
@@ -69,6 +80,7 @@ struct RootSearch {
     private(set) var valid = 0
     private var hasMore = false
     private var isThorough = true
+    private var isLost = false
     /// The parts of the current interval on a wave, for each size, and the closest values to zero where the
     /// smallest parts are still too large to follow it.
     private var waves = [Int](repeating: 0, count: maxLevels + 1)
@@ -79,9 +91,10 @@ struct RootSearch {
     /// `accepts` tells the roots of another function, of which this one is a multiple. A `density` of 16
     /// takes 16 times as many points in the first scan.
     init(collectsAll: Bool = false, density: Int = 1, accepts: @escaping (Double) throws -> Bool = { _ in true },
-         _ function: @escaping (Double) throws -> Double?) {
+         isNoise: @escaping (Double) throws -> Bool = { _ in false }, _ function: @escaping (Double) throws -> Double?) {
         self.function = function
         self.accepts = accepts
+        self.isNoise = isNoise
         self.collectsAll = collectsAll
         pointsPerSign = (Self.pointsPerSign - 1) * density + 1
         maxEvaluations = Self.maxEvaluations + 2 * (pointsPerSign - Self.pointsPerSign)
@@ -97,7 +110,8 @@ struct RootSearch {
             }
             sides.append(Side(samples: samples))
         }
-        if valid > 0 {
+        outcome.isAlwaysZero = valid > 0 && sides.allSatisfy { $0.samples.allSatisfy { ($0.f ?? 0) == 0 } }
+        if valid > 0, !outcome.isAlwaysZero {
             outcome.isZeroRoot = try value(0) == 0 && accepts(0)
             try follow(&sides, others: outcome.isZeroRoot ? 1 : 0)
         }
@@ -111,6 +125,7 @@ struct RootSearch {
         }
         outcome.hasMore = hasMore
         outcome.isThorough = isThorough
+        outcome.isLost = isLost && !outcome.isZeroRoot
         outcome.valid = valid
         outcome.evaluations = evaluations
         return outcome
@@ -137,7 +152,7 @@ struct RootSearch {
     private mutating func follow(_ sides: inout [Side], others: Int) throws {
         for step in 0..<pointsPerSign {
             for index in sides.indices {
-                if collectsAll || sides[index].roots.isEmpty {
+                if collectsAll || !sides[index].isDone {
                     if step > 0 { try visitInterval(before: step, &sides[index]) }
                     try visit(sides[index].samples[step], &sides[index])
                     if !collectsAll, sides[index].roots.count > 1 { hasMore = true }
@@ -169,9 +184,9 @@ struct RootSearch {
             side.levels = most == 0 ? levels : levels + 1
             if isEnough { break }
         }
-        for point in points { try visit(point, &side) }
         // On both sides of a corner, as in |x − 2|, there are only two.
-        if blurs.filter({ $0 > noise }).count > 2 { (hasMore, isThorough) = (true, false) }
+        if blurs.filter({ $0 > noise }).count > 2 { (hasMore, isThorough, side.isBlurred) = (true, false, true) }
+        for point in points { try visit(point, &side) }
     }
 
     /// The points between two samples: three or seven, and more where the function goes through zero, or
@@ -268,12 +283,17 @@ struct RootSearch {
         side.trail = trail.suffix(1) + [next]
         guard let last = trail.last else { return }
         if (last.f < 0) != (next.f < 0) {
-            if let root = try refine(last, next) {
-                // At a triple root, the function is lost in rounding errors farther than elsewhere.
-                try add(value(root * (1 + 1e-8)) == 0 ? centered(root) : root, to: &side)
+            if var root = try refine(last, next) {
+                // Where it is lost in rounding errors, as around a triple root, the root is in their middle.
+                if try value(root * (1 + 1e-8)) == 0 {
+                    root = try edge(of: root, toward: last.x).inside / 2 + edge(of: root, toward: next.x).inside / 2
+                }
+                try add(root, to: &side)
             }
-        } else if trail.count == 2, abs(last.f) < abs(trail[0].f) * (1 - 1e-12), abs(last.f) <= abs(next.f), (trail[0].f < 0) == (last.f < 0) {
+        } else if trail.count == 2, !side.isBlurred, abs(last.f) < abs(trail[0].f) * (1 - 1e-12), abs(last.f) <= abs(next.f), (trail[0].f < 0) == (last.f < 0) {
+            let isFirst = side.roots.isEmpty
             for root in try turn(trail[0], last, next) { try add(root, to: &side) }
+            if isFirst, !side.roots.isEmpty { side.isTurn = true }
         }
     }
 
@@ -286,10 +306,10 @@ struct RootSearch {
         if let before = zeros.before {
             // With |x − 5| = 4, a point may be exactly on one of two close roots.
             if let root = try crossing(from: before, toward: zeros.first) { try add(root, to: &side) }
-            try addFirst(of: zeros.first, after: before, to: &side)
+            try addFirst(from: zeros.first, to: zeros.last, between: before, next, to: &side)
         } else {
             if side.isDifferent || zeros.first == zeros.last { try add(zeros.first, to: &side) }
-            if zeros.first != zeros.last, abs(zeros.last) > 1e-3 { hasMore = true }
+            if zeros.first != zeros.last, abs(zeros.last) > 1e-3 { (hasMore, isLost) = (true, true) }
         }
         guard let next else { return }
         if zeros.first != zeros.last { noise = max(noise, 100 * abs(next.f)) }
@@ -308,19 +328,30 @@ struct RootSearch {
     }
 
     /// Adds a root where the function is zero, or the first one when it is zero all along, as in floor(x) = 3.
-    private mutating func addFirst(of zero: Double, after point: Point, to side: inout Side) throws {
-        guard try value(zero - (zero - point.x) * 1e-9) == 0 else { return try add(zero, to: &side) }
-        var (outside, inside) = (point.x, zero)
+    private mutating func addFirst(from first: Double, to last: Double, between point: Point, _ next: Point?, to side: inout Side) throws {
+        guard try value(first - (first - point.x) * 1e-9) == 0 else { return try add(first, to: &side) }
+        let start = try edge(of: first, toward: point.x)
+        // Reached without a jump, and soon left, these are the rounding errors around a root.
+        if let next, try isNoise(start.outside) {
+            let end = try edge(of: last, toward: next.x).inside
+            if abs(end - start.inside) < 0.2 * abs(end) { return try add(start.inside / 2 + end / 2, to: &side) }
+        }
+        guard try accepts(start.inside) else { return }
+        // With ceil(x) = 3, 2 is only the limit of the solutions.
+        let digits = Foundation.pow(10, 12 - Foundation.log10(abs(start.inside)).rounded(.up))
+        side.roots.append(try value((start.inside * digits).rounded() / digits) == 0 ? start.inside : first)
+        hasMore = true
+    }
+
+    /// The last point where the function is still zero on the way from a zero to a point where it is not, and the next one.
+    private mutating func edge(of zero: Double, toward point: Double) throws -> (inside: Double, outside: Double) {
+        var (inside, outside) = (zero, point)
         while hasBudget() {
             let middle = outside / 2 + inside / 2
             guard middle != outside, middle != inside else { break }
             if try value(middle) == 0 { inside = middle } else { outside = middle }
         }
-        guard try accepts(inside) else { return }
-        // With ceil(x) = 3, 2 is only the limit of the solutions.
-        let digits = Foundation.pow(10, 12 - Foundation.log10(abs(inside)).rounded(.up))
-        side.roots.append(try value((inside * digits).rounded() / digits) == 0 ? inside : zero)
-        hasMore = true
+        return (inside, outside)
     }
 
     private mutating func add(_ root: Double, to side: inout Side) throws {
@@ -337,17 +368,17 @@ struct RootSearch {
         // Between closer points, a smooth function only shows its rounding errors.
         let least = 1e-7 * abs(b.x - a.x)
         var isCentered = false
-        var deepest = 0.0
+        var steepest = 0.0
         for step in 0..<150 where abs(m.f) > negligible {
             // From the middle point, the others are at u and v, with the slopes p and q.
             let (u, v) = (a.x - m.x, b.x - m.x)
             let (p, q) = ((a.f - m.f) / u, (b.f - m.f) / v)
             // The line of a side goes below the curve of the other one: past it, the curve may reach zero.
-            // A narrow peak, still far from its top, becomes deeper instead.
+            // A narrow peak, still far from its top, or a logarithm becomes steeper instead.
             let lines = [-m.f / q, -m.f / p].filter { min(u, v) < $0 && $0 < max(u, v) }
-            let depth = max(abs(a.f), abs(b.f)) - abs(m.f)
-            deepest = max(deepest, depth)
-            if lines.isEmpty, depth < 0.5 * deepest, min(abs(u), abs(v)) > least { return [] }
+            let slope = max(abs(p), abs(q))
+            steepest = max(steepest, slope)
+            if lines.isEmpty, slope < 0.5 * steepest, min(abs(u), abs(v)) > least { return [] }
             // The vertex of the parabola through the three points, then where a line meets zero, as |x − 2| does.
             let curvature = (q - p) / (v - u)
             let vertex = (curvature * u - p) / (2 * curvature)

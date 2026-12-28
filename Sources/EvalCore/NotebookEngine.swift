@@ -1230,6 +1230,19 @@ final class Resolver {
             : localized("Autres solutions : \(list).", en: "Other solutions: \(list).", es: "Otras soluciones: \(list).")
     }
 
+    private static var roughNote: String {
+        localized("Précision limitée par les erreurs d’arrondi.", en: "Precision limited by rounding errors.",
+                  es: "Precisión limitada por los errores de redondeo.")
+    }
+
+    /// The speed of a person whose kinetic energy is lost beside their m·c².
+    private static var lostSolution: CalculationError {
+        .invalid(localized(
+            "Aucune solution trouvée : près de zéro, les deux membres ne diffèrent que par des erreurs d’arrondi.",
+            en: "No solution found: near zero, the two sides only differ by rounding errors.",
+            es: "No se ha encontrado ninguna solución: cerca de cero, los dos lados solo difieren en errores de redondeo."))
+    }
+
     private static var maybeMoreNote: String {
         localized("D’autres solutions sont possibles.", en: "There may be other solutions.", es: "Puede haber otras soluciones.")
     }
@@ -1287,7 +1300,9 @@ final class Resolver {
         if let exact = try? solveExactly(equation), exact.dimension.isEquivalent(to: dimension) {
             let values = exact.roots.map { $0 / scale }
             let close = values.filter { $0 == 0 || (1e-12...1e12).contains(abs($0)) }
-            if let root = spec.principal(of: close), try values.allSatisfy({ try Self.isSolution($0, of: sides) }) {
+            if let root = spec.principal(of: close), try values.allSatisfy({ value in
+                try sides(value).flatMap { Self.difference($0.0, $0.1) } == 0 || isSolution(value, of: equation, sides)
+            }) {
                 return (Measured(Quantity(value: root * scale, dimension: dimension)), othersNote(values.filter { $0 != root }))
             }
         }
@@ -1303,8 +1318,10 @@ final class Resolver {
                 es: "La relación de la línea \(relation.number) no se puede evaluar para «\(name)»: \(reason)"),
                 lines: [relation.id])
         }
+        if found.isAlwaysZero { throw Self.identity(name, relation) }
         let solutions = spec.halfTurn == nil ? [found.negative, found.isZeroRoot ? 0 : nil, found.positive].compactMap { $0 } : found.roots
         guard let root = spec.principal(of: solutions) else {
+            if found.isLost { throw Self.lostSolution }
             let unit = spec.symbol.isEmpty ? "" : " " + spec.symbol
             throw CalculationError.invalid(localized(
                 "Aucune solution trouvée entre 10⁻¹² et 10¹²\(unit).",
@@ -1319,6 +1336,7 @@ final class Resolver {
             rest = (sameTurn.isEmpty ? closest.prefix(1) : sameTurn.prefix(3)).sorted()
         }
         var notes = [othersNote(rest)].compactMap { $0 }
+        if try isRough(root, sides) { notes.insert(Self.roughNote, at: 0) }
         if found.hasMore || rest.count + 1 < solutions.count {
             if !found.isThorough {
                 notes.append(Self.maybeMoreNote)
@@ -1427,7 +1445,7 @@ final class Resolver {
         }
         guard let whole = equation.whole, let found = try solvePolynomial(equation.name, whole, relation: equation.relation) else { return nil }
         return try keeping(found.roots.filter { root in
-            try Self.isSolution(root) { try? sides(of: equation, with: Quantity(value: $0, dimension: found.dimension)) }
+            try isSolution(root, of: equation) { try? sides(of: equation, with: Quantity(value: $0, dimension: found.dimension)) }
         }, of: found, for: equation)
     }
 
@@ -1452,19 +1470,49 @@ final class Resolver {
     /// Whether the sides of an equation come together at a root: nearer to it, their difference is smaller,
     /// unlike beside a division by zero. A little farther it is more than their rounding errors: with
     /// exp(x) = 1 + x, 10⁻⁸ is no solution.
-    private static func isSolution(_ root: Double, of sides: (Double) throws -> (Measured, Measured)?) throws -> Bool {
-        guard let (left, right) = try sides(root) else { return false }
-        guard root != 0 else { return difference(left, right) == 0 }
+    private func isSolution(_ root: Double, of equation: Equation, _ sides: (Double) throws -> (Measured, Measured)?) throws -> Bool {
+        guard let atRoot = try sides(root) else { return false }
+        guard root != 0 else { return try Self.difference(atRoot.0, atRoot.1) == 0 && isZeroSolution(of: equation, atRoot, sides) }
+        var isLost = true
         // From closer for a wave so short that the first step crosses it, or a root that almost touches a division by zero.
-        return try [1e-4, 1e-7, 1e-10].contains { step in
+        for step in [1e-4, 1e-7, 1e-10] {
             var isApart = false, isCloser = false
             for direction in [-1.0, 1.0] {
                 guard let far = try sides(root + direction * step * root),
                       let near = try sides(root + direction * step / 100 * root) else { continue }
-                if let distant = difference(far.0, far.1, tolerance: 100), distant != 0 { isApart = true }
+                if let distant = Self.difference(far.0, far.1, tolerance: 100), distant != 0 { isApart = true }
                 if abs(near.0.value - near.1.value) <= abs(far.0.value - far.1.value) / 2 { isCloser = true }
             }
-            return isApart && isCloser
+            if isApart && isCloser { return true }
+            if isApart { isLost = false }
+        }
+        // Added to 1, the root of ln(1 + x) = 10⁻¹⁰ only keeps a few digits: the sides cross a little farther.
+        return try isLost && [1e-3, 1e-2, 1e-1].contains { step in
+            guard let before = try sides(root * (1 - step)).flatMap({ Self.difference($0.0, $0.1) }),
+                  let after = try sides(root * (1 + step)).flatMap({ Self.difference($0.0, $0.1) }) else { return false }
+            return before * after < 0
+        }
+    }
+
+    /// Whether the digits shown of a solution are more than its rounding errors allow.
+    private func isRough(_ root: Double, _ sides: (Double) throws -> (Measured, Measured)?) throws -> Bool {
+        let beside = try (root == 0 ? [] : [1 - 5e-6, 1 + 5e-6]).compactMap { try sides(root * $0) }
+        // With round(x) = 3, the sides are exactly the same all around.
+        return beside.count == 2 && beside.allSatisfy { Self.difference($0.0, $0.1) == 0 } && beside.contains { $0.0.value != $0.1.value }
+    }
+
+    /// Whether zero is a solution when the sides are the same there but for their rounding errors. 1000 J are lost
+    /// beside the m·c² of a person: that does not make their speed zero.
+    private func isZeroSolution(of equation: Equation, _ atZero: (Measured, Measured),
+                                _ sides: (Double) throws -> (Measured, Measured)?) throws -> Bool {
+        // What is on both sides goes away before it is rounded.
+        if let rest = equation.residual?.zeroing(equation.name).simplified, let value = try? measure(rest.expression, depth: 0),
+           let difference = Self.difference(value, Measured(Quantity(value: 0))), difference != 0 { return false }
+        let (left, right) = (atZero.0.value, atZero.1.value)
+        if abs(left - right) <= 1e-15 * max(abs(left), abs(right)) { return true }
+        // Else it is so close to zero that it can be shown as zero.
+        return try [-1e-6, 1e-6].contains { value in
+            try sides(value).flatMap { Self.difference($0.0, $0.1) }.map { $0 != 0 } ?? false
         }
     }
 
@@ -1474,6 +1522,14 @@ final class Resolver {
         guard difference.isFinite else { return nil }
         let rounding = max(left.scale * unitRoundoff + right.scale * unitRoundoff, 1e-250)
         return abs(difference) <= 8 * tolerance * rounding ? 0 : difference
+    }
+
+    private static func identity(_ name: String, _ relation: ParsedLine) -> CalculationError {
+        .invalid(localized(
+            "L’équation de la ligne \(relation.number) est vérifiée pour toute valeur de « \(name) » : elle ne permet pas de le calculer.",
+            en: "The equation on line \(relation.number) is true for any value of “\(name)”, so it cannot give its value.",
+            es: "La ecuación de la línea \(relation.number) se cumple para cualquier valor de «\(name)»: no permite calcularla."),
+            lines: [relation.id])
     }
 
     private static func noSolution(of relation: ParsedLine) -> CalculationError {
@@ -1520,13 +1576,7 @@ final class Resolver {
             guard value.value != 0, abs(value.value) > value.scale * 1e-10 else { continue }
             coefficients[power] = (term, value)
         }
-        guard let high = coefficients.keys.max(), let low = coefficients.keys.min() else {
-            throw CalculationError.invalid(localized(
-                "L’équation de la ligne \(relation.number) est vérifiée pour toute valeur de « \(name) » : elle ne permet pas de le calculer.",
-                en: "The equation on line \(relation.number) is true for any value of “\(name)”, so it cannot give its value.",
-                es: "La ecuación de la línea \(relation.number) se cumple para cualquier valor de «\(name)»: no permite calcularla."),
-                lines: [relation.id])
-        }
+        guard let high = coefficients.keys.max(), let low = coefficients.keys.min() else { throw Self.identity(name, relation) }
         // With 5/x = 2, the powers are −1 and 0: multiplied by x, 5 = 2x.
         guard high > 0 || low < high else {
             guard high == 0 else { throw Self.noSolution(of: relation) }
@@ -1633,21 +1683,24 @@ final class Resolver {
                        sides: @escaping (Double) throws -> (Measured, Measured)?) throws -> RootSearch.Outcome {
         let product = equation.whole?.expression
         var isHomogeneous = false
-        let function: (Double) throws -> Double? = { [self] trial in
+        let difference: (Double, Double) throws -> Double? = { [self] trial, tolerance in
             if product == nil || !isHomogeneous {
                 guard let (left, right) = try sides(trial) else { return nil }
-                guard product != nil else { return Self.difference(left, right) }
+                guard product != nil else { return Self.difference(left, right, tolerance: tolerance) }
                 isHomogeneous = true
             }
             cache[equation.name] = Measured(Quantity(value: trial * scale, dimension: dimension))
             guard let product, let value = try? measure(product, depth: 0) else { return nil }
-            return Self.difference(value, Measured(Quantity(value: 0)))
+            return Self.difference(value, Measured(Quantity(value: 0)), tolerance: tolerance)
         }
-        var search = RootSearch(collectsAll: collectsAll, accepts: { try Self.isSolution($0, of: sides) }, function)
+        let function: (Double) throws -> Double? = { try difference($0, 1) }
+        let isNoise: (Double) throws -> Bool = { try difference($0, 4) == 0 }
+        let accepts: (Double) throws -> Bool = { [self] in try isSolution($0, of: equation, sides) }
+        var search = RootSearch(collectsAll: collectsAll, accepts: accepts, isNoise: isNoise, function)
         let found = try search.run()
         guard found.valid == 0 else { return found }
         // √(1 − (x − 5)²) only has a value from 4 to 6.
-        var closer = RootSearch(collectsAll: collectsAll, density: 16, accepts: { try Self.isSolution($0, of: sides) }, function)
+        var closer = RootSearch(collectsAll: collectsAll, density: 16, accepts: accepts, isNoise: isNoise, function)
         return try closer.run()
     }
 
@@ -1683,15 +1736,17 @@ final class Resolver {
                 es: "La ecuación de la línea \(relation.number) no se puede evaluar para «\(name)»: \(reason)"),
                 lines: [relation.id])
         }
+        if found.isAlwaysZero { throw Self.identity(name, relation) }
         guard !found.roots.isEmpty else {
+            if found.isLost { throw Self.lostSolution }
             throw CalculationError.invalid(localized(
                 "Aucune solution trouvée pour « \(name) » entre 10⁻¹² et 10¹².",
                 en: "No solution found for “\(name)” between 10⁻¹² and 10¹².",
                 es: "No se ha encontrado ninguna solución para «\(name)» entre 10⁻¹² y 10¹²."))
         }
-        var notes: [String] = []
         let areClosest = found.roots.count > 6 && found.isThorough
         let closest = found.roots.sorted { abs($0) < abs($1) }.prefix(6).sorted()
+        var notes = try closest.contains { try isRough($0, sides) } ? [Self.roughNote] : []
         if areClosest {
             notes.append(localized(
                 "D’autres solutions existent ; les six plus proches de zéro sont affichées.",
@@ -2053,7 +2108,9 @@ final class Resolver {
         switch function {
         case "sin", "cos", "tan":
             (value, exact) = try Self.trigonometric(function, x)
-            slope = function == "tan" ? 1 + value * value : 1
+            // At the top of a wave, the argument's error only counts for its square.
+            slope = function == "tan" ? 1 + value * value
+                : min(1, max(0, 1 - value * value).squareRoot() + argument.scale * Self.unitRoundoff)
         case "exp":
             value = Foundation.exp(x)
             slope = value
