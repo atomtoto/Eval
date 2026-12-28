@@ -9,11 +9,13 @@ def patch(path, pairs):
     open(path, 'w', encoding='utf-8').write(text)
 
 patch('EvalApp/FormulaInput.swift', [
-    ('if wrappedValue != lineID { wrappedValue = lineID }\n            try? await',
+    ('if wrappedValue != lineID { wrappedValue = lineID }\n            // Short, since the keys typed meanwhile are lost.\n            try? await',
      'if wrappedValue != lineID { wrappedValue = lineID; FocusProbe.asks += 1 }\n            try? await'),
+    ('.milliseconds(50)', '.milliseconds(FocusProbe.pace)'),
 ])
 patch('EvalApp/NotebookView.swift', [
-    ('                proxy.scrollTo(session.lineID)\n', '                proxy.scrollTo(session.lineID)\n                FocusProbe.log("  asked again by the list")\n'),
+    ('                proxy.scrollTo(session.lineID)\n', '                proxy.scrollTo(session.lineID)\n                FocusProbe.listAsks += 1\n'),
+    ('.milliseconds(50)', '.milliseconds(FocusProbe.pace)'),
     ('import SwiftUI\n', 'import SwiftUI\nimport UIKit\n'),
     ('        .onDisappear { finishEditing() }\n', '        .onDisappear { finishEditing() }\n        .task { await probeFocus() }\n'),
     ('    /// The keyboard bar of the edited line.\n', '''    private func probeFocus() async {
@@ -23,6 +25,19 @@ patch('EvalApp/NotebookView.swift', [
         func hasResponder() -> Bool {
             func find(_ view: UIView) -> Bool { view.isFirstResponder || view.subviews.contains { find($0) } }
             return UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\\.windows).contains { find($0) }
+        }
+        /// Waits, and measures how long no field has the keyboard: what is typed then is lost.
+        func watch() async {
+            let end = Date().addingTimeInterval(1.05)
+            var last = Date(), gap = 0.0
+            while last < end {
+                let isMissing = !hasResponder()
+                await wait(10)
+                let now = Date()
+                if isMissing { gap += now.timeIntervalSince(last) }
+                last = now
+            }
+            FocusProbe.gap = Int(gap * 1_000)
         }
         func state() -> String {
             guard let editing else { return "closed at once" }
@@ -36,16 +51,18 @@ patch('EvalApp/NotebookView.swift', [
             do {
                 let name = mode == .text ? "text" : "math"
                 var counts: [String: Int] = [:]
+                var gaps: [String: [Int]] = [:]
                 func note(_ scenario: String, _ pause: Int) {
                     let result = state()
                     counts["\\(scenario): \\(result)\\(FocusProbe.asks > 1 ? " after \\(FocusProbe.asks) requests" : "")", default: 0] += 1
                     if result != "ok" { FocusProbe.log("  \\(name), \\(scenario), \\(pause) ms: \\(result)") }
                     FocusProbe.asks = 0
+                    gaps[scenario, default: []].append(FocusProbe.gap)
                 }
                 let pauses = [0, 10, 30, 60, 100, 150, 200, 250, 300, 350, 400, 500, 700]
                 for pause in pauses + pauses {
                     newLine()
-                    await wait(1_050)
+                    await watch()
                     note("empty sheet", pause)
                     focusedLineID = nil
                     await wait(pause)
@@ -57,10 +74,10 @@ patch('EvalApp/NotebookView.swift', [
                 for (index, pause) in pauses.enumerated() {
                     // From a line straight to another one, then after « Terminé ».
                     startEditing(notebook.formulaLines[index % 3].id)
-                    await wait(1_050)
+                    await watch()
                     note("after Terminé", pause)
                     startEditing(notebook.formulaLines[(index + 1) % 3].id)
-                    await wait(1_050)
+                    await watch()
                     note("line to line", pause)
                     focusedLineID = nil
                     await wait(pause)
@@ -68,19 +85,24 @@ patch('EvalApp/NotebookView.swift', [
                 }
                 await wait(500)
                 for pause in pauses {
-                    if editing == nil { newLine(); await wait(1_050) }
+                    if editing == nil { newLine(); await watch() }
                     if let editing { breakLine("a = 1\\n", lineID: editing.lineID) }
-                    await wait(1_050)
+                    await watch()
                     note("Return", pause)
                     // Two Returns, a short line apart.
-                    if editing == nil { newLine(); await wait(1_050) }
+                    if editing == nil { newLine(); await watch() }
                     if let editing { breakLine("b = 1\\n", lineID: editing.lineID) }
                     await wait(150 + pause)
                     guard let quick = editing?.lineID else { note("quick Returns", pause); continue }
                     breakLine("c = 1\\n", lineID: quick)
-                    await wait(1_050)
+                    await watch()
                     note("quick Returns", pause)
                 }
+                for (scenario, times) in gaps.sorted(by: { $0.key < $1.key }) {
+                    FocusProbe.log("\\(name) | gaps | \\(scenario): \\(times.sorted().map(String.init).joined(separator: " ")) ms")
+                }
+                FocusProbe.log("\\(name) | asked by the list | \\(FocusProbe.listAsks)")
+                FocusProbe.listAsks = 0
                 closeEditedLine()
                 notebook.clear(undoManager: undoManager)
                 await wait(500)
@@ -97,7 +119,8 @@ with open('EvalApp/FormulaInput.swift', 'a', encoding='utf-8') as file:
     file.write('''
 @MainActor
 enum FocusProbe {
-    static var asks = 0
+    static var asks = 0, listAsks = 0, gap = 0
+    static let pace = max(UserDefaults.standard.integer(forKey: "probePace"), 10)
     static func log(_ line: String) {
         let url = URL.libraryDirectory.appending(path: "focus.log")
         let text = ((try? String(contentsOf: url, encoding: .utf8)) ?? "") + line + "\\n"

@@ -291,8 +291,8 @@ struct NotebookView: View {
     private func giveKeyboard(scrollingWith proxy: ScrollViewProxy) async {
         guard let session = editing else { return }
         var timesSeen = 0
-        for _ in 0..<8 where timesSeen < 3 {
-            do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+        for _ in 0..<24 where timesSeen < 9 {
+            do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
             if showsReferences { break }
             if focusedLineID == session.lineID {
                 timesSeen += 1

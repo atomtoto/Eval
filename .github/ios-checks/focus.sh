@@ -18,14 +18,15 @@ wait
 xcrun simctl install "$udid" build/Build/Products/Debug-iphonesimulator/Eval.app || exit 1
 data="$(xcrun simctl get_app_container "$udid" atom.Eval data)"
 sheets="$data/Library/Application Support/Sheets"
-for load in 0 $(sysctl -n hw.ncpu); do
+for run in "0 50" "0 150" "$(sysctl -n hw.ncpu) 50"; do
+  read -r load pace <<< "$run"
   xcrun simctl terminate "$udid" atom.Eval 2> /dev/null
   rm -rf "$sheets" "$data/Library/focus.log"; mkdir -p "$sheets"
   echo '{"id":"6F9619FF-8B86-4011-B42D-00C04FC964FF","source":"","createdAt":780000000,"modifiedAt":780000060,"schemaVersion":2,"automaticTitleAttempted":true}' \
     > "$sheets/6F9619FF-8B86-4011-B42D-00C04FC964FF.json"
   busy=(); for _ in $(seq 1 "$load"); do yes > /dev/null & busy+=($!); done
-  echo "=== $load busy processes"
-  xcrun simctl launch "$udid" atom.Eval -probeFocus -AppleLanguages "(fr)" -AppleLocale fr_FR -com.apple.TipKit.HideAllTips 1
+  echo "=== $load busy processes, asked every $pace ms"
+  xcrun simctl launch "$udid" atom.Eval -probeFocus -probePace "$pace" -AppleLanguages "(fr)" -AppleLocale fr_FR -com.apple.TipKit.HideAllTips 1
   for _ in $(seq 1 130); do grep -q "PROBE end" "$data/Library/focus.log" 2> /dev/null && break; sleep 5; done
   [ ${#busy[@]} = 0 ] || kill "${busy[@]}"
   cat "$data/Library/focus.log"

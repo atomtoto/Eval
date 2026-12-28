@@ -97,9 +97,10 @@ extension FocusState.Binding where Value == UUID? {
     /// it, the focus may be refused without a word: it is asked for again as long as the field is there.
     @MainActor
     func take(_ lineID: UUID) async {
-        for _ in 0..<6 {
+        for _ in 0..<18 {
             if wrappedValue != lineID { wrappedValue = lineID }
-            try? await Task.sleep(for: .milliseconds(150))
+            // Short, since the keys typed meanwhile are lost.
+            try? await Task.sleep(for: .milliseconds(50))
             if Task.isCancelled || wrappedValue == lineID { return }
         }
     }
