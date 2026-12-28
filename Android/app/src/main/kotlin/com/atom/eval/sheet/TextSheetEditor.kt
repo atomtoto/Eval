@@ -16,7 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,8 +27,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
@@ -38,6 +35,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.atom.eval.R
 import com.atom.eval.ui.FullScreenDialog
+import com.atom.eval.ui.TakeKeyboard
 import com.atom.eval.ui.WithoutSuggestions
 import com.atom.eval.ui.isLowWindow
 
@@ -76,16 +74,9 @@ fun TextSheetEditorDialog(
     val isCramped = isFocused && isLowWindow()
 
     FullScreenDialog(onDismissRequest = ::cancel) {
-        // Those of the dialog, which has its own window.
+        // That of the dialog, which has its own window.
         val focusManager = LocalFocusManager.current
-        val keyboard = LocalSoftwareKeyboardController.current
-        val isWindowFocused = LocalWindowInfo.current.isWindowFocused
-        LaunchedEffect(isWindowFocused) {
-            if (isWindowFocused && keepsKeyboard) {
-                focusRequester.requestFocus()
-                keyboard?.show()
-            }
-        }
+        TakeKeyboard(focusRequester, isWanted = keepsKeyboard)
 
         Scaffold(
             topBar = {
