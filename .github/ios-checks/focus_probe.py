@@ -1,6 +1,5 @@
 """Adds to the sources of this checkout a probe that opens and closes lines at many paces, and counts those left without
-the keyboard: with the former way to take the focus, then with the new one."""
-import re
+the keyboard."""
 
 def patch(path, pairs):
     text = open(path, encoding='utf-8').read()
@@ -9,20 +8,10 @@ def patch(path, pairs):
         text = text.replace(old, new)
     open(path, 'w', encoding='utf-8').write(text)
 
-TAKE = 'await focus.take(lineID)\n'
-BOTH = '''if FocusProbe.isOld {
-                    if focus.wrappedValue != lineID { focus.wrappedValue = lineID }
-                    try? await Task.sleep(for: .milliseconds(150))
-                } else {
-                    await focus.take(lineID)
-                }
-'''
 patch('EvalApp/FormulaInput.swift', [
-    (TAKE, BOTH),
     ('if wrappedValue != lineID { wrappedValue = lineID }\n            try? await',
      'if wrappedValue != lineID { wrappedValue = lineID; FocusProbe.asks += 1 }\n            try? await'),
 ])
-patch('EvalApp/MathEditorView.swift', [(TAKE, BOTH)])
 patch('EvalApp/NotebookView.swift', [
     ('import SwiftUI\n', 'import SwiftUI\nimport UIKit\n'),
     ('        .onDisappear { finishEditing() }\n', '        .onDisappear { finishEditing() }\n        .task { await probeFocus() }\n'),
@@ -43,9 +32,8 @@ patch('EvalApp/NotebookView.swift', [
         await wait(3_000)
         for mode in [FormulaInputMode.text, .math] {
             inputMode = mode
-            for isOld in [true, false] {
-                FocusProbe.isOld = isOld
-                let name = "\\(mode == .text ? "text" : "math") \\(isOld ? "old" : "new")"
+            do {
+                let name = mode == .text ? "text" : "math"
                 var counts: [String: Int] = [:]
                 func note(_ scenario: String, _ pause: Int) {
                     let result = state()
@@ -102,7 +90,6 @@ with open('EvalApp/FormulaInput.swift', 'a', encoding='utf-8') as file:
     file.write('''
 @MainActor
 enum FocusProbe {
-    static var isOld = false
     static var asks = 0
     static func log(_ line: String) {
         let url = URL.libraryDirectory.appending(path: "focus.log")

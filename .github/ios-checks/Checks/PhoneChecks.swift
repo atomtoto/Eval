@@ -371,9 +371,13 @@ final class PhoneChecks: Checks {
         try install([Checks.Sheet(source: "")])
         launch()
         shot("C0 empty sheet")
-        // A line left blank goes away, and the next tap opens another one.
-        tap(button("Ajouter une formule"), "Ajouter une formule")
-        tap(button("Terminé"), "Terminé")
+        // A line left blank goes away, and the next tap opens another one, each time and at any pace.
+        for turn in 0..<12 {
+            tap(button("Ajouter une formule"), "Ajouter une formule")
+            appears(app.keyboards.firstMatch, "the keyboard of blank line \(turn)")
+            tap(button("Terminé"), "Terminé")
+            Thread.sleep(forTimeInterval: [0, 0.3, 0.6, 1.2][turn % 4])
+        }
         tap(button("Ajouter une formule"), "Ajouter une formule")
         appears(app.keyboards.firstMatch, "the keyboard, after a line left blank")
         app.typeText("m = 2 kg\n")

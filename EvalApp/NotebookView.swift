@@ -36,6 +36,9 @@ struct NotebookView: View {
     @State private var showsClearConfirmation = false
     @State private var showsUndoRefusal = false
     @State private var renaming: SheetRecord?
+    /// The list of an emptied sheet is another one: else the field of its last line, hidden but
+    /// still there, may take the keyboard from the next line.
+    @State private var listID = 0
     @State private var canUndo = false
     @State private var canRedo = false
 
@@ -67,6 +70,8 @@ struct NotebookView: View {
                     symbolUnitsSection
                 }
             }
+            .id(listID)
+            .onChange(of: isEmpty) { if isEmpty { listID += 1 } }
             .warmPage()
             .environment(\.editMode, $editMode)
             .scrollDismissesKeyboard(.interactively)

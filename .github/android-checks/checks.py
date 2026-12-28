@@ -719,6 +719,12 @@ def turned(what, begin, turns=14):
             states.append(int(keyboard_is_shown()))
             time.sleep(0.7)
         print("TURN", what, turn, states, flush=True)
+        # Just booted, the emulator once answered 15 s after the app asked for the keyboard.
+        late = time.time()
+        while not states[-1] and time.time() - late < 25:
+            time.sleep(1)
+            states[-1] = int(keyboard_is_shown())
+        if time.time() - late > 1: print("TURN", what, turn, f"late by {time.time() - late:.0f} s", flush=True)
         if all(states) and turn > 0: continue
         for line in adb("logcat", "-d", "-v", "time", "*:D").splitlines():
             if re.search(r"ImeTracker.*onRequest|requestedVisibleTypes|service.*onStartInput\(", line): print("   LOG", line[:200])
