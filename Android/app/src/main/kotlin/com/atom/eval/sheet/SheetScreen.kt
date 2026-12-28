@@ -1,5 +1,6 @@
 package com.atom.eval.sheet
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -110,7 +111,7 @@ fun SheetScreen(
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val listState = rememberLazyListState()
-    val field = remember { EditedField() }
+    val field = rememberSaveable(saver = EditedField.Saver) { EditedField() }
     var isReordering by rememberSaveable { mutableStateOf(false) }
     var isRenaming by rememberSaveable { mutableStateOf(false) }
     var confirmsClear by rememberSaveable { mutableStateOf(false) }
@@ -145,8 +146,11 @@ fun SheetScreen(
     val isCramped = isTyping && isLowWindow()
     val barMargin = if (isCramped) 4.dp else 10.dp
 
-    // Leaving the sheet validates the line being edited, as on iOS.
-    DisposableEffect(viewModel) { onDispose { state.editingLineId?.let(viewModel::endEditing) } }
+    // Leaving the sheet validates the line being edited, as on iOS. Turning the phone does not.
+    val activity = LocalActivity.current
+    DisposableEffect(viewModel) {
+        onDispose { if (activity?.isChangingConfigurations != true) state.editingLineId?.let(viewModel::endEditing) }
+    }
 
     // A line just added, moved or edited comes into view if it is not; the focused field
     // then stays above the keyboard by itself.

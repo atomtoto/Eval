@@ -1,5 +1,6 @@
 package com.atom.eval.sheet
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.atom.eval.ui.icons.MaterialSymbols as Icons
 import com.atom.eval.ui.icons.MaterialSymbols.AutoMirrored.Outlined.KeyboardArrowRight
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.AutoFixHigh
@@ -62,6 +64,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -223,12 +227,35 @@ private fun LineNumber(number: Int, modifier: Modifier = Modifier) {
 private fun trailingComment(source: String): String? =
     listOf(source.indexOf('#'), source.indexOf("//")).filter { it >= 0 }.minOrNull()?.let { source.substring(it) }
 
+/**
+ * The keyboard of the field that edits a line: taken when the field appears, when the picker of the
+ * keyboard bar closes and when the phone turns. The line is validated once its field loses it.
+ */
+@Composable
+internal fun Modifier.editsLine(lineId: String, viewModel: SheetViewModel, field: EditedField, focusRequester: FocusRequester): Modifier {
+    val activity = LocalActivity.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val isWindowFocused = LocalWindowInfo.current.isWindowFocused
+    var hadFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(lineId, field.isPicking, isWindowFocused) {
+        if (field.isPicking || !isWindowFocused) return@LaunchedEffect
+        focusRequester.requestFocus()
+        keyboard?.show()
+    }
+    return focusRequester(focusRequester).onFocusChanged {
+        if (it.isFocused) hadFocus = true
+        else if (hadFocus && !field.isPicking && activity?.isChangingConfigurations != true) viewModel.endEditing(lineId)
+    }
+}
+
 /** The text field of the edited line: Return validates it and starts a new line below. */
 @Composable
 private fun EditedLine(line: LineState, viewModel: SheetViewModel, field: EditedField, modifier: Modifier = Modifier) {
-    val value = remember(line.id) { mutableStateOf(TextFieldValue(line.source, TextRange(line.source.length))) }
+    // Its caret stays in place when the phone turns.
+    val value = rememberSaveable(line.id, stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(line.source, TextRange(line.source.length)))
+    }
     val focusRequester = remember { FocusRequester() }
-    var hadFocus by remember { mutableStateOf(false) }
 
     fun change(newValue: TextFieldValue) {
         val isNewText = newValue.text != value.value.text
@@ -241,9 +268,6 @@ private fun EditedLine(line: LineState, viewModel: SheetViewModel, field: Edited
         field.state = value
         onDispose { if (field.state === value) field.state = null }
     }
-    // Focused when it appears, and again when the picker of the keyboard bar closes.
-    LaunchedEffect(line.id, field.isPicking) { if (!field.isPicking) focusRequester.requestFocus() }
-
     Column(modifier) {
         OutlinedTextField(
             value = value.value,
@@ -263,11 +287,7 @@ private fun EditedLine(line: LineState, viewModel: SheetViewModel, field: Edited
             }),
             modifier = Modifier
                 .fillMaxWidth()
-                .focusRequester(focusRequester)
-                .onFocusChanged {
-                    if (it.isFocused) hadFocus = true
-                    else if (hadFocus && !field.isPicking) viewModel.endEditing(line.id)
-                },
+                .editsLine(line.id, viewModel, field, focusRequester),
         )
         if (line.editingNotes.isNotEmpty()) LineNotes(line.editingNotes, Modifier.padding(top = 4.dp))
         LineRemedies(line.editingRemedies) { remedy ->

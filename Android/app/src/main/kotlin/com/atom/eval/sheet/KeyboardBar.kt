@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.runtime.saveable.Saver
 import com.atom.eval.ui.icons.MaterialSymbols as Icons
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.AddCircleOutline
 import com.atom.eval.ui.icons.MaterialSymbols.Outlined.Check
@@ -64,6 +65,11 @@ class EditedField {
     var math: MathActions? by mutableStateOf(null)
     /** True while « Constantes et unités… » is open: the line stays edited meanwhile. */
     var isPicking by mutableStateOf(false)
+
+    companion object {
+        /** When the phone turns, the picker stays open; the line gives its field again. */
+        val Saver = Saver<EditedField, Boolean>(save = { it.isPicking }, restore = { EditedField().apply { isPicking = it } })
+    }
 
     /** Inserts a key at the caret or over the selection (`FormulaInsertion`); returns the new text. */
     fun insert(kind: String, value: String = ""): String? {

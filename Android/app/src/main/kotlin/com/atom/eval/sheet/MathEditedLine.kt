@@ -23,13 +23,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -71,12 +71,12 @@ private val FILLER = SENTINEL.toString().repeat(2 * PADDING)
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MathEditedLine(line: LineState, names: DeclaredNames?, viewModel: SheetViewModel, field: EditedField, modifier: Modifier = Modifier) {
-    var editor by remember(line.id) { mutableStateOf(MathLineEditor(line.source, names)) }
+    // Its cursor stays in place when the phone turns.
+    var editor by rememberSaveable(line.id, stateSaver = editorSaver(names)) { mutableStateOf(MathLineEditor(line.source, names)) }
     var revision by remember { mutableIntStateOf(0) }
     val hidden = rememberTextFieldState(FILLER, TextRange(PADDING))
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
-    var hadFocus by remember { mutableStateOf(false) }
     val tree = remember(editor, revision) { editor.tree() }
     val cursor = remember(editor, revision) { editor.cursor() }
 
@@ -95,7 +95,6 @@ fun MathEditedLine(line: LineState, names: DeclaredNames?, viewModel: SheetViewM
         field.math = actions
         onDispose { if (field.math === actions) field.math = null }
     }
-    LaunchedEffect(line.id, field.isPicking) { if (!field.isPicking) focusRequester.requestFocus() }
 
     /** Typed text and backspaces, taken from the hidden field in the order of the keys. */
     fun keyboardEdit(typed: String, deleted: Int) {
@@ -185,11 +184,7 @@ fun MathEditedLine(line: LineState, names: DeclaredNames?, viewModel: SheetViewM
                 modifier = Modifier
                     .size(1.dp)
                     .alpha(0f)
-                    .focusRequester(focusRequester)
-                    .onFocusChanged {
-                        if (it.isFocused) hadFocus = true
-                        else if (hadFocus && !field.isPicking) viewModel.endEditing(line.id)
-                    }
+                    .editsLine(line.id, viewModel, field, focusRequester)
                     // The arrows of a hardware keyboard move the cursor through the structures.
                     .onPreviewKeyEvent { event ->
                         val key = when (event.key) {
@@ -220,6 +215,14 @@ fun MathEditedLine(line: LineState, names: DeclaredNames?, viewModel: SheetViewM
         }
     }
 }
+
+/** The text of the line and its cursor: the offset, then the path. */
+private fun editorSaver(names: DeclaredNames?) = Saver<MathLineEditor, List<Any>>(
+    save = { listOf<Any>(it.source, it.cursorOffset) + it.cursorPath },
+    restore = { saved ->
+        MathLineEditor(saved[0] as String, names).also { it.setCursor(saved.drop(2).map { step -> step as Int }, saved[1] as Int) }
+    },
+)
 
 /** The moves of the cursor, which change nothing in the line. */
 private val MOVES = setOf("left", "right", "up", "down", "start", "end")
