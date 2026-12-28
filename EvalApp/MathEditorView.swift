@@ -135,6 +135,7 @@ struct MathEditorView: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .task(id: keyboard.sessionID) {
+                guard keyboard.sessionID != nil else { return }
                 // The bar of the sheet reaches this editor for the keys of the structures.
                 keyboard.mathKeys.apply = apply
                 sentText = nil

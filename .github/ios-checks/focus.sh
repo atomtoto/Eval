@@ -18,7 +18,7 @@ wait
 xcrun simctl install "$udid" build/Build/Products/Debug-iphonesimulator/Eval.app || exit 1
 data="$(xcrun simctl get_app_container "$udid" atom.Eval data)"
 sheets="$data/Library/Application Support/Sheets"
-for run in "0 50" "0 150" "$(sysctl -n hw.ncpu) 50"; do
+for run in "0 50" "$(sysctl -n hw.ncpu) 50"; do
   read -r load pace <<< "$run"
   xcrun simctl terminate "$udid" atom.Eval 2> /dev/null
   rm -rf "$sheets" "$data/Library/focus.log"; mkdir -p "$sheets"

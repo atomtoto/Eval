@@ -297,6 +297,7 @@ struct NotebookView: View {
         for attempt in 0..<24 where timesSeen < 9 {
             do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
             if showsReferences { break }
+            if attempt == 14 { splitLine = nil }
             if focusedLineID == session.lineID {
                 timesSeen += 1
                 if timesSeen == 4 { splitLine = nil }
@@ -324,7 +325,6 @@ struct NotebookView: View {
     /// A line ended by a Return, with what its field still needs, and the line edited since.
     private struct SplitLine {
         let lineID: UUID
-        let sessionID: UUID
         let selection: FormulaSelectionState
         let next: UUID
         /// The whole text of the field, and how many of its breaks became lines.
@@ -348,13 +348,13 @@ struct NotebookView: View {
             } else if parts.count - 1 > split.breaks {
                 breakLine(end, lineID: split.next)
                 splitLine = editing.map {
-                    SplitLine(lineID: lineID, sessionID: split.sessionID, selection: split.selection,
+                    SplitLine(lineID: lineID, selection: split.selection,
                               next: $0.lineID, text: text, breaks: parts.count - 1)
                 }
             }
             return
         }
-        guard let ended = editing, ended.lineID == lineID, let first = parts.first,
+        guard editing?.lineID == lineID, let first = parts.first,
               let position = notebook.lineIndex(of: lineID) else { return }
         let rest = Array(parts.dropFirst())
         let isBlank = { (line: String) in line.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -364,7 +364,7 @@ struct NotebookView: View {
         // A blank first part has just been removed, so the new lines take its place.
         let removed = notebook.lineIndex(of: lineID) == nil
         guard let session = notebook.insertLines(rest, at: removed ? position : position + 1) else { return }
-        splitLine = SplitLine(lineID: lineID, sessionID: ended.id, selection: textSelection,
+        splitLine = SplitLine(lineID: lineID, selection: textSelection,
                               next: session.lineID, text: text, breaks: rest.count)
         textSelection = FormulaSelectionState()
         // Its field takes the focus once it appears, as in `startEditing(_:)`.
@@ -377,7 +377,7 @@ struct NotebookView: View {
     private func makeKeyboard(sessionID: UUID?) -> LineKeyboard {
         var keyboard = LineKeyboard(mathKeys: mathKeys, variableNames: notebook.declaredNames, insert: insertIntoLine,
                                     showReferences: { showsReferences = true }, done: closeEditedLine,
-                                    sessionID: sessionID)
+                                    sessionID: sessionID, isNewLine: editing?.isNew == true)
         if FormulaRecognizer.isSupported { keyboard.scan = scanBelowLine }
         return keyboard
     }
@@ -467,7 +467,7 @@ struct NotebookView: View {
                 FormulaRowView(notebook: notebook, item: item, isEditing: editing?.lineID == item.id,
                                endedText: split?.text, inputMode: inputMode, focus: $focusedLineID,
                                selection: split?.selection ?? textSelection,
-                               keyboard: makeKeyboard(sessionID: split?.sessionID ?? editing?.id), edit: startEditing,
+                               keyboard: makeKeyboard(sessionID: split == nil ? editing?.id : nil), edit: startEditing,
                                breakLine: { breakLine($0, lineID: item.id) },
                                closeEditedLine: closeEditedLine,
                                plot: { request in
