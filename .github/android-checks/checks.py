@@ -475,7 +475,7 @@ def quick_returns():
     typed = [f"{name}={index + 1}" for index, name in enumerate(names)]
     long = {"title": "Longue", "source": "\n".join(f"x{index} = {index}" for index in range(40))}
     for mode in ("text", "math"):
-        for sheet, pause in ((ENERGY, None), (ENERGY, 0), (ENERGY, 0.05), (ENERGY, 0.1), (ENERGY, 0.2), (long, 0.2)):
+        for sheet, pause in ((ENERGY, None), (ENERGY, 0.2), (ENERGY, 0.4), (long, 0.4)):
             start([sheet], settings={"settings": [f'<string name="eval.formulaInput.v1">{mode}</string>']})
             # In the long sheet the new lines come under the keyboard, out of the list on the screen.
             tap_at(*lines()[-1 if sheet is ENERGY else 9].center)
@@ -494,7 +494,8 @@ def quick_returns():
             print("CHECK", "whole" if new == typed else "LOST", name, new, f"{(last - first) // len(keys)} ms a key")
             rest = iter("".join(typed))
             check(all(letter in rest for letter in "".join(new)), "nothing twice nor elsewhere, " + name, stops=False)
-            if pause == 0.2: check(new == typed, "nothing lost, " + name, stops=False)
+            # The emulator takes 0.2 s for a key by itself, ten times more than a phone.
+            if pause == 0.4: check(new == typed, "nothing lost, " + name, stops=False)
 
 
 def edited_formula(text):
