@@ -1193,7 +1193,7 @@ public enum FormulaSimplifier {
     /// sheet, so that `f(3)` stays a call.
     public static func simplifiedLine(_ source: String, names: SheetNames = SheetNames()) -> String? {
         guard source.count <= 1_000 else { return nil }
-        let syntax = LineSyntax(source)
+        let syntax = LineSyntax(source), source = syntax.source
         let names = names.including(syntax)
         func simplified(_ source: String) -> String? { Self.simplified(source, names: names) }
         guard syntax.unknownUnit == nil, syntax.separatorCount <= 1 else { return nil }

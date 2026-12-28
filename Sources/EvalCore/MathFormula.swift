@@ -24,7 +24,7 @@ public enum MathNotation {
     /// `names` are those of the sheet (`NotebookEvaluation.names`): `f(3)` is a call or a product.
     public static func formula(_ source: String, names: SheetNames = SheetNames()) -> MathFormula? {
         guard source.count <= 2_000, !source.contains(where: \.isNewline) else { return nil }
-        let line = LineSyntax(source)
+        let line = LineSyntax(source), source = line.source
         guard line.arrowCount <= 1 else { return nil }
         let body = line.body.trimmingCharacters(in: .whitespaces)
         guard !body.isEmpty else { return nil }

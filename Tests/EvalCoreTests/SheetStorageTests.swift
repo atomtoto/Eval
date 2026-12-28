@@ -171,6 +171,8 @@ final class SheetStorageTests: XCTestCase {
         XCTAssertEqual(sheets.map(\.displayTitle), ["Vitesse moyenne"])
         // Its own title comes first.
         XCTAssertEqual(try SheetArchive.sheets(in: Data("# Énergie\nx = 1".utf8), fileName: "a.txt").map(\.displayTitle), ["Énergie"])
+        // Some editors start a text with an invisible mark.
+        XCTAssertEqual(try SheetArchive.sheets(in: Data("\u{FEFF}# Énergie\nx = 1".utf8), fileName: "a.txt").map(\.source), ["# Énergie\nx = 1"])
     }
 
     func testOtherFilesAreRefused() throws {

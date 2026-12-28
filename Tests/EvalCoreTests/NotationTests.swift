@@ -216,6 +216,34 @@ final class NotationTests: XCTestCase {
         XCTAssertNotNil(message("' = 2"))
     }
 
+    /// What a web page, a document or a formula of a chat leaves in a text.
+    func testCharactersThatNobodySeesAreIgnored() {
+        for hidden in ["\u{200B}", "\u{FEFF}", "\u{200E}", "\u{2060}", "\u{AD}", "\u{FE0F}", "\u{200D}"] {
+            let source = "\(hidden)v\(hidden) = 5\(hidden) m/\(hidden)s\(hidden)"
+            let sheet = evaluate(source, "2 * v \(hidden)=", "\(hidden)", "\(hidden)# note")
+            XCTAssertEqual(sheet.lines.map(\.formattedValue), ["5 m·s⁻¹", "10 m·s⁻¹", nil, nil], hidden.debugDescription)
+            XCTAssertEqual(sheet.lines.map(\.kind), [.definition, .expression, .empty, .comment], hidden.debugDescription)
+            // The line stays as it was pasted, for the app that shows it.
+            XCTAssertEqual(sheet.lines[0].source, source)
+            XCTAssertEqual(MathNotation.formula(source), MathNotation.formula("v = 5 m/s"))
+            XCTAssertEqual(MathSpeech.description(source), MathSpeech.description("v = 5 m/s"))
+            XCTAssertEqual(AdjustableVariable(source: source)?.source(replacingValue: 6), "v = 6 m/s")
+            XCTAssertEqual(MathEditorState(source: source).source, "v = 5 m/s")
+        }
+        XCTAssertEqual(value("sin\u{2061}(30°) + 2\u{2062}cos\u{2061}60°"), "1,5")
+        // A note keeps the parts of its emojis.
+        XCTAssertEqual(LineSyntax("x\u{200B} = 5 # 👩\u{200D}🔬").source, "x = 5 # 👩\u{200D}🔬")
+        // A name without mark, after a hidden space.
+        XCTAssertEqual(evaluate("\u{200B}Mouvement").lines[0].advice?.corrections.map(\.source), ["# Mouvement"])
+    }
+
+    func testSignsThatLookLikeAnother() {
+        for minus in ["-", "−", "–", "\u{2010}", "\u{2011}", "\u{2012}"] { XCTAssertEqual(value("8 \(minus) 2"), "6", minus) }
+        for times in ["*", "×", "·", "⋅", "•", "∗", "∙", "‧", "✕"] { XCTAssertEqual(value("8 \(times) 2"), "16", times) }
+        for slash in ["/", "÷", "∕", "⁄"] { XCTAssertEqual(value("8 \(slash) 2"), "4", slash) }
+        XCTAssertEqual(value("10^\u{2011}3 m"), "0,001 m")
+    }
+
     func testAConstantTakesANameThatTheSheetLeavesFree() throws {
         func name(_ id: String, _ source: String) throws -> String {
             SheetNames(source: source).name(of: try XCTUnwrap(ConstantCatalog.lookup(id)))

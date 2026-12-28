@@ -223,6 +223,7 @@ final class LineAdviceTests: XCTestCase {
 
     func testSignsThatTheEngineDoesNotRead() {
         assertCorrection("6 : 2 =", writes: "6 / 2", gives: "3")
+        assertCorrection("5 — 3 =", writes: "5 - 3", gives: "2")
         assertCorrection("masse : 80 kg", writes: "masse = 80 kg", gives: "80 kg")
         assertCorrection("m := 5 kg", writes: "m = 5 kg", gives: "5 kg")
         assertCorrection("∛8 =", writes: "cbrt(8)", gives: "2")

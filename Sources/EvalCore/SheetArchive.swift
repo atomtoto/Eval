@@ -48,8 +48,9 @@ public struct SheetArchive: Codable, Sendable, Equatable {
         }
         guard data.count <= 1_000_000, let text = String(data: data, encoding: .utf8), !text.contains("\0"),
               text.first(where: { !$0.isWhitespace }) != "{" else { throw ReadingError.unreadable }
-        let source = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).joined(separator: "\n")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        // Some editors start a text with an invisible mark.
+        let source = text.drop { $0 == "\u{FEFF}" }.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+            .joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !source.isEmpty else { throw ReadingError.unreadable }
         let name = (fileName as NSString).deletingPathExtension.trimmingCharacters(in: .whitespaces)
         return [SheetRecord(customTitle: SheetRecord.noteTitle(in: source) == nil && !name.isEmpty ? name : nil, source: source)]

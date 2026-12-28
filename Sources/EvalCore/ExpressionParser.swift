@@ -866,7 +866,7 @@ struct ExpressionParser {
             switch character {
             case "+": simple = .plus
             case "-", "−", "–": simple = .minus
-            case "*", "×", "·", "⋅": simple = .multiply
+            case "*", "×", "·", "⋅", "•": simple = .multiply
             case "/", "÷": simple = .divide
             case "^": simple = .power
             case "(": simple = .leftParenthesis

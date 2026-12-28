@@ -19,14 +19,14 @@ public enum MathSpeech {
         if body.isEmpty { return line.arrowRange == nil ? note : nil }
 
         do {
-            var parts = [try sentence(source, line, body, names: names)]
+            var parts = [try sentence(line, body, names: names)]
             if line.arrowRange != nil {
                 guard let target = line.conversion, !target.isEmpty else { return nil }
                 parts.append(localized("affiché en ", en: "shown in ", es: "mostrado en ") + (try unitPhrase(target, plural: true)))
             }
             // « a égale » announces the value that the app reads next, after any conversion:
             // « v, affiché en kilomètres par heure, égale ». A declared literal already states it.
-            if line.requestsResult, line.separatorRange == nil || line.definitionName != nil, !declaresLiteral(source, line) {
+            if line.requestsResult, line.separatorRange == nil || line.definitionName != nil, !declaresLiteral(line) {
                 if line.arrowRange == nil { parts[0] += " " + equals } else { parts.append(equals) }
             }
             if let note { parts.append(note) }
@@ -37,18 +37,18 @@ public enum MathSpeech {
     }
 
     /// `m = 80 kg`: a name set to a number with units, whose sentence already says its value.
-    private static func declaresLiteral(_ source: String, _ line: LineSyntax) -> Bool {
+    private static func declaresLiteral(_ line: LineSyntax) -> Bool {
         guard line.definitionName != nil, line.separatorCount == 1, let separator = line.separatorRange else { return false }
-        let value = source[separator.upperBound..<line.bodyRange.upperBound].trimmingCharacters(in: .whitespacesAndNewlines)
+        let value = line.source[separator.upperBound..<line.bodyRange.upperBound].trimmingCharacters(in: .whitespacesAndNewlines)
         guard var parser = try? ExpressionParser(value), let expression = try? parser.parse() else { return false }
         return AdjustableVariable.isLiteralWithUnits(expression)
     }
 
-    private static func sentence(_ source: String, _ line: LineSyntax, _ body: String, names: SheetNames) throws -> String {
+    private static func sentence(_ line: LineSyntax, _ body: String, names: SheetNames) throws -> String {
         guard let separator = line.separatorRange else { return try speak(body, names: names) }
         guard line.separatorCount == 1 else { throw SpeechError.unsupported }
-        let leftSource = source[..<separator.lowerBound].trimmingCharacters(in: .whitespaces)
-        let rightSource = source[separator.upperBound..<line.bodyRange.upperBound].trimmingCharacters(in: .whitespaces)
+        let leftSource = line.source[..<separator.lowerBound].trimmingCharacters(in: .whitespaces)
+        let rightSource = line.source[separator.upperBound..<line.bodyRange.upperBound].trimmingCharacters(in: .whitespaces)
         guard !leftSource.isEmpty, !rightSource.isEmpty else { throw SpeechError.unsupported }
         let left = try line.definitionName.map { name(for: $0) } ?? speak(leftSource, names: names)
         let right: String

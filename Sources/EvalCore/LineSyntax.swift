@@ -7,7 +7,10 @@ import Foundation
 /// `v = → km/h`) asks the line to show its value; it belongs to neither the body
 /// nor the conversion. All ranges are indexes into `source`.
 public struct LineSyntax: Sendable, Equatable {
+    /// The line, without the characters of its formula that nobody sees or that look like another.
     public let source: String
+    /// The line as it is in its sheet.
+    let typed: String
     /// Text before the comment, spacing included.
     public let contentRange: Range<String.Index>
     /// Content before the conversion arrow and the result request, spacing included.
@@ -35,11 +38,15 @@ public struct LineSyntax: Sendable, Equatable {
     /// The engine then solves for `name`; every other line has none.
     public let unknownUnit: String?
 
-    public init(_ source: String) {
+    public init(_ line: String) {
+        var source = line, contentEnd = Self.contentEnd(of: source)
+        if source[..<contentEnd].unicodeScalars.contains(where: { Self.reading(of: $0) != $0 }) {
+            let formula = String(String.UnicodeScalarView(source[..<contentEnd].unicodeScalars.compactMap(Self.reading)))
+            source = formula + source[contentEnd...]
+            contentEnd = Self.contentEnd(of: source)
+        }
         self.source = source
-        var contentEnd = source.endIndex
-        if let marker = source.firstIndex(of: "#") { contentEnd = marker }
-        if let marker = source.range(of: "//")?.lowerBound { contentEnd = min(contentEnd, marker) }
+        typed = line
         contentRange = source.startIndex..<contentEnd
         commentRange = contentEnd < source.endIndex ? contentEnd..<source.endIndex : nil
 
@@ -80,6 +87,27 @@ public struct LineSyntax: Sendable, Equatable {
             unknownUnit = nil
         }
     }
+
+    /// Where the comment starts.
+    private static func contentEnd(of source: String) -> String.Index {
+        let marker = source.firstIndex(of: "#") ?? source.endIndex
+        return source.range(of: "//").map { min($0.lowerBound, marker) } ?? marker
+    }
+
+    /// What a character stands for in a formula copied from a web page or from a document: nothing when
+    /// nobody sees it, or the sign that it looks like.
+    private static func reading(of scalar: Unicode.Scalar) -> Unicode.Scalar? {
+        guard scalar.value >= 0xAD else { return scalar }
+        return signs[scalar] ?? (scalar.properties.isDefaultIgnorableCodePoint ? nil : scalar)
+    }
+
+    private static let signs: [Unicode.Scalar: Unicode.Scalar] = [
+        "\u{2010}": "-", "\u{2011}": "-", "\u{2012}": "-", "\u{FE63}": "-", "\u{FF0D}": "-",
+        "\u{2217}": "*", "\u{204E}": "*", "\u{2219}": "·", "\u{2027}": "·", "\u{A78F}": "·",
+        "\u{2A2F}": "×", "\u{2715}": "×", "\u{2716}": "×", "\u{2215}": "/", "\u{2044}": "/", "\u{2236}": ":",
+        // Signs that a page writes but does not draw: sin⁡x, 2⁢x.
+        "\u{2061}": " ", "\u{2062}": "*",
+    ]
 
     /// True when the line ends with the request `=` (`a =`, `E = 0,5 * m * v² =`).
     public var requestsResult: Bool { resultRequestRange != nil }

@@ -701,7 +701,7 @@ extension LineAdvisor {
                           showing: member.characters)
     }
 
-    /// `12 €`, `6 : 2`, `[(a + b) * c]/2`, `∛8`, `masse : 80 kg`: signs that the engine does not read.
+    /// `12 €`, `6 : 2`, `5 — 3`, `[(a + b) * c]/2`, `∛8`, `masse : 80 kg`: signs that the engine does not read.
     private func replacedSigns(_ line: ParsedLine) -> LineCorrection? {
         guard line.issue != nil else { return nil }
         let body = body(of: line), source = Array(line.source)
@@ -710,6 +710,7 @@ extension LineAdvisor {
             switch source[index] {
             case "[", "{": edits.append(LineEdit(range: index..<index + 1, text: "("))
             case "]", "}": edits.append(LineEdit(range: index..<index + 1, text: ")"))
+            case "—", "―": edits.append(LineEdit(range: index..<index + 1, text: "-"))
             case ":" where index + 1 < body.upperBound && source[index + 1] == "=": edits.append(LineEdit(range: index..<index + 1, text: ""))
             case ":":
                 let name = String(source[body.lowerBound..<index]).trimmingCharacters(in: .whitespaces)

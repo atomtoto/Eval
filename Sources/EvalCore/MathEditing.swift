@@ -472,7 +472,7 @@ extension MathEditorState {
     /// targets and members that do not parse stay plain symbols. The cursor
     /// starts at the end. `names` are those of the sheet, whose functions are read as calls.
     public init(source: String, names: SheetNames = SheetNames()) {
-        let characters = Array(source.filter { !$0.isNewline })
+        let characters = Array(LineSyntax(source).source.filter { !$0.isNewline })
         var contentEnd = characters.count
         if let hash = characters.firstIndex(of: "#") { contentEnd = hash }
         if let slashes = characters.indices.dropLast().first(where: { characters[$0] == "/" && characters[$0 + 1] == "/" }) {
@@ -631,7 +631,7 @@ enum MathSerialization {
         "-": "⁻", "−": "⁻", "+": "⁺"
     ]
     /// Characters after which a structure keeps its own meaning without parentheses.
-    private static let operators: Set<Character> = ["+", "-", "−", "–", "*", "×", "·", "⋅", "/", "÷", ";", "=", "→", ">", "<"]
+    private static let operators: Set<Character> = ["+", "-", "−", "–", "*", "×", "·", "⋅", "•", "/", "÷", ";", "=", "→", ">", "<"]
 
     static func isNameCharacter(_ character: Character) -> Bool {
         character.isLetter || character.isNumber || "_°µΩℏπ∞".contains(character) || ExpressionParser.isPrime(character)

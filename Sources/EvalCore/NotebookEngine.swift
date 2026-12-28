@@ -206,7 +206,7 @@ public struct NotebookEngine: Sendable {
         let kinds = sourceLines.map { source -> LineKind in
             let line = LineSyntax(source)
             if line.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                return source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .empty : .comment
+                return line.comment == nil ? .empty : .comment
             }
             if line.definitionName != nil { return .definition }
             return line.separatorRange == nil ? .expression : .equation
@@ -503,7 +503,7 @@ struct ParsedLine {
     func result(_ outcome: LineOutcome, advice: LineAdvice?) -> EvaluatedLine {
         var cited = outcome.citedLines
         for line in advice?.citedLines ?? [] where !cited.contains(line) { cited.append(line) }
-        return EvaluatedLine(id: id, source: source, kind: kind, quantity: outcome.quantity,
+        return EvaluatedLine(id: id, source: syntax.typed, kind: kind, quantity: outcome.quantity,
                              message: outcome.message, status: outcome.status, dimensionMessage: outcome.dimensionMessage,
                              displayUnit: outcome.displayUnit, isHomogeneous: outcome.isHomogeneous,
                              requestsValue: requestsValue, dependencies: dependencies, solutions: outcome.solutions,

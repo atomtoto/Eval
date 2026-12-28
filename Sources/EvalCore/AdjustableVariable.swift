@@ -30,7 +30,7 @@ public struct AdjustableVariable: Sendable {
     /// Expressions, comparisons, dependent variables and invalid units are excluded.
     public init?(source: String) {
         guard source.count <= 2_000, source.rangeOfCharacter(from: .newlines) == nil else { return nil }
-        let line = LineSyntax(source)
+        let line = LineSyntax(source), source = line.source
         guard line.separatorCount == 1, !line.isComparison, let identifier = line.definitionName,
               let separator = line.separatorRange else { return nil }
         // The value ends the body; a display conversion and a comment stay in `suffix`.
