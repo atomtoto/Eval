@@ -16,6 +16,8 @@ struct NotebookView: View {
     @FocusState private var focusedLineID: UUID?
     /// The line edited in place, from the moment it is touched to the loss of its focus.
     @State private var editing: NotebookStore.LineEditingSession?
+    /// The editing whose field has got the keyboard: before, a loss of the focus is only a request refused.
+    @State private var settledSessionID: UUID?
     /// The line that the last Return has split, whose field may still receive a few keys.
     @State private var splitLine: SplitLine?
     @State private var textSelection = FormulaSelectionState()
@@ -270,7 +272,8 @@ struct NotebookView: View {
     /// The focus leaving the edited line ends its session, unless the catalog
     /// of constants took it for a moment. A field focused by other means starts one.
     private func focusDidChange(from old: UUID?, to new: UUID?) {
-        if let old, old != new, editing?.lineID == old, !showsReferences {
+        if let old, old != new, let editing, editing.lineID == old, !showsReferences,
+           new != nil || editing.id == settledSessionID {
             finishEditing()
         }
         if let new, editing?.lineID != new {
@@ -314,10 +317,7 @@ struct NotebookView: View {
         let rest = Array(parts.dropFirst())
         let isBlank = { (line: String) in line.trimmingCharacters(in: .whitespaces).isEmpty }
         notebook.updateLine(first, lineID: lineID)
-        if isBlank(first) && rest.allSatisfy(isBlank) {
-            focusedLineID = nil
-            return
-        }
+        if isBlank(first) && rest.allSatisfy(isBlank) { return closeEditedLine() }
         finishEditing()
         // A blank first part has just been removed, so the new lines take its place.
         let removed = notebook.lineIndex(of: lineID) == nil
@@ -331,8 +331,8 @@ struct NotebookView: View {
     /// The keyboard bar of the edited line.
     private var lineKeyboard: LineKeyboard {
         var keyboard = LineKeyboard(mathKeys: mathKeys, variableNames: notebook.declaredNames, insert: insertIntoLine,
-                                    showReferences: { showsReferences = true }, done: { focusedLineID = nil },
-                                    sessionID: editing?.id)
+                                    showReferences: { showsReferences = true }, done: closeEditedLine,
+                                    sessionID: editing?.id, settle: { settledSessionID = editing?.id })
         if FormulaRecognizer.isSupported { keyboard.scan = scanBelowLine }
         return keyboard
     }

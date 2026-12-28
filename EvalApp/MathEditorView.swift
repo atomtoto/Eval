@@ -141,6 +141,8 @@ struct MathEditorView: View {
                 // The field takes the focus once it exists, like the text field of a line,
                 // then its caret goes between the sentinels, which the focus does not do.
                 await focus.take(lineID)
+                guard !Task.isCancelled else { return }
+                keyboard.settle()
                 flushBuffer()
                 resetField()
             }

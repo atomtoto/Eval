@@ -90,6 +90,8 @@ struct LineKeyboard {
     /// One editing of a line. Its field asks for the keyboard at each of them: a line touched again
     /// while its field is still going away keeps that field, which does not appear again.
     var sessionID: UUID?
+    /// Tells that the field has the keyboard, or that it was refused for good.
+    var settle: () -> Void = {}
 }
 
 extension FocusState.Binding where Value == UUID? {
@@ -128,6 +130,8 @@ struct LineTextField: View {
             .task(id: keyboard.sessionID) {
                 // The field takes the focus once it exists, then the caret goes to the end.
                 await focus.take(lineID)
+                guard !Task.isCancelled else { return }
+                keyboard.settle()
                 selection.placeCaretAtEnd(of: text)
             }
     }

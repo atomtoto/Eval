@@ -328,6 +328,31 @@ final class PhoneChecks: Checks {
         line(2).coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.15)).tap()
         appears(button("Égal"), "the = key of the mathematical bar")
         shot("B1 math bar")
+        try install([Checks.Sheet(source: "m = 80 kg")])
+        launch("fr", ["-eval.formulaInput.v1", "math"])
+        tap(button("Nouvelle ligne"), "Nouvelle ligne")
+        appears(app.keyboards.firstMatch, "the keyboard of a line in mathematical input")
+        typeLines(after: "m = 80 kg\n", "B2 ten Returns in mathematical input")
+    }
+
+    /// In a blank line being edited: Return after Return, then three lines at once.
+    func typeLines(after source: String, _ picture: String) {
+        for index in 1...10 {
+            app.typeText("a\(index) = \(index)\n")
+            check(app.keyboards.firstMatch.exists && button("Terminé").exists, "the keyboard after Return \(index)")
+        }
+        app.typeText("b = 1\nc = 2\nd = 3")
+        shot(picture)
+        tap(button("Terminé"), "Terminé")
+        Thread.sleep(forTimeInterval: 2)
+        print("CHECK saved", savedSources())
+        let typed = (source + (1...10).map { "a\($0) = \($0)\n" }.joined()).replacingOccurrences(of: " ", with: "")
+        let saved = savedSources().map { $0.replacingOccurrences(of: " ", with: "") }.first { $0.hasPrefix(typed) }
+        check(saved != nil, "every line typed is there")
+        // Faster than any hand: keys may be lost between two fields, but no line comes twice.
+        let lines = (saved ?? "").split(separator: "\n")
+        check(Set(lines).count == lines.count && lines.count <= typed.split(separator: "\n").count + 3, "no line twice")
+        print("CHECK \(saved == typed + "b=1\nc=2\nd=3" ? "ok" : "LOST") three lines typed at once")
     }
 
     /// Each change is undone on its own, a deletion made while another line is edited as well.
@@ -383,23 +408,9 @@ final class PhoneChecks: Checks {
         app.typeText("m = 2 kg\n")
         app.typeText("m * 3 m/s² =")
         shot("C1 typed")
-        // Return after Return, then each line opened again as soon as it is closed.
         app.typeText("\n")
-        for index in 1...10 {
-            app.typeText("a\(index) = \(index)\n")
-            check(app.keyboards.firstMatch.exists && button("Terminé").exists, "the keyboard after Return \(index)")
-        }
-        app.typeText("b = 1\nc = 2\nd = 3")
-        shot("C2 ten Returns")
-        tap(button("Terminé"), "Terminé")
-        Thread.sleep(forTimeInterval: 2)
-        print("CHECK saved", savedSources())
-        let source = "m = 2 kg\nm * 3 m/s² =\n" + (1...10).map { "a\($0) = \($0)\n" }.joined()
-        check(savedSources().contains { $0.hasPrefix(source) }, "every line typed is there")
-        // Faster than any hand: keys may be lost between two fields, but no line comes twice.
-        let lines = (savedSources().first { $0.hasPrefix(source) } ?? "").split(separator: "\n")
-        check(Set(lines).count == lines.count && lines.count <= 15, "no line twice")
-        print("CHECK \(savedSources().contains(source + "b = 1\nc = 2\nd = 3") ? "ok" : "LOST") three lines typed at once")
+        typeLines(after: "m = 2 kg\nm * 3 m/s² =\n", "C2 ten Returns")
+        // A line opened again as soon as it is closed.
         try install([.energy])
         launch()
         edit(1)
