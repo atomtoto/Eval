@@ -133,6 +133,16 @@ class Checks: XCTestCase {
         }
     }
 
+    /// Opens a line for editing. The simulator loses a touch now and then: the line is touched again.
+    func edit(_ index: Int) {
+        line(index).tap()
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 6) {
+            print("CHECK again line \(index)")
+            line(index).tap()
+        }
+        appears(app.keyboards.firstMatch, "the keyboard")
+    }
+
     /// The row of a line of the open sheet.
     func line(_ index: Int) -> XCUIElement { app.cells.element(boundBy: index) }
 }

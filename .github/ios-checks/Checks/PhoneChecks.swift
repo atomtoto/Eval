@@ -6,7 +6,7 @@ final class PhoneChecks: Checks {
         launch(tips: true)
         appears(button("Actions de la feuille"), "the example opens")
         shot("01 first launch")
-        line(1).tap()
+        edit(1)
         appears(button("Égal"), "the = key is in the bar")
         shot("02 keyboard bar")
         button("Terminé").firstMatch.tap()
@@ -294,7 +294,7 @@ final class PhoneChecks: Checks {
         try install([.energy])
         launch()
         shot("D0 landscape")
-        line(1).tap()
+        edit(1)
         Thread.sleep(forTimeInterval: 1)
         let field = [app.textViews.firstMatch, app.textFields.firstMatch].first { $0.exists } ?? app.textViews.firstMatch
         let keyboard = app.keyboards.firstMatch
@@ -309,7 +309,7 @@ final class PhoneChecks: Checks {
         try install(Checks.Sheet.all)
         launch("fr", large)
         shot("A0 large sheet")
-        line(1).tap()
+        edit(1)
         shot("A1 large keyboard bar")
         button("Terminé").firstMatch.tap()
         showList()
@@ -335,8 +335,7 @@ final class PhoneChecks: Checks {
         let source = "m = 80 kg\nv = 5 m/s\np = m * v ="
         try install([Checks.Sheet(title: "Mesures", source: source)])
         launch()
-        line(0).tap()
-        appears(app.keyboards.firstMatch, "the keyboard")
+        edit(0)
         app.typeText(" # masse")
         line(1).swipeLeft()
         tap(button("Supprimer"), "Supprimer")
@@ -353,9 +352,14 @@ final class PhoneChecks: Checks {
         shot("E1 all undone")
         check(!app.alerts.firstMatch.exists, "no warning about another window")
         check(savedSources().contains(source), "the sheet as it was")
+        for _ in 0..<2 { sheetMenu("Rétablir") }
+        Thread.sleep(forTimeInterval: 2)
+        check(savedSources().contains("m = 80 kg # masse\np = m * v ="), "both changes are made again")
+        for _ in 0..<2 { sheetMenu("Annuler") }
+        Thread.sleep(forTimeInterval: 2)
+        check(savedSources().contains(source), "and undone again")
         // The ruler of a line closes the keyboard of another, and stays by its value.
-        line(2).tap()
-        appears(app.keyboards.firstMatch, "the keyboard again")
+        edit(2)
         let speed = line(1).coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
         speed.press(forDuration: 0.9)
         Thread.sleep(forTimeInterval: 1.5)
