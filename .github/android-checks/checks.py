@@ -658,7 +658,52 @@ def android_9():
     saved("it is on disk", lambda s: "Énergie cinétique" in s)
 
 
+def turns():
+    """How often the keyboard follows a turn of the phone, and what the system says when it does not."""
+    start([ENERGY])
+    lost = turned("a line", lambda: tap_at(*lines()[1].center))
+    start([ENERGY])
+    sheet_menu("edit_as_text")
+    lost += turned("the text", lambda: tap_at(*appears(kind="EditText", what="the text editor").center))
+    check(lost == 0, f"the keyboard follows the turns, {lost} lost of 28", stops=False)
+
+
+def turned(what, begin):
+    begin()
+    time.sleep(1.5)
+    print("TURN", what, "before", keyboard_is_shown())
+    lost = 0
+    for turn in range(14):
+        adb("logcat", "-c")
+        rotate(1 - turn % 2)
+        states = []
+        for _ in range(4):
+            states.append(int(keyboard_is_shown()))
+            time.sleep(0.7)
+        print("TURN", what, turn, states, flush=True)
+        if all(states) and turn > 0: continue
+        lost += not states[-1]
+        log = adb("logcat", "-d", "-v", "time", "*:D")
+        for line in log.splitlines():
+            if re.search(r"ImeTracker|InsetsController|InputMethodManager|ImeInsets|WindowManager.*[Ff]ocus|Eval", line): print("   LOG", line[:230])
+        dump = shell("dumpsys input_method")
+        for line in dump.splitlines():
+            if re.search(r"mInputShown|mCurFocusedWindow|mShowRequested|mServedView|mServedInputConnection|mImeWindowVis|requestedImeVisible|softInputMode", line): print("   IMM", line.strip()[:200])
+        dump = shell("dumpsys window displays")
+        for line in dump.splitlines():
+            if re.search(r"mCurrentFocus|imeLayeringTarget|imeInputTarget|imeControlTarget|mImeShowing", line): print("   WMS", line.strip()[:200])
+        if not states[-1]:
+            field = find(kind="EditText")
+            print("TURN", what, turn, "caret", field and field.focused)
+            if field: tap_at(*field.center)
+            time.sleep(1.5)
+            print("TURN", what, turn, "after a touch", keyboard_is_shown(), flush=True)
+    rotate(0)
+    return lost
+
+
 GROUPS = {
+    "turns": [turns],
     "a": [first_launch, delete_the_open_sheet, swipe_a_sheet, long_list, unreadable],
     "b": [references, text_editor, plots],
     "c": [ruler, corrections, add_button, empty_sheet, scanner, math_input],
@@ -668,6 +713,6 @@ GROUPS = {
 }
 
 if __name__ == "__main__":
-    chosen = sys.argv[1:] or list(GROUPS)[:-1]
+    chosen = sys.argv[1:] or list(GROUPS)[1:-1]
     cases = [c for group in chosen for c in GROUPS[group]]
     sys.exit(run([(c.__name__, c) for c in cases]))

@@ -1,0 +1,25 @@
+name: Probe Android
+
+# Turns the phone many times with an app already built.
+on:
+  push:
+    branches: [claude/clever-gates-mae7w7]
+    paths: ['.github/workflows/probe-android.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  turns:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: apk
+          run-id: 52278071532
+          github-token: ${{ github.token }}
+      - run: bash .github/android-checks/run.sh 36 turns

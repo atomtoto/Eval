@@ -85,6 +85,7 @@ jobs:
           - { group: c, api: 36 }
           - { group: d, api: 36 }
           - { group: e, api: 36 }
+          - { group: turns, api: 36 }
           - { group: oldest, api: 28 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
