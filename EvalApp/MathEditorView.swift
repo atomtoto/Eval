@@ -29,6 +29,8 @@ struct MathEditorView: View {
     /// field fires after the action that follows a key, so an action first takes the pending text
     /// (see `flushBuffer()`): the order of the keys is kept.
     @State private var processed = Self.filler
+    /// The text sent with a Return: until the new line has the keyboard, the next keys continue it.
+    @State private var sentText: String?
     /// The selection of the hidden field, and the caret position already followed.
     @State private var fieldSelection = FormulaSelectionState()
     @State private var fieldCaret = Self.padding
@@ -135,6 +137,7 @@ struct MathEditorView: View {
             .task(id: keyboard.sessionID) {
                 // The bar of the sheet reaches this editor for the keys of the structures.
                 keyboard.mathKeys.apply = apply
+                sentText = nil
                 // The field takes the focus once it exists, like the text field of a line,
                 // then its caret goes between the sentinels, which the focus does not do.
                 await focus.take(lineID)
@@ -182,16 +185,23 @@ struct MathEditorView: View {
         var suffix = 0
         while suffix < before.count - prefix, suffix < after.count - prefix,
               before[before.count - 1 - suffix] == after[after.count - 1 - suffix] { suffix += 1 }
+        let typed = String(after[prefix..<(after.count - suffix)]).replacingOccurrences(of: Self.sentinel, with: "")
+        if let sentText {
+            let text = sentText.dropLast(before.count - prefix - suffix) + typed
+            self.sentText = String(text)
+            source = String(text)
+            return
+        }
         // A character removed, typed or invisible, is a backspace; a replacement, such as
         // a suggestion of the keyboard, deletes the word it replaces.
         for _ in 0..<(before.count - prefix - suffix) { state.deleteBackward() }
-        let typed = String(after[prefix..<(after.count - suffix)]).replacingOccurrences(of: Self.sentinel, with: "")
         // The caret follows what was typed; the trackpad's steps are counted from there.
         fieldCaret = String(after[..<(after.count - suffix)]).unicodeScalars.count
         if let lineBreak = typed.firstIndex(where: \.isNewline) {
             state.insert(String(typed[..<lineBreak]))
             // The sheet validates the line and edits a new one below; pasted lines follow it.
             let text = state.source + typed[lineBreak...]
+            sentText = text
             syncedSource = text
             source = text
             return

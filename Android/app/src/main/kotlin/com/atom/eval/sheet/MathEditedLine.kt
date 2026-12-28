@@ -116,7 +116,11 @@ fun MathEditedLine(line: LineState, names: DeclaredNames?, viewModel: SheetViewM
             // Return validates the line and starts a new one below, still in math.
             repeat(deleted) { editor.deleteBackward() }
             editor.type(typed.substringBefore('\n'))
-            viewModel.updateEditedLine(editor.source + "\n")
+            val below = typed.substringAfter('\n')
+            viewModel.updateEditedLine(editor.source + "\n" + below)
+            // Until the screen follows, the next keys still come here: they are for the new line.
+            editor = MathLineEditor(below.substringAfterLast('\n'), names)
+            editor.key("end")
             return
         }
         repeat(deleted) { editor.deleteBackward() }

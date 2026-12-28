@@ -396,6 +396,9 @@ final class PhoneChecks: Checks {
         print("CHECK saved", savedSources())
         let source = "m = 2 kg\nm * 3 m/s² =\n" + (1...10).map { "a\($0) = \($0)\n" }.joined()
         check(savedSources().contains { $0.hasPrefix(source) }, "every line typed is there")
+        // Faster than any hand: keys may be lost between two fields, but no line comes twice.
+        let lines = (savedSources().first { $0.hasPrefix(source) } ?? "").split(separator: "\n")
+        check(Set(lines).count == lines.count && lines.count <= 15, "no line twice")
         print("CHECK \(savedSources().contains(source + "b = 1\nc = 2\nd = 3") ? "ok" : "LOST") three lines typed at once")
         try install([.energy])
         launch()

@@ -51,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -248,11 +249,17 @@ private fun EditedLine(line: LineState, viewModel: SheetViewModel, field: Edited
         mutableStateOf(TextFieldValue(line.source, TextRange(line.source.length)))
     }
     val focusRequester = remember { FocusRequester() }
+    // Where the text of the line now edited starts, once a Return has split this one: until the
+    // screen follows, this field still receives the next keys.
+    var start by remember(line.id) { mutableIntStateOf(0) }
 
     fun change(newValue: TextFieldValue) {
         val isNewText = newValue.text != value.value.text
         value.value = newValue
-        if (isNewText) viewModel.updateEditedLine(newValue.text)
+        if (!isNewText) return
+        viewModel.updateEditedLine(newValue.text.drop(start))
+        // The last of the pasted lines is edited.
+        start = maxOf(start, newValue.text.lastIndexOf('\n') + 1)
     }
 
     // The keyboard bar inserts into this field.
@@ -273,9 +280,10 @@ private fun EditedLine(line: LineState, viewModel: SheetViewModel, field: Edited
             ),
             keyboardActions = KeyboardActions(onNext = {
                 // Splits the line at the cursor, like Return on iOS.
-                val current = value.value
-                val cursor = current.selection.end
-                change(TextFieldValue(current.text.substring(0, cursor) + "\n" + current.text.substring(cursor)))
+                val text = value.value.text
+                val cursor = maxOf(value.value.selection.end, start)
+                viewModel.updateEditedLine(text.substring(start, cursor) + "\n" + text.substring(cursor))
+                start = cursor
             }),
             modifier = Modifier
                 .fillMaxWidth()

@@ -16,6 +16,8 @@ struct NotebookView: View {
     @FocusState private var focusedLineID: UUID?
     /// The line edited in place, from the moment it is touched to the loss of its focus.
     @State private var editing: NotebookStore.LineEditingSession?
+    /// The line that the last Return has split, whose field may still receive a few keys.
+    @State private var splitLine: SplitLine?
     @State private var textSelection = FormulaSelectionState()
     /// How the bar reaches the mathematical editor of the edited line.
     @State private var mathKeys = MathKeyHandler()
@@ -286,12 +288,29 @@ struct NotebookView: View {
         editing = session
     }
 
+    /// A line split by a Return, the one edited since, and how many breaks of its text became lines.
+    private struct SplitLine {
+        let lineID: UUID
+        let next: UUID
+        let breaks: Int
+    }
+
     /// A Return, or a paste of several lines, in the edited line: the line keeps
     /// the text before the break, the rest goes to new lines below, and the last
     /// of them is edited. A Return on a blank line only closes it.
     private func breakLine(_ text: String, lineID: UUID) {
         let parts = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
-        guard let first = parts.first, let position = notebook.lineIndex(of: lineID) else { return }
+        if let split = splitLine, split.lineID == lineID, editing?.lineID == split.next {
+            // Typed faster than the screen follows, the next keys still reach the field of the line
+            // just split, which sends its whole text each time: only its end is for the new line.
+            let end = parts.dropFirst(split.breaks).joined(separator: "\n")
+            guard parts.count - 1 > split.breaks else { return notebook.updateLine(end, lineID: split.next) }
+            breakLine(end, lineID: split.next)
+            splitLine = editing.map { SplitLine(lineID: lineID, next: $0.lineID, breaks: parts.count - 1) }
+            return
+        }
+        guard editing?.lineID == lineID, let first = parts.first,
+              let position = notebook.lineIndex(of: lineID) else { return }
         let rest = Array(parts.dropFirst())
         let isBlank = { (line: String) in line.trimmingCharacters(in: .whitespaces).isEmpty }
         notebook.updateLine(first, lineID: lineID)
@@ -306,6 +325,7 @@ struct NotebookView: View {
         textSelection = FormulaSelectionState()
         // Its field takes the focus once it appears, as in `startEditing(_:)`.
         editing = session
+        splitLine = SplitLine(lineID: lineID, next: session.lineID, breaks: rest.count)
     }
 
     /// The keyboard bar of the edited line.

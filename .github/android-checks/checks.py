@@ -467,6 +467,22 @@ def math_input():
     saved("the text goes to its end", lambda s: re.match(r"m ?= ?80 ?kg ?\+ ?1 ?kg", s["Lectures"]) is not None)
 
 
+def quick_returns():
+    """Lines typed in one go, as fast as the phone takes the keys: none is lost nor doubled."""
+    for mode in ("text", "math"):
+        start([ENERGY], settings={"settings": [f'<string name="eval.formulaInput.v1">{mode}</string>']})
+        for turn in range(3):
+            tap(L("add_line"))
+            time.sleep(1.5)
+            # a=1 Return b=2 Return c=3
+            shell("input keyevent 29 70 8 66 30 70 9 66 31 70 10")
+            time.sleep(1)
+            shot(f"c60 quick lines, {mode} {turn}")
+            tap(L("done"))
+            saved(f"three quick lines, {mode} {turn}", lambda s: [line.replace(" ", "") for line in s["Énergie cinétique"].splitlines()][4:]
+                  == ["a=1", "b=2", "c=3"] * (turn + 1))
+
+
 def edited_formula(text):
     """The frame of the line edited in mathematical notation: the other lines take a long press."""
     return check_there(next((n for n in screen() if text in n.description and not n.long_clickable), None), "the edited formula")
@@ -745,7 +761,7 @@ GROUPS = {
     "turns": [turns],
     "a": [first_launch, delete_the_open_sheet, swipe_a_sheet, long_list, unreadable],
     "b": [references, text_editor, plots],
-    "c": [ruler, corrections, add_button, empty_sheet, scanner, math_input],
+    "c": [ruler, corrections, add_button, empty_sheet, scanner, math_input, quick_returns],
     "d": [help_topics, settings, in_english, in_spanish, in_german, another_language_while_open],
     "e": [dark, large_text, landscape, tablet],
     "oldest": [android_9],

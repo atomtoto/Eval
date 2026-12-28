@@ -270,7 +270,7 @@ final class NotebookStore {
         return LineEditingSession(lineID: lastID, isNew: true, before: before)
     }
 
-    /// The live text of a line being edited. A single line only: see `splitLine`.
+    /// The live text of a line being edited. A single line only.
     func updateLine(_ text: String, lineID: UUID) {
         guard let index = lineIndexByID[lineID], resultSelection.entries[index].source != text,
               !text.contains(where: \.isNewline) else { return }
