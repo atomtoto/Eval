@@ -75,6 +75,9 @@ final class LineAdvisor {
     private var explained = Set<String>()
     /// The declared names without case, accents and underscores, to find the misspelled ones.
     private(set) lazy var foldedVariables = names.variables.sorted().map { (name: $0, folded: Self.folded($0)) }
+    /// The lines that ask for a name alone, such as `x =`.
+    private lazy var requests = Dictionary(
+        grouping: lines.indices.filter { lines[$0].requestedName != nil }, by: { lines[$0].requestedName ?? "" })
     private(set) lazy var unitsByLowercasedSymbol = Dictionary(
         UnitCatalog.all.map { ($0.id.lowercased(), $0.symbol) }, uniquingKeysWith: { first, _ in first })
     private(set) lazy var unitsByFoldedName: [String: String] = {
@@ -177,8 +180,9 @@ final class LineAdvisor {
 
     /// The line that gives its meaning to a name in `line`: its declaration, or the line that asks for it.
     func origin(of name: String, in line: ParsedLine) -> ParsedLine? {
-        resolver.declarations(of: name).first { $0.id != line.id }
-            ?? lines.first { $0.id != line.id && $0.requestedName == name && !isCatalogued(name) }
+        if let declaration = resolver.declarations(of: name).first(where: { $0.id != line.id }) { return declaration }
+        guard let request = requests[name]?.first(where: { lines[$0].id != line.id }), !isCatalogued(name) else { return nil }
+        return lines[request]
     }
 
     func isCatalogued(_ name: String) -> Bool { ConstantCatalog.lookup(name) != nil }
