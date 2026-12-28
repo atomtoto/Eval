@@ -5,9 +5,14 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -54,15 +59,17 @@ fun MathEditContent(row: EditRow, cursor: EditCursor?, onPlace: (EditCursor) -> 
 private fun RowView(row: EditRow, path: List<Int>, cursor: EditCursor?, onPlace: (EditCursor) -> Unit, size: TextUnit) {
     val cursorHere = cursor?.takeIf { it.path == path }?.offset
     if (row.items.isEmpty()) {
-        EmptyPlace(size, hasCursor = cursorHere != null) { onPlace(EditCursor(path, 0)) }
+        EmptyPlace(size, hasCursor = cursorHere != null, if (cursorHere != null) Modifier.keptInSight(row) else Modifier) {
+            onPlace(EditCursor(path, 0))
+        }
         return
     }
     AxisRow {
         row.items.forEachIndexed { index, item ->
-            if (cursorHere == index) Caret(size)
+            if (cursorHere == index) Caret(size, row)
             ItemView(item, path, index, cursor, onPlace, size)
         }
-        if (cursorHere == row.items.size) Caret(size)
+        if (cursorHere == row.items.size) Caret(size, row)
     }
 }
 
@@ -101,11 +108,23 @@ private fun displayed(text: String) = when (text) {
     else -> text
 }
 
+/** Scrolls to the cursor when its [row] changes, in a formula wider than the screen. */
+@Composable
+private fun Modifier.keptInSight(row: EditRow): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(row) {
+        // Once the change is laid out.
+        withFrameNanos { }
+        requester.bringIntoView()
+    }
+    return bringIntoViewRequester(requester)
+}
+
 /** The cursor: a thin bar in the accent color, on the axis of its row. */
 @Composable
-private fun Caret(size: TextUnit) {
+private fun Caret(size: TextUnit, row: EditRow) {
     val color = MaterialTheme.colorScheme.primary
-    Layout(content = { Box(Modifier.background(color)) }) { measurables, _ ->
+    Layout(content = { Box(Modifier.background(color)) }, Modifier.keptInSight(row)) { measurables, _ ->
         val height = (size.toPx() * 1.15f).roundToInt()
         val bar = measurables[0].measure(Constraints.fixed(1.5.dp.roundToPx(), height))
         layout(bar.width, height, mapOf(MathAxis to (height * 0.62f).roundToInt())) { bar.place(0, 0) }
@@ -114,12 +133,12 @@ private fun Caret(size: TextUnit) {
 
 /** An empty place of a structure, in a dotted frame; touching it puts the cursor there. */
 @Composable
-private fun EmptyPlace(size: TextUnit, hasCursor: Boolean, onTap: () -> Unit) {
+private fun EmptyPlace(size: TextUnit, hasCursor: Boolean, modifier: Modifier, onTap: () -> Unit) {
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     val caret = MaterialTheme.colorScheme.primary
     Layout(
         content = {},
-        modifier = Modifier
+        modifier = modifier
             .pointerInput(Unit) { detectTapGestures { onTap() } }
             .drawBehind {
                 drawRoundRect(

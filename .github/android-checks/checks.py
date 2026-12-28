@@ -439,6 +439,35 @@ def math_input():
     shot("c52 a fraction")
     tap(L("done"))
     saved("the fraction is saved", lambda s: re.search(r"z ?= ?\(?1\)? ?/ ?\(?2", s["Lectures"]) is not None)
+    # A formula wider than the screen keeps its cursor in sight, and a touch brings back a hidden keyboard.
+    tap(L("add_line"))
+    type_text("w=1+2+3+4+5+6+7+8+9+10+11+12+13+14+15")
+    time.sleep(1)
+    shot("c53 the end of a long formula")
+    back()
+    time.sleep(1)
+    check(not keyboard_is_shown(), "Back hides the keyboard", stops=False)
+    tap_at(*edited_formula("15").center)
+    time.sleep(1.5)
+    check(keyboard_is_shown(), "a touch of the formula brings it back", stops=False)
+    tap(L("done"))
+    saved("the long formula is saved", lambda s: "15" in s["Lectures"].splitlines()[-1])
+    # Beside a formula, the cursor goes to its end.
+    tap_at(*lines()[0].center)
+    appears(L("key_equal"), "the first line is edited")
+    key("MOVE_HOME")
+    left, top, right, bottom = edited_formula("80").bounds
+    tap_at(right - 40, (top + bottom) // 2)
+    type_text("+1kg")
+    time.sleep(0.5)
+    shot("c54 after a touch beside the formula")
+    tap(L("done"))
+    saved("the text goes to its end", lambda s: re.match(r"m ?= ?80 ?kg ?\+ ?1 ?kg", s["Lectures"]) is not None)
+
+
+def edited_formula(text):
+    """The frame of the line edited in mathematical notation: the other lines take a long press."""
+    return check_there(next((n for n in screen() if text in n.description and not n.long_clickable), None), "the edited formula")
 
 
 # D: help, settings, languages

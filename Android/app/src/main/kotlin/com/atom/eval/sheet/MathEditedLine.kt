@@ -1,6 +1,7 @@
 package com.atom.eval.sheet
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,9 +36,12 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
@@ -47,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.atom.eval.R
+import com.atom.eval.math.EditCursor
 import com.atom.eval.math.MathEditContent
 import com.atom.eval.math.cursor
 import com.atom.eval.math.tree
@@ -77,6 +82,7 @@ fun MathEditedLine(line: LineState, names: DeclaredNames?, viewModel: SheetViewM
     val hidden = rememberTextFieldState(FILLER, TextRange(PADDING))
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     val tree = remember(editor, revision) { editor.tree() }
     val cursor = remember(editor, revision) { editor.cursor() }
 
@@ -94,6 +100,13 @@ fun MathEditedLine(line: LineState, names: DeclaredNames?, viewModel: SheetViewM
         }
         field.math = actions
         onDispose { if (field.math === actions) field.math = null }
+    }
+
+    /** Puts the cursor at the place touched, and brings back a keyboard that the Back gesture has hidden. */
+    fun place(cursor: EditCursor) {
+        if (editor.setCursor(cursor.path, cursor.offset)) changed(false)
+        focusRequester.requestFocus()
+        keyboard?.show()
     }
 
     /** Typed text and backspaces, taken from the hidden field in the order of the keys. */
@@ -137,19 +150,19 @@ fun MathEditedLine(line: LineState, names: DeclaredNames?, viewModel: SheetViewM
             Modifier
                 .fillMaxWidth()
                 .border(2.dp, colors.primary, RoundedCornerShape(4.dp))
+                // Beside the formula, the cursor goes to its end.
+                .pointerInput(Unit) { detectTapGestures { place(EditCursor(emptyList(), editor.tree().items.size)) } }
                 .padding(horizontal = 12.dp, vertical = 6.dp)
                 .semantics {
                     contentDescription = line.accessibilityLabel
                     stateDescription = editor.cursorDescription
+                    onClick { place(editor.cursor()); true }
                     customActions = customActionLabels.map { (key, label) ->
                         CustomAccessibilityAction(label) { field.math?.key(key); true }
                     }
                 },
         ) {
-            MathEditContent(tree, cursor, onPlace = { place ->
-                if (editor.setCursor(place.path, place.offset)) changed(false)
-                focusRequester.requestFocus()
-            })
+            MathEditContent(tree, cursor, onPlace = ::place)
             if (tree.items.isEmpty()) {
                 Text(stringResource(R.string.new_line), color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 24.dp, top = 8.dp))
             }
