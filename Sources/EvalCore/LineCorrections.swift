@@ -686,12 +686,15 @@ extension LineAdvisor {
         return correction(line, [LineEdit(range: open..<close + 1, text: "(\(operand)/(1 \(unit)))")], showing: 0..<source.count)
     }
 
-    /// `a) v = 5 m/s` or `• v = 5 m/s`, copied from an exercise or from notes.
+    /// `a) v = 5 m/s`, `1. v = 5 m/s` or `• v = 5 m/s`, copied from an exercise or from notes.
     private func withoutListMark(_ line: ParsedLine) -> LineCorrection? {
-        guard line.issue != nil, line.syntax.separatorRange != nil || line.syntax.requestsValue,
-              let mark = line.source.range(of: #"^\s*(\d{1,2}[.)]|[a-zA-Z]\)|[-•*–])\s+(?=\p{L})"#, options: .regularExpression) else { return nil }
-        return correction(line, [LineEdit(range: characters(mark, in: line), text: "")], showing: body(of: line).upperBound > 0
-            ? characters(mark, in: line).upperBound..<body(of: line).upperBound : 0..<0)
+        guard line.syntax.separatorRange != nil || line.syntax.requestsValue,
+              let mark = line.source.range(of: #"^\s*(\d{1,2}[.)]|[a-zA-Z]\)|[-•*–])\s+(?=\p{L})"#, options: .regularExpression),
+              let correction = correction(line, [LineEdit(range: characters(mark, in: line), text: "")], showing: body(of: line).upperBound > 0
+                  ? characters(mark, in: line).upperBound..<body(of: line).upperBound : 0..<0) else { return nil }
+        // 1. v and - v are products too: the line must have a value without its mark.
+        guard line.issue != nil || reading(correction.source).flatMap(value(of:)) != nil else { return nil }
+        return correction
     }
 
     /// `d = 3 d`: the days of a line that is named d.
@@ -702,13 +705,24 @@ extension LineAdvisor {
                           showing: member.characters)
     }
 
-    /// `12 €`, `6 : 2`, `5 — 3`, `[(a + b) * c]/2`, `∛8`, `masse : 80 kg`: signs that the engine does not read.
+    /// `12 €`, `6 : 2`, `5 — 3`, `[(a + b) * c]/2`, `∛8`, `masse : 80 kg`, `E => kJ`, or signs at
+    /// the ends of a line: `=3 + 4`, as in a spreadsheet, `m = 80 kg.` and `m = 80;`.
     private func replacedSigns(_ line: ParsedLine) -> LineCorrection? {
         guard line.issue != nil else { return nil }
         let body = body(of: line), source = Array(line.source)
         var edits: [LineEdit] = []
+        if let first = body.first(where: { !source[$0].isWhitespace }), source[first] == "=",
+           let start = (first + 1..<body.upperBound).first(where: { !source[$0].isWhitespace }), !"=>".contains(source[start]),
+           let last = body.last(where: { !source[$0].isWhitespace }) {
+            edits.append(LineEdit(range: first..<start, text: ""))
+            if !line.syntax.requestsValue { edits.append(LineEdit(range: last + 1..<last + 1, text: " =")) }
+        } else if let last = body.last(where: { !source[$0].isWhitespace }), ".,;".contains(source[last]),
+                  let end = body.prefix(upTo: last).last(where: { !source[$0].isWhitespace }) {
+            edits.append(LineEdit(range: end + 1..<last + 1, text: ""))
+        }
         for index in body {
             switch source[index] {
+            case "=" where index + 1 < body.upperBound && source[index + 1] == ">": edits.append(LineEdit(range: index..<index + 2, text: "→"))
             case "[", "{": edits.append(LineEdit(range: index..<index + 1, text: "("))
             case "]", "}": edits.append(LineEdit(range: index..<index + 1, text: ")"))
             case "—", "―": edits.append(LineEdit(range: index..<index + 1, text: "-"))

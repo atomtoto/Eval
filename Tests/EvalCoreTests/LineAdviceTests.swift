@@ -235,6 +235,16 @@ final class LineAdviceTests: XCTestCase {
         XCTAssertTrue(line(["prix = 12 €"]).message?.hasPrefix("Eval ne connaît pas les monnaies : écrivez le nombre sans « € ».") == true)
         assertCorrection("a) v = 5 m/s", writes: "v = 5 m/s", gives: "5 m·s⁻¹")
         assertCorrection("• v = 5 m/s", writes: "v = 5 m/s", gives: "5 m·s⁻¹")
+        assertCorrection("1. m = 80 kg", writes: "m = 80 kg", gives: "80 kg")
+        assertCorrection("- m = 80 kg", writes: "m = 80 kg", gives: "80 kg")
+        // The = first, as in a spreadsheet, or on the next line of a calculation.
+        assertCorrection("=3 + 4", writes: "3 + 4 =", gives: "7")
+        assertCorrection("m = 80 kg", " = 2 * m =", writes: "2 * m", gives: "160 kg")
+        XCTAssertEqual(line(["=3+4 # note"]).advice?.corrections.map(\.source), ["3+4 = # note"])
+        assertCorrection("m = 80 kg.", writes: "m = 80 kg", gives: "80 kg")
+        assertCorrection("n = 3 ;", writes: "n = 3", gives: "3")
+        assertCorrection("50 km/h => m/s", writes: "50 km/h → m/s", gives: "13,8889 m/s")
+        XCTAssertEqual(line(["50 km/h ⇒ m/s"]).formattedValue, "13,8889 m/s")
         // A correction that would be another mistake is none.
         XCTAssertNil(line(["a : b ="]).advice)
     }
