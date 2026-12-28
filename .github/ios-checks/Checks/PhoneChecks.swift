@@ -383,5 +383,33 @@ final class PhoneChecks: Checks {
         app.typeText("m = 2 kg\n")
         app.typeText("m * 3 m/s² =")
         shot("C1 typed")
+        // Return after Return, then each line opened again as soon as it is closed.
+        app.typeText("\n")
+        for index in 1...10 {
+            app.typeText("a\(index) = \(index)\n")
+            check(app.keyboards.firstMatch.exists && button("Terminé").exists, "the keyboard after Return \(index)")
+        }
+        app.typeText("b = 1\nc = 2\nd = 3")
+        shot("C2 ten Returns")
+        tap(button("Terminé"), "Terminé")
+        Thread.sleep(forTimeInterval: 2)
+        print("CHECK saved", savedSources())
+        let source = "m = 2 kg\nm * 3 m/s² =\n" + (1...10).map { "a\($0) = \($0)\n" }.joined()
+        check(savedSources().contains { $0.hasPrefix(source) }, "every line typed is there")
+        print("CHECK \(savedSources().contains(source + "b = 1\nc = 2\nd = 3") ? "ok" : "LOST") three lines typed at once")
+        try install([.energy])
+        launch()
+        edit(1)
+        // Points of the screen, so that nothing is looked for between the two touches.
+        let screen = app.coordinate(withNormalizedOffset: .zero)
+        let row = line(1).frame, key = button("Terminé").frame
+        for turn in 0..<8 {
+            screen.withOffset(CGVector(dx: key.midX, dy: key.midY)).tap()
+            Thread.sleep(forTimeInterval: [0, 0.1, 0.25, 0.5][turn % 4])
+            screen.withOffset(CGVector(dx: row.minX + 40, dy: row.midY)).tap()
+            Thread.sleep(forTimeInterval: 1.5)
+            check(app.keyboards.firstMatch.exists, "the keyboard of a line opened again \(turn)")
+        }
+        shot("C3 opened again")
     }
 }

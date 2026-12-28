@@ -66,13 +66,19 @@ patch('EvalApp/NotebookView.swift', [
                     if editing != nil { finishEditing() }
                 }
                 await wait(500)
-                newLine()
-                await wait(1_050)
-                for pause in pauses where editing != nil {
-                    let id = editing!.lineID
-                    breakLine("a = 1\\n", lineID: id)
+                for pause in pauses {
+                    if editing == nil { newLine(); await wait(1_050) }
+                    breakLine("a = 1\\n", lineID: editing!.lineID)
                     await wait(1_050)
                     note("Return", pause)
+                    // Two Returns, a short line apart.
+                    if editing == nil { newLine(); await wait(1_050) }
+                    breakLine("b = 1\\n", lineID: editing!.lineID)
+                    await wait(150 + pause)
+                    guard editing != nil else { note("quick Returns", pause); continue }
+                    breakLine("c = 1\\n", lineID: editing!.lineID)
+                    await wait(1_050)
+                    note("quick Returns", pause)
                 }
                 closeEditedLine()
                 notebook.clear(undoManager: undoManager)

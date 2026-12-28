@@ -304,20 +304,15 @@ struct NotebookView: View {
         let removed = notebook.lineIndex(of: lineID) == nil
         guard let session = notebook.insertLines(rest, at: removed ? position : position + 1) else { return }
         textSelection = FormulaSelectionState()
+        // Its field takes the focus once it appears, as in `startEditing(_:)`.
         editing = session
-        // The keyboard moves to the new line through a moment without focus: a direct
-        // move between fields leaves the keyboard without its bar.
-        focusedLineID = nil
-        Task {
-            await Task.yield()
-            if editing?.lineID == session.lineID { focusedLineID = session.lineID }
-        }
     }
 
     /// The keyboard bar of the edited line.
     private var lineKeyboard: LineKeyboard {
         var keyboard = LineKeyboard(mathKeys: mathKeys, variableNames: notebook.declaredNames, insert: insertIntoLine,
-                                    showReferences: { showsReferences = true }, done: { focusedLineID = nil })
+                                    showReferences: { showsReferences = true }, done: { focusedLineID = nil },
+                                    sessionID: editing?.id)
         if FormulaRecognizer.isSupported { keyboard.scan = scanBelowLine }
         return keyboard
     }

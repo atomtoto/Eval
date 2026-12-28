@@ -132,7 +132,7 @@ struct MathEditorView: View {
             .opacity(0)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-            .task {
+            .task(id: keyboard.sessionID) {
                 // The bar of the sheet reaches this editor for the keys of the structures.
                 keyboard.mathKeys.apply = apply
                 // The field takes the focus once it exists, like the text field of a line,

@@ -216,6 +216,7 @@ final class NotebookStore {
 
     /// One editing session of a line, from the focus to its loss: one undo step.
     struct LineEditingSession: Equatable {
+        let id = UUID()
         let lineID: UUID
         /// True for a line created for this session, which disappears if left blank.
         let isNew: Bool

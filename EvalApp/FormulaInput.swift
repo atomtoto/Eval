@@ -87,6 +87,9 @@ struct LineKeyboard {
     /// Opens the scanner, whose lines go below the edited line; nil where formulas cannot be read.
     var scan: (() -> Void)?
     var done: () -> Void = {}
+    /// One editing of a line. Its field asks for the keyboard at each of them: a line touched again
+    /// while its field is still going away keeps that field, which does not appear again.
+    var sessionID: UUID?
 }
 
 extension FocusState.Binding where Value == UUID? {
@@ -122,7 +125,7 @@ struct LineTextField: View {
             .focused(focus, equals: lineID)
             .accessibilityLabel("Ligne en cours de modification")
             .accessibilityHint("La touche Retour valide la ligne et en crée une nouvelle en dessous.")
-            .task {
+            .task(id: keyboard.sessionID) {
                 // The field takes the focus once it exists, then the caret goes to the end.
                 await focus.take(lineID)
                 selection.placeCaretAtEnd(of: text)
