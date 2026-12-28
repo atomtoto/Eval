@@ -89,6 +89,19 @@ struct LineKeyboard {
     var done: () -> Void = {}
 }
 
+extension FocusState.Binding where Value == UUID? {
+    /// Gives the keyboard to the field of a line that has just appeared. While the list still places
+    /// it, the focus may be refused without a word: it is asked for again as long as the field is there.
+    @MainActor
+    func take(_ lineID: UUID) async {
+        for _ in 0..<6 {
+            if wrappedValue != lineID { wrappedValue = lineID }
+            try? await Task.sleep(for: .milliseconds(150))
+            if Task.isCancelled || wrappedValue == lineID { return }
+        }
+    }
+}
+
 /// A line of the sheet edited in place: a native text field that grows with its
 /// text. A Return reaches the binding as a line break, which the sheet turns
 /// into a new line.
@@ -111,8 +124,7 @@ struct LineTextField: View {
             .accessibilityHint("La touche Retour valide la ligne et en crée une nouvelle en dessous.")
             .task {
                 // The field takes the focus once it exists, then the caret goes to the end.
-                if focus.wrappedValue != lineID { focus.wrappedValue = lineID }
-                try? await Task.sleep(for: .milliseconds(150))
+                await focus.take(lineID)
                 selection.placeCaretAtEnd(of: text)
             }
     }

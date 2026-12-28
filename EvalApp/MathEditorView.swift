@@ -137,8 +137,7 @@ struct MathEditorView: View {
                 keyboard.mathKeys.apply = apply
                 // The field takes the focus once it exists, like the text field of a line,
                 // then its caret goes between the sentinels, which the focus does not do.
-                if focus.wrappedValue != lineID { focus.wrappedValue = lineID }
-                try? await Task.sleep(for: .milliseconds(150))
+                await focus.take(lineID)
                 flushBuffer()
                 resetField()
             }
