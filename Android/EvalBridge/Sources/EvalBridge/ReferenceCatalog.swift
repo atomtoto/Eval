@@ -31,7 +31,7 @@ public final class ReferenceCatalog {
 
     /// A constant by what is typed for it, such as `k_B`, or by one of its aliases.
     public static func constant(id: String) -> ConstantItem? {
-        ConstantCatalog.lookup(id).map(ConstantItem.init)
+        ConstantCatalog.lookup(id).map { ConstantItem($0) }
     }
 
     /// What to insert for a constant in a sheet: its symbol, or another of its names when the
@@ -112,13 +112,14 @@ public struct ConstantItem: Hashable, Sendable {
     /// Other spellings accepted in formulas.
     public let aliases: [String]
 
-    init(_ constant: ConstantDefinition) {
+    /// `names` are those of the sheet that the constant is shown in.
+    init(_ constant: ConstantDefinition, names: SheetNames = SheetNames()) {
         id = constant.id
-        symbol = constant.symbol
+        symbol = names.symbol(of: constant)
         name = constant.name
         valueText = QuantityFormatter.string(constant.quantity, significantDigits: QuantityFormatter.preciseDigits)
         spokenValue = QuantityFormatter.spokenString(constant.quantity)
-        spokenLine = "\(MathSpeech.description(constant.symbol) ?? constant.symbol) \(spokenEqual(spokenValue))"
+        spokenLine = "\(MathSpeech.description(symbol) ?? symbol) \(spokenEqual(spokenValue))"
         detail = constant.detail
         categoryId = constant.category.rawValue
         categoryTitle = constant.category.title

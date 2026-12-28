@@ -90,6 +90,12 @@ public struct SheetNames: Hashable, Sendable {
         } ?? constant.id
     }
 
+    /// The symbol that a constant has in the sheet: its own, or the name that `name(of:)` gives it.
+    public func symbol(of constant: ConstantDefinition) -> String {
+        let name = name(of: constant)
+        return name == constant.id ? constant.symbol : name
+    }
+
     /// The functions that the sheet defines, by name.
     public var definedFunctions: [SheetFunction] { functions.values.sorted { $0.name < $1.name } }
 

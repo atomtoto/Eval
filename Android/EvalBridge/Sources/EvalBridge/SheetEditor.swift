@@ -541,7 +541,7 @@ public final class SheetEditor {
 
     /// « Constantes reconnues »: constants used without a declaration.
     public func recognizedConstants() -> [ConstantItem] {
-        session.constants.map(ConstantItem.init)
+        session.constants.map { ConstantItem($0, names: session.names) }
     }
 
     /// « Symboles lus comme des unités »: undeclared symbols read as units, such as `T`.

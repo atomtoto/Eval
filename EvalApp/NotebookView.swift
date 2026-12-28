@@ -449,7 +449,7 @@ struct NotebookView: View {
                 ForEach(notebook.constants) { constant in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(constant.symbol).font(.body.monospaced())
+                            Text(notebook.names.symbol(of: constant)).font(.body.monospaced())
                             Text(constant.name).foregroundStyle(.secondary)
                         }
                         Text(QuantityFormatter.string(constant.quantity, significantDigits: QuantityFormatter.preciseDigits))

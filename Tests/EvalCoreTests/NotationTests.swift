@@ -268,6 +268,10 @@ final class NotationTests: XCTestCase {
         XCTAssertEqual(try name("c", "c0 = 1 mol/L\nc(x) = x + 1"), "c_0")
         XCTAssertEqual(try name("h", "h = 3 m"), "h_const")
         XCTAssertEqual(try name("alpha", "α = 30°"), "alpha_const")
+        let symbols = try ["c", "ε0"].map { id in
+            SheetNames(source: "c = 0,1 mol/L").symbol(of: try XCTUnwrap(ConstantCatalog.lookup(id)))
+        }
+        XCTAssertEqual(symbols, ["c0", "ε₀"])
         // Every single letter has another name.
         for constant in ConstantCatalog.all where constant.id.count == 1 || ["alpha", "tau"].contains(constant.id) {
             let source = "\(constant.id) = 5"

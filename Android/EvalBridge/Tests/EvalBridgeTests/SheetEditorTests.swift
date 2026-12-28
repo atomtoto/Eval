@@ -177,6 +177,7 @@ extension BridgeTests {
             evaluate(editor)
             #expect(editor.recognizedConstants().map(\.id) == ["R"])
             #expect(editor.recognizedConstants().first?.name == "Constante des gaz parfaits")
+            #expect(editor.recognizedConstants().first?.symbol == "R")
             let units = editor.symbolUnits()
             #expect(units.map(\.symbol) == ["T"])
             #expect(units.first?.name == "Tesla")
