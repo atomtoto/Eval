@@ -305,7 +305,7 @@
     <string name="help_functions_3">A function with several arguments separates them with a semicolon, because a comma also reads as a decimal separator: the result is 3. min, max, root(x; n), log(x; base) and atan2(y; x) work this way.</string>
     <string name="help_functions_4">Inverse trigonometric functions return radians; → ° shows 30°.</string>
     <string name="help_functions_5">min on its own is still the minute: 5 min is 300 s. A function name can be a variable (max = 10 m): it is a call only when followed by ( as in max(a; b).</string>
-    <string name="help_functions_6" formatted="false">35 % means 0.35: the result is 30 W. 0.35 -&gt; % shows 35 %.</string>
+    <string name="help_functions_6" formatted="false">15 % means 0.15: the result is 30 W. The other way round, 0.15 -&gt; % shows 15 %.</string>
     <string name="help_functions_7">The factorial of a whole number from 0 to 170: the result is 720.</string>
     <string name="help_own">Your own functions</string>
     <string name="help_own_1">f(x) = … defines a function of the sheet. Here, f(3) is 10.</string>

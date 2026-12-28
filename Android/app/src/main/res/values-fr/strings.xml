@@ -309,7 +309,7 @@
     <string name="help_functions_3">Une fonction à plusieurs arguments les sépare par un point-virgule, car la virgule est décimale : le résultat est 3. min, max, root(x; n), log(x; base) et atan2(y; x) fonctionnent ainsi.</string>
     <string name="help_functions_4">Les fonctions trigonométriques inverses renvoient des radians ; → ° affiche 30°.</string>
     <string name="help_functions_5">min seul reste la minute : 5 min vaut 300 s. Un nom de fonction peut être une variable (max = 10 m) : c’est un appel seulement suivi de ( comme dans max(a; b).</string>
-    <string name="help_functions_6" formatted="false">35 % vaut 0,35 : le résultat est 30 W. 0,35 -&gt; % affiche 35 %.</string>
+    <string name="help_functions_6" formatted="false">15 % vaut 0,15 : le résultat est 30 W. À l’inverse, 0,15 -&gt; % affiche 15 %.</string>
     <string name="help_functions_7">La factorielle d’un entier de 0 à 170 : le résultat est 720.</string>
     <string name="help_own">Vos fonctions</string>
     <string name="help_own_1">f(x) = … définit une fonction de la feuille. Ici, f(3) vaut 10.</string>

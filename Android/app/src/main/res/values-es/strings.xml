@@ -309,7 +309,7 @@
     <string name="help_functions_3">Una función con varios argumentos los separa con punto y coma, porque la coma es decimal: el resultado es 3. min, max, root(x; n), log(x; base) y atan2(y; x) funcionan así.</string>
     <string name="help_functions_4">Las funciones trigonométricas inversas devuelven radianes; → ° muestra 30°.</string>
     <string name="help_functions_5">min solo sigue siendo el minuto: 5 min vale 300 s. Un nombre de función puede ser una variable (max = 10 m): solo es una llamada cuando va seguido de ( como en max(a; b).</string>
-    <string name="help_functions_6" formatted="false">35 % vale 0,35: el resultado es 30 W. 0,35 -&gt; % muestra 35 %.</string>
+    <string name="help_functions_6" formatted="false">15 % vale 0,15: el resultado es 30 W. A la inversa, 0,15 -&gt; % muestra 15 %.</string>
     <string name="help_functions_7">El factorial de un entero de 0 a 170: el resultado es 720.</string>
     <string name="help_own">Tus funciones</string>
     <string name="help_own_1">f(x) = … define una función de la hoja. Aquí, f(3) vale 10.</string>

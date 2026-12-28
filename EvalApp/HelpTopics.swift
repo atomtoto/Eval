@@ -95,7 +95,7 @@ extension HelpSection {
             .example("max(2,5; 3) =", "Une fonction à plusieurs arguments les sépare par un point-virgule, car la virgule est décimale : le résultat est 3. min, max, root(x; n), log(x; base) et atan2(y; x) fonctionnent ainsi."),
             .example("asin(0,5) → °", "Les fonctions trigonométriques inverses renvoient des radians ; → ° affiche 30°."),
             .text("min seul reste la minute : 5 min vaut 300 s. Un nom de fonction peut être une variable (max = 10 m) : c’est un appel seulement suivi de ( comme dans max(a; b)."),
-            .example("P = 200 W\nP * 15 % =", "35 % vaut 0,35 : le résultat est 30 W. 0,35 -> % affiche 35 %."),
+            .example("P = 200 W\nP * 15 % =", "15 % vaut 0,15 : le résultat est 30 W. À l’inverse, 0,15 -> % affiche 15 %."),
             .example("n = 6\nn! =", "La factorielle d’un entier de 0 à 170 : le résultat est 720.")
         ]),
         HelpTopic(title: "Vos fonctions", symbol: "f.cursive", items: [

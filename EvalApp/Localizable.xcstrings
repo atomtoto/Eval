@@ -500,18 +500,18 @@
         }
       }
     },
-    "35 % vaut 0,35 : le résultat est 30 W. 0,35 -> % affiche 35 %." : {
+    "15 % vaut 0,15 : le résultat est 30 W. À l’inverse, 0,15 -> % affiche 15 %." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "35 % means 0.35: the result is 30 W. 0.35 -> % shows 35 %."
+            "value" : "15 % means 0.15: the result is 30 W. The other way round, 0.15 -> % shows 15 %."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "35 % vale 0,35: el resultado es 30 W. 0,35 -> % muestra 35 %."
+            "value" : "15 % vale 0,15: el resultado es 30 W. A la inversa, 0,15 -> % muestra 15 %."
           }
         }
       }
