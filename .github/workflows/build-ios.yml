@@ -38,6 +38,15 @@ jobs:
           grep -E "error: " export.log | sort -u | head -40
           python3 .github/ios-checks/missing_translations.py export EvalApp/Localizable.xcstrings
 
+  focus:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Open and close lines at many paces
+        shell: bash
+        run: bash .github/ios-checks/focus.sh 'iPhone 17e'
+
   screens:
     runs-on: xcode-27
     timeout-minutes: 60
