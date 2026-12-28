@@ -249,7 +249,7 @@ v = ? m/s
 E == 0,5 * m * v²
 ```
 
-Résultat de `v` : **5 m/s**, avec la note « Autre solution : −5 m/s. ». La relation affiche ensuite « Égalité vérifiée. ». La valeur affichée est la plus petite solution positive, entre 10⁻¹² et 10¹² dans l’unité de l’inconnue ; les autres solutions sont signalées. Une seule inconnue par relation ; une erreur explicite lorsqu’aucune ou plusieurs relations contiennent l’inconnue.
+Résultat de `v` : **5 m/s**, avec la note « Autre solution : −5 m/s. ». La relation affiche ensuite « Égalité vérifiée. ». La valeur affichée est la plus petite solution positive (pour un angle, la plus proche de zéro), entre 10⁻¹² et 10¹² dans l’unité de l’inconnue ; les autres solutions sont signalées. Une seule inconnue par relation ; une erreur explicite lorsqu’aucune ou plusieurs relations contiennent l’inconnue.
 
 Autre exemple : avec `T = 2 s`, `l = ? m` et `T == 2 * pi * sqrt(l / g)`, la longueur du pendule vaut **0,993621 m**.
 

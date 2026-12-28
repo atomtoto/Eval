@@ -107,6 +107,35 @@ final class SolveTests: XCTestCase {
         XCTAssertEqual(fall.lines[1].message, "Autre solution : 0 s.")
     }
 
+    func testAnAngleIsTheSolutionClosestToZero() {
+        let phase = evaluate("φ = ? °", "tan(φ) == -1")
+        XCTAssertEqual(shown(phase.lines[0]), "−45°")
+        XCTAssertEqual(phase.lines[0].message,
+                       "Autre solution : 135°. D’autres solutions sont possibles ; la plus proche de zéro est affichée.")
+        XCTAssertEqual(shown(evaluate("φ = ? rad", "cos(φ) == 0,5").lines[0]), "1,0472 rad")
+        let straight = evaluate("i = 0 deg", "1,33 * sin(r) == sin(i)", "r = ? deg")
+        XCTAssertEqual(shown(straight.lines[2]), "0 deg")
+        XCTAssertEqual(straight.lines[2].message,
+                       "Autres solutions : −180 deg ; 180 deg. D’autres solutions sont possibles ; la plus proche de zéro est affichée.")
+    }
+
+    func testTheNoteSaysWhichOfManySolutionsIsShown() {
+        // −0,27 s is closer to zero, but a time is more likely positive.
+        let time = evaluate("t = ? s", "cos(2 rad/s * t + 1) == 0,9")
+        XCTAssertEqual(shown(time.lines[0]), "2,41608 s")
+        XCTAssertEqual(time.lines[0].message,
+                       "Autre solution : −0,274487 s. D’autres solutions sont possibles ; la plus petite solution positive est affichée.")
+        XCTAssertEqual(evaluate("x = ?", "sin(1/x) == 0,5").lines[0].message, "D’autres solutions sont possibles.")
+    }
+
+    func testNoTemperatureIsBelowAbsoluteZero() {
+        let hot = evaluate("P = 459,3 W/m²", "P == 5,67e-8 W/m²/K^4 * T^4", "T = ? °C")
+        XCTAssertEqual(shown(hot.lines[2]), "26,8549 °C")
+        XCTAssertNil(hot.lines[2].message)
+        let change = evaluate("ΔT = ? °C", "ΔT² == 9 K²")
+        XCTAssertEqual(change.lines[0].message, "Autre solution : −3 °C.")
+    }
+
     func testOnlyANegativeRootIsReturnedWhenNoPositiveOneExists() {
         let result = evaluate("x = ? m", "x == -3 m")
         XCTAssertEqual(result.lines[0].quantity?.value ?? 0, -3, accuracy: 1e-12)

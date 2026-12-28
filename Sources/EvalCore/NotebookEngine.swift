@@ -584,6 +584,15 @@ struct UnknownSpec {
         unit = quantity
     }
 
+    /// The solution that the sheet uses: the smallest positive one, or the closest to zero without any. An angle is
+    /// always the closest to zero, as arcsin and arctan give it: a phase of −45° rather than 135°.
+    func principal(of solutions: [Double]) -> Double? {
+        let first = solutions.filter { $0 > 0 }.min() ?? solutions.max()
+        guard let first, unit.dimension.isDimensionless, ["°", "deg", "rad", "tr"].contains(where: symbol.hasSuffix) else { return first }
+        // With cos(φ) == 0,5, there is one at the same distance on both sides.
+        return solutions.reduce(first) { abs($1) < abs($0) * (1 - 1e-9) ? $1 : $0 }
+    }
+
     /// The solution is shown in the unit that was asked for.
     func displayUnit(isDifference: Bool) -> DisplayUnit? {
         symbol.isEmpty ? nil : DisplayUnit(symbol: symbol, scale: unit.value,
@@ -1215,6 +1224,10 @@ final class Resolver {
             : localized("Autres solutions : \(list).", en: "Other solutions: \(list).", es: "Otras soluciones: \(list).")
     }
 
+    private static var maybeMoreNote: String {
+        localized("D’autres solutions sont possibles.", en: "There may be other solutions.", es: "Puede haber otras soluciones.")
+    }
+
     private func search(_ name: String, _ spec: UnknownSpec, relations: [ParsedLine],
                         dependents: [String]) throws -> (value: Measured, note: String?) {
         guard let relation = relations.first, let left = relation.left, let right = relation.right else {
@@ -1257,13 +1270,19 @@ final class Resolver {
             }
             return sides
         }
+        let isDifference = Temperature.namesDifference(name)
+        func othersNote(_ solutions: [Double]) -> String? {
+            // No temperature is below absolute zero.
+            let isTemperature = spec.displayUnit(isDifference: isDifference).map { $0.offset != 0 } ?? false
+            let others = isTemperature ? solutions.filter { $0 >= 0 } : solutions
+            return others.isEmpty ? nil : Self.othersNote(others.map { spec.formatted($0, isDifference: isDifference) })
+        }
         // A polynomial has all its solutions at once.
         if let exact = try? solveExactly(equation), exact.dimension.isEquivalent(to: dimension) {
             let values = exact.roots.map { $0 / scale }
             let close = values.filter { $0 == 0 || (1e-12...1e12).contains(abs($0)) }
-            if let root = close.filter({ $0 > 0 }).min() ?? close.max(), try values.allSatisfy({ try Self.isSolution($0, of: sides) }) {
-                let others = values.filter { $0 != root }.map { spec.formatted($0, isDifference: Temperature.namesDifference(name)) }
-                return (Measured(Quantity(value: root * scale, dimension: dimension)), others.isEmpty ? nil : Self.othersNote(others))
+            if let root = spec.principal(of: close), try values.allSatisfy({ try Self.isSolution($0, of: sides) }) {
+                return (Measured(Quantity(value: root * scale, dimension: dimension)), othersNote(values.filter { $0 != root }))
             }
         }
         let found = try roots(of: equation, scale: scale, dimension: dimension, collectsAll: false, sides: sides)
@@ -1278,22 +1297,31 @@ final class Resolver {
                 es: "La relación de la línea \(relation.number) no se puede evaluar para «\(name)»: \(reason)"),
                 lines: [relation.id])
         }
-        guard let root = found.positive ?? (found.isZeroRoot ? 0 : found.negative) else {
+        let solutions = [found.negative, found.isZeroRoot ? 0 : nil, found.positive].compactMap { $0 }
+        guard let root = spec.principal(of: solutions) else {
             let unit = spec.symbol.isEmpty ? "" : " " + spec.symbol
             throw CalculationError.invalid(localized(
                 "Aucune solution trouvée entre 10⁻¹² et 10¹²\(unit).",
                 en: "No solution found between 10⁻¹² and 10¹²\(unit).",
                 es: "No se ha encontrado ninguna solución entre 10⁻¹² y 10¹²\(unit)."))
         }
-        var notes: [String] = []
-        let rest = [found.negative, found.isZeroRoot ? 0 : nil].compactMap { $0 }.filter { $0 != root }
-        if !rest.isEmpty {
-            notes.append(Self.othersNote(rest.map { spec.formatted($0, isDifference: Temperature.namesDifference(name)) }))
+        let rest = solutions.filter { $0 != root }
+        var notes = [othersNote(rest)].compactMap { $0 }
+        if found.hasMore {
+            if !found.isThorough {
+                notes.append(Self.maybeMoreNote)
+            } else if rest.allSatisfy({ abs(root) <= abs($0) * (1 + 1e-9) }) {
+                notes.append(localized(
+                    "D’autres solutions sont possibles ; la plus proche de zéro est affichée.",
+                    en: "There may be other solutions; the one closest to zero is shown.",
+                    es: "Puede haber otras soluciones; se muestra la más cercana a cero."))
+            } else {
+                notes.append(localized(
+                    "D’autres solutions sont possibles ; la plus petite solution positive est affichée.",
+                    en: "There may be other solutions; the smallest positive one is shown.",
+                    es: "Puede haber otras soluciones; se muestra la positiva más pequeña."))
+            }
         }
-        if found.hasMore { notes.append(localized(
-            "D’autres solutions sont possibles ; la plus proche de zéro est affichée.",
-            en: "There may be other solutions; the one closest to zero is shown.",
-            es: "Puede haber otras soluciones; se muestra la más cercana a cero.")) }
         return (Measured(Quantity(value: root * scale, dimension: dimension)), notes.isEmpty ? nil : notes.joined(separator: " "))
     }
 
@@ -1647,10 +1675,7 @@ final class Resolver {
                 en: "There are other solutions; the six closest to zero are shown.",
                 es: "Hay más soluciones; se muestran las seis más cercanas a cero."))
         } else if found.hasMore {
-            notes.append(localized(
-                "D’autres solutions sont possibles.",
-                en: "There may be other solutions.",
-                es: "Puede haber otras soluciones."))
+            notes.append(Self.maybeMoreNote)
         }
         return (distinct, dimension, nil, notes)
     }
