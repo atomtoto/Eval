@@ -7248,18 +7248,18 @@
         }
       }
     },
-    "v = ? m/s déclare une inconnue avec son unité : Eval la cherche numériquement. Ici v vaut 5 m/s, avec la note « Autre solution : −5 m/s. », et la relation est vérifiée." : {
+    "v = ? m/s déclare une inconnue avec son unité : Eval la calcule. Ici v vaut 5 m/s, avec la note « Autre solution : −5 m/s. », et la relation est vérifiée." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "v = ? m/s declares an unknown with its unit: Eval searches for it numerically. Here v is 5 m/s, with the note “Other solution: −5 m/s.”, and the relation is satisfied."
+            "value" : "v = ? m/s declares an unknown with its unit: Eval calculates it. Here v is 5 m/s, with the note “Other solution: −5 m/s.”, and the relation is satisfied."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "v = ? m/s declara una incógnita con su unidad: Eval la busca numéricamente. Aquí v vale 5 m/s, con la nota «Otra solución: −5 m/s.», y la relación se cumple."
+            "value" : "v = ? m/s declara una incógnita con su unidad: Eval la calcula. Aquí v vale 5 m/s, con la nota «Otra solución: −5 m/s.», y la relación se cumple."
           }
         }
       }

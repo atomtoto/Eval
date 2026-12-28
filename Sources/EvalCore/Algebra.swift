@@ -289,11 +289,18 @@ indirect enum Term: Hashable, Sendable {
         case .symbol(let name): "3\(name)"
         case .unit(let symbol): "4\(symbol)"
         case .power(let base, let exponent): base.canonicalKey + "^(" + exponent.canonicalKey + ")"
-        case .function(let name, let arguments): "5\(name)(" + arguments.map(\.canonicalKey).joined(separator: ";") + ")"
-        case .product(let factors): "6(" + factors.map(\.canonicalKey).joined(separator: "*") + ")"
-        case .sum(let terms): "7(" + terms.map(\.canonicalKey).joined(separator: "+") + ")"
+        case .function(let name, let arguments): "5\(name)(" + Self.canonicalKeys(arguments, ";") + ")"
+        case .product(let factors): "6(" + Self.canonicalKeys(factors, "*") + ")"
+        case .sum(let terms): "7(" + Self.canonicalKeys(terms, "+") + ")"
         case .factorial(let argument): "8(" + argument.canonicalKey + ")"
         }
+    }
+
+    /// A loop rather than `map`, which would add its own frame to each level of a nested formula.
+    private static func canonicalKeys(_ terms: [Term], _ separator: String) -> String {
+        var keys: [String] = []
+        for term in terms { keys.append(term.canonicalKey) }
+        return keys.joined(separator: separator)
     }
 
     fileprivate static func canonicalOrder(_ lhs: Term, _ rhs: Term) -> Bool {
@@ -749,6 +756,63 @@ extension Term {
             }
         }
         return (Term.multiply(top), Term.multiply(bottom))
+    }
+
+    /// This term of an equation `… = 0` multiplied by the denominators that contain `name`, so that
+    /// 1/x + 1/(x + 1) − 2 gives x + 1 + x − 2x(x + 1). Nil without such a denominator, or with too many.
+    func withoutDenominators(in name: String) -> Term? {
+        var budget = 100
+        let (numerator, denominators) = quotient(in: name, budget: &budget)
+        return denominators.isEmpty || budget < 0 ? nil : numerator
+    }
+
+    /// The numerator of this term, and its denominators that contain `name`, each to its power.
+    private func quotient(in name: String, budget: inout Int) -> (numerator: Term, denominators: [(base: Term, power: Rational)]) {
+        guard contains(symbol: name) else { return (self, []) }
+        var denominators: [(base: Term, power: Rational)] = []
+        func power(of base: Term, in parts: [(base: Term, power: Rational)]) -> Rational {
+            parts.first { $0.base == base }?.power ?? .zero
+        }
+        switch self {
+        case .sum(let terms):
+            var parts: [(numerator: Term, denominators: [(base: Term, power: Rational)])] = []
+            for term in terms { parts.append(term.quotient(in: name, budget: &budget)) }
+            for (base, exponent) in parts.flatMap(\.denominators) {
+                guard let index = denominators.firstIndex(where: { $0.base == base }) else { denominators.append((base, exponent)); continue }
+                if denominators[index].power.doubleValue < exponent.doubleValue { denominators[index].power = exponent }
+            }
+            budget -= parts.count * denominators.count
+            guard budget >= 0, !denominators.isEmpty else { return (self, []) }
+            return (Term.add(parts.map { part in
+                Term.multiply([part.numerator] + denominators.map { base, exponent in
+                    Term.raise(base, .number(exponent.adding(power(of: base, in: part.denominators).negated ?? .zero) ?? .zero))
+                })
+            }), denominators)
+        case .product(let factors):
+            var numerators: [Term] = []
+            for factor in factors {
+                let part = factor.quotient(in: name, budget: &budget)
+                numerators.append(part.numerator)
+                for (base, exponent) in part.denominators {
+                    let total = power(of: base, in: denominators).adding(exponent) ?? exponent
+                    denominators.removeAll { $0.base == base }
+                    denominators.append((base, total))
+                }
+            }
+            return (Term.multiply(numerators), denominators)
+        case .power(let base, .number(let exponent)):
+            var inner = base.quotient(in: name, budget: &budget)
+            // √(a/b) is not √a/√b when both are negative.
+            if !exponent.isInteger, !inner.denominators.isEmpty { inner = (base, []) }
+            guard let magnitude = exponent.isNegative ? exponent.negated : exponent else { return (self, []) }
+            let raised = inner.denominators.map { (base: $0.base, power: $0.power.multiplied(by: magnitude) ?? $0.power) }
+            guard exponent.isNegative else { return (Term.raise(inner.numerator, .number(magnitude)), raised) }
+            return (Term.multiply(raised.map { Term.raise($0.base, .number($0.power)) }), [(inner.numerator, magnitude)])
+        case .function("tan", let arguments):
+            return (Term.call("sin", arguments), [(Term.call("cos", arguments), .one)])
+        default:
+            return (self, [])
+        }
     }
 
     /// The term over one denominator, with the common factor of numerator and

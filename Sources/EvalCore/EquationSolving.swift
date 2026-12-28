@@ -36,6 +36,11 @@ enum RealPolynomial {
 
     private static func distinctRoots(_ c: [Double]) -> [Double] {
         let degree = c.count - 1
+        if degree > 0, c[0] == 0 {
+            // x³ − 2x is x · (x² − 2).
+            let others = distinctRoots(Array(c.dropFirst()))
+            return others.contains(0) ? others : (others + [0]).sorted()
+        }
         switch degree {
         case ..<1:
             return []
@@ -48,18 +53,23 @@ enum RealPolynomial {
         }
         let derivative = (1...degree).map { Double($0) * c[$0] }
         let critical = distinctRoots(derivative)
-        let bound = 1 + (0..<degree).map { abs(c[$0] / c[degree]) }.max()!
+        // Every root is within this distance of zero, whatever its unit.
+        let bound = 2 * (0..<degree).map { Foundation.pow(abs(c[$0] / c[degree]), 1 / Double(degree - $0)) }.max()!
         let points = [-bound] + critical.filter { abs($0) < bound } + [bound]
-        var roots: [Double] = []
-        for (a, b) in zip(points, points.dropFirst()) {
-            let (fa, fb) = (value(c, at: a), value(c, at: b))
-            if fa == 0 { roots.append(a) }
-            if fa.sign != fb.sign, fa != 0, fb != 0 { roots.append(bisect(c, a, b, fa)) }
+        // A critical point where the polynomial vanishes, but for its rounding errors, is a multiple root.
+        let values = points.map { point in
+            let value = value(c, at: point)
+            return abs(value) <= tolerance(c, at: point) ? 0 : value
         }
-        if value(c, at: bound) == 0 { roots.append(bound) }
-        // A critical point where the polynomial vanishes is a multiple root.
-        for point in critical where abs(value(c, at: point)) <= tolerance(c, at: point) { roots.append(point) }
-        return deduplicated(roots.sorted())
+        var roots: [Double] = []
+        for index in points.indices {
+            if values[index] == 0 {
+                roots.append(points[index])
+            } else if index > 0, values[index - 1] != 0, values[index - 1].sign != values[index].sign {
+                roots.append(bisect(c, points[index - 1], points[index], values[index - 1]))
+            }
+        }
+        return deduplicated(roots)
     }
 
     /// The roots of ax² + bx + c, with the stable formula; a double root once.
@@ -83,7 +93,7 @@ enum RealPolynomial {
             magnitude += abs(coefficient) * power
             power *= abs(x)
         }
-        return magnitude * 1e-9
+        return magnitude * 1e-12
     }
 
     private static func bisect(_ c: [Double], _ start: Double, _ end: Double, _ startValue: Double) -> Double {
@@ -101,7 +111,7 @@ enum RealPolynomial {
     private static func deduplicated(_ sorted: [Double]) -> [Double] {
         var result: [Double] = []
         for root in sorted {
-            if let last = result.last, abs(root - last) <= 1e-9 * max(1, abs(root)) { continue }
+            if let last = result.last, abs(root - last) <= 1e-9 * abs(root) { continue }
             result.append(root)
         }
         return result
@@ -112,7 +122,7 @@ enum RealPolynomial {
         var count = 1
         while current.count > 2 {
             current = (1..<current.count).map { Double($0) * current[$0] }
-            guard abs(value(current, at: root)) <= tolerance(current, at: root) * 10 else { break }
+            guard abs(value(current, at: root)) <= tolerance(current, at: root) * 1e4 else { break }
             count += 1
         }
         return count

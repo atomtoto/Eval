@@ -117,6 +117,102 @@ final class EquationTests: XCTestCase {
         XCTAssertEqual(NotebookEngine.evaluate("5/x == 0\nx =").lines[1].message, "L’équation de la ligne 1 n’a pas de solution.")
     }
 
+    /// What `x =` finds for an equation in x.
+    private func solutions(_ equation: String) -> [Double] {
+        let line = evaluate(equation, "x =").lines[1]
+        return line.solutions?.values.map(\.value) ?? line.quantity.map { [$0.value] } ?? []
+    }
+
+    private func assertSolutions(_ equation: String, _ expected: [Double], file: StaticString = #filePath, line: UInt = #line) {
+        let found = solutions(equation)
+        XCTAssertEqual(found.count, expected.count, "\(equation) : \(found)", file: file, line: line)
+        for (value, expected) in zip(found, expected) {
+            XCTAssertEqual(value, expected, accuracy: 1e-6 * max(abs(expected), 1e-3), equation, file: file, line: line)
+        }
+    }
+
+    func testFractionsThatContainTheUnknownAreMultipliedOut() {
+        XCTAssertEqual(evaluate("1/(x-1) + 1/(x+1) = 3", "x =").lines[1].formattedValue, "(1 ± √10)/3 ≈ 1,38743 ; −0,720759")
+        XCTAssertEqual(evaluate("1/x + 1/(x+1) = 2", "x =").lines[1].formattedValue, "±√2/2 ≈ 0,707107 ; −0,707107")
+        // Between an object and its image, a lens has two places.
+        XCTAssertEqual(evaluate("f = 5 cm", "L = 25 cm", "1/f == 1/p + 1/(L - p)", "p → cm").lines[3].formattedValue,
+                       "6,90983 cm ; 18,0902 cm")
+        XCTAssertEqual(evaluate("10 == 1/sqrt(1 - v²/c²)", "v =").lines[1].formattedValue, "−298289729 m·s⁻¹ ; 298289729 m·s⁻¹")
+        // What the multiplication adds is no solution.
+        assertSolutions("(x^2 - 1)/(x - 1) = 0", [-1])
+        XCTAssertEqual(evaluate("(x^2 - 1)/(x - 1) = 2", "x =").lines[1].message, "L’équation de la ligne 1 n’a pas de solution.")
+        XCTAssertEqual(evaluate("R1 = 10 ohm", "R = 4 ohm", "1/R == 1/R1 + 1/(R1 + x)", "x =").lines[3].formattedValue, "−3,33333 Ω")
+        assertSolutions("x^3/(x + 20) = 5x/(x - 10)", [0, 11.236924873])
+    }
+
+    func testSolutionsWithoutAChangeOfSignAreFound() {
+        let pi = Double.pi
+        assertSolutions("sin(x) = 1", [-5.5, -3.5, -1.5, 0.5, 2.5, 4.5].map { $0 * pi })
+        assertSolutions("sin(x + 25) + 3 = 2", [-14.0044257, -7.7212404, -1.4380551, 4.8451302, 11.1283155, 17.4115008])
+        assertSolutions("tan(x) = sin(x)", [-3, -2, -1, 0, 1, 2].map { $0 * pi })
+        assertSolutions("abs(x - 2) = 0", [2])
+        assertSolutions("abs(x^2 - 2) = 0", [-2.0.squareRoot(), 2.0.squareRoot()])
+        // Two solutions between the points of the scan, or one exactly on a point.
+        assertSolutions("abs(x - 9) = 0,00002", [8.99998, 9.00002])
+        assertSolutions("(x - 1)*ln(x/1,1) = 0", [1, 1.1])
+    }
+
+    func testSolutionsNearTheEdgesOfTheDomainAreFound() {
+        assertSolutions("sqrt(2 - x) = 0,1", [1.99])
+        assertSolutions("sqrt(x - 5) = 0", [5])
+        assertSolutions("ln(x - 3) = -2", [3 + Foundation.exp(-2.0)])
+        assertSolutions("acos(x) = 0", [1])
+        assertSolutions("sqrt(1 - (x - 5)^2) = 0,5", [5 - 0.75.squareRoot(), 5 + 0.75.squareRoot()])
+    }
+
+    func testRoundingErrorsGiveNoSolution() {
+        for equation in ["exp(-x) = 0", "tanh(x) = 1", "cos(x)*tan(x) = 20", "sin((0,3x)^2) + 0,3 = 1,5", "sin(x) = 2"] {
+            XCTAssertEqual(evaluate(equation, "x =").lines[1].message,
+                           "Aucune solution trouvée pour « x » entre 10⁻¹² et 10¹².", equation)
+        }
+        let line = evaluate("exp(x) = 1 + x", "x =").lines[1]
+        XCTAssertEqual(line.formattedValue, "0")
+        XCTAssertNil(line.message)
+    }
+
+    func testTheSolutionsClosestToZeroAreShown() {
+        let closest = "D’autres solutions existent ; les six plus proches de zéro sont affichées."
+        assertSolutions("tan(x) = 5", (-3...2).map { Foundation.atan(5.0) + Double($0) * .pi })
+        XCTAssertEqual(evaluate("tan(x) = 5", "x =").lines[1].message, closest)
+        // A wave that only reaches the other side far from zero, or that starts with the domain.
+        assertSolutions("sin(x)*exp(x/50) = 2 + cos(x)/3", [38.985807, 39.890939, 45.052441, 46.352930, 51.179179, 52.758872])
+        assertSolutions("ln(x - 100) + 5 = tan(x + 50)", solutions("ln(x - 100) + 5 = sin(x + 50)/cos(x + 50)"))
+        assertSolutions("cos(8x) + 20/(x - 6) = abs(x + 50)", [-50.361935, -50.133050, -49.560668, -49.432471, 6.360079])
+        // floor(x) = 3 is true up to 4.
+        XCTAssertEqual(evaluate("floor(x) = 3", "x =").lines[1].formattedValue, "3")
+        XCTAssertEqual(evaluate("floor(x) = 3", "x =").lines[1].message, "D’autres solutions sont possibles.")
+    }
+
+    func testDeclarationsThatDoubleTheFormulaAtEachStepStayFast() {
+        for (first, last) in [("x = ?", ""), ("", "x =")] {
+            let chain = ["a1 = x*x + x"] + (2...25).map { "a\($0) = a\($0 - 1)*a\($0 - 1) + a\($0 - 1)" }
+            let start = Date()
+            let result = NotebookEngine.evaluate(([first] + chain + ["a25 == 5", last]).joined(separator: "\n"))
+            XCTAssertLessThan(Date().timeIntervalSince(start), 5)
+            XCTAssertEqual(result.lines[first.isEmpty ? 27 : 0].quantity?.value ?? 0, 0.0467777, accuracy: 1e-6)
+        }
+    }
+
+    func testPolynomialsKeepZeroAndVerySmallRoots() {
+        XCTAssertEqual(evaluate("x^4 - 10x^3 - 5x^2 - 100x = 0", "x =").lines[1].formattedValue, "0 ; 11,2369")
+        // (x + 2)(x − 1)(x − 3), for x in units of 10⁻¹⁰, then of 10¹².
+        for unit in [1e-10, 1e12] {
+            let roots = RealPolynomial.roots([6 * unit * unit * unit, -5 * unit * unit, -2 * unit, 1])
+            XCTAssertEqual(roots.count, 3)
+            for (root, expected) in zip(roots, [-2.0, 1, 3]) { XCTAssertEqual(root.value / unit, expected, accuracy: 1e-9) }
+            XCTAssertEqual(roots.map(\.multiplicity), [1, 1, 1])
+        }
+        // (x − 0,1)³(x + 5)
+        let multiple = RealPolynomial.roots([-0.005, 0.149, -1.47, 4.7, 1])
+        XCTAssertEqual(multiple.map(\.multiplicity), [1, 3])
+        XCTAssertEqual(multiple.last?.value ?? 0, 0.1, accuracy: 1e-5)
+    }
+
     func testDegenerateEquationsAreExplained() {
         XCTAssertEqual(evaluate("x - x = 1", "x =").lines[1].message,
                        "L’équation de la ligne 1 n’a pas de solution : « x » disparaît en la simplifiant.")

@@ -698,28 +698,43 @@ final class Resolver {
 
     /// Resolves each declaration after the declarations it uses, with an
     /// explicit stack. Later lookups hit the cache, so declaration order never
-    /// consumes the depth budget and recursion stays shallow.
+    /// consumes the depth budget and recursion stays shallow. An unknown comes
+    /// between what its equation reads and what depends on it: solved from the
+    /// middle of a nested formula, it would need too large a stack.
     func resolveDeclarations() {
         var finished: [String: Bool] = [:] // false while its dependencies are pending
-        for root in orderedNames {
-            var stack = [(name: root, isReady: false)]
-            while let entry = stack.popLast() {
-                if entry.isReady {
-                    trails.append([])
-                    _ = try? resolve(entry.name, depth: 0)
-                    trails.removeLast()
-                    finished[entry.name] = true
-                    continue
-                }
-                guard finished[entry.name] == nil, definitions[entry.name]?.count == 1,
-                      let expression = definitions[entry.name]?.first?.left else { continue }
-                finished[entry.name] = false
-                stack.append((entry.name, true))
-                for name in Self.references(in: expression) where finished[name] == nil {
-                    stack.append((name, false))
+        func settle(_ name: String) {
+            trails.append([])
+            _ = try? resolve(name, depth: 0)
+            trails.removeLast()
+        }
+        func settleAll(_ names: [String]) {
+            for root in names {
+                var stack = [(name: root, isReady: false)]
+                while let entry = stack.popLast() {
+                    if entry.isReady {
+                        settle(entry.name)
+                        finished[entry.name] = true
+                        continue
+                    }
+                    guard finished[entry.name] == nil, definitions[entry.name]?.count == 1,
+                          let expression = definitions[entry.name]?.first?.left else { continue }
+                    finished[entry.name] = false
+                    stack.append((entry.name, true))
+                    for name in Self.references(in: expression) where finished[name] == nil {
+                        stack.append((name, false))
+                    }
                 }
             }
         }
+        let unknowns = orderedNames.filter { definitions[$0]?.count == 1 && definitions[$0]?[0].unknown != nil } + implicitUnknowns.sorted()
+        var dependents = Set(unknowns), pending = unknowns
+        while let next = pending.popLast() {
+            for reader in readers[next] ?? [] where dependents.insert(reader).inserted { pending.append(reader) }
+        }
+        settleAll(orderedNames.filter { !dependents.contains($0) })
+        unknowns.forEach(settle)
+        settleAll(orderedNames)
     }
 
     /// For each line, the declared names it reads and everything those read in turn.
@@ -733,6 +748,14 @@ final class Resolver {
             for expression in expressions {
                 for name in Self.references(in: expression) where definitions[name] != nil { names.insert(name) }
             }
+            return names
+        }
+        // Once for each unknown, which many lines may read.
+        var solving: [String: Set<String>] = [:]
+        func unknownReads(of name: String) -> Set<String> {
+            if let names = solving[name] { return names }
+            let names = relationReads(of: name)
+            solving[name] = names
             return names
         }
         for (name, declarations) in definitions {
@@ -823,7 +846,7 @@ final class Resolver {
 
     /// The declared names read by the relations (`==` lines) that contain an unknown
     /// or one of the declarations that depend on it.
-    private func unknownReads(of name: String) -> Set<String> {
+    private func relationReads(of name: String) -> Set<String> {
         let family = Set(dependents(of: name) + [name])
         var names = Set<String>()
         for line in lines where line.kind == .equation {
@@ -1181,11 +1204,15 @@ final class Resolver {
                 solutions.values.indices.filter { $0 != solutions.principalIndex }.map { solutions.values[$0] }
             } ?? []
             guard !others.isEmpty else { return Solved(value: solved.value, note: solved.note) }
-            let list = others.map { QuantityFormatter.string($0) }.joined(separator: EvalLanguage.listSeparator)
-            return Solved(value: solved.value, note: others.count == 1
-                ? localized("Autre solution : \(list).", en: "Other solution: \(list).", es: "Otra solución: \(list).")
-                : localized("Autres solutions : \(list).", en: "Other solutions: \(list).", es: "Otras soluciones: \(list)."))
+            return Solved(value: solved.value, note: Self.othersNote(others.map { QuantityFormatter.string($0) }))
         }
+    }
+
+    private static func othersNote(_ solutions: [String]) -> String {
+        let list = solutions.joined(separator: EvalLanguage.listSeparator)
+        return solutions.count == 1
+            ? localized("Autre solution : \(list).", en: "Other solution: \(list).", es: "Otra solución: \(list).")
+            : localized("Autres solutions : \(list).", en: "Other solutions: \(list).", es: "Otras soluciones: \(list).")
     }
 
     private func search(_ name: String, _ spec: UnknownSpec, relations: [ParsedLine],
@@ -1209,16 +1236,14 @@ final class Resolver {
         }
         if let other = others.min() { throw Self.severalUnknowns(name, other) }
         let (dimension, scale) = (spec.unit.dimension, spec.unit.value)
+        let equation = equation(name, left, right, of: relation, dependents: dependents)
         var firstError: CalculationError?
-        var search = RootSearch { [self] trial in
-            forget(dependents)
+        let sides: (Double) throws -> (Measured, Measured)? = { [self] trial in
             let probe = trial * scale
             guard probe.isFinite else { return nil }
-            cache[name] = Measured(Quantity(value: probe, dimension: dimension))
-            for dependent in dependents { _ = try? resolve(dependent, depth: 0) }
             let sides: (Measured, Measured)
             do {
-                sides = (try measure(left, depth: 0), try measure(right, depth: 0))
+                sides = try self.sides(of: equation, with: Quantity(value: probe, dimension: dimension))
             } catch let error as CalculationError {
                 firstError = firstError ?? error
                 return nil
@@ -1230,10 +1255,18 @@ final class Resolver {
                     en: "The two sides have different dimensions: \(sides.0.dimension.formatted) on the left, \(sides.1.dimension.formatted) on the right, with \(name) \(unit).",
                     es: "Ecuación no homogénea: el lado izquierdo tiene dimensión \(sides.0.dimension.formatted) y el derecho \(sides.1.dimension.formatted), con \(name) \(unit)."))
             }
-            let difference = sides.0.value - sides.1.value
-            return difference.isFinite ? difference : nil
+            return sides
         }
-        let found = try search.run()
+        // A polynomial has all its solutions at once.
+        if let exact = try? solveExactly(equation), exact.dimension.isEquivalent(to: dimension) {
+            let values = exact.roots.map { $0 / scale }
+            let close = values.filter { $0 == 0 || (1e-12...1e12).contains(abs($0)) }
+            if let root = close.filter({ $0 > 0 }).min() ?? close.max(), try values.allSatisfy({ try Self.isSolution($0, of: sides) }) {
+                let others = values.filter { $0 != root }.map { spec.formatted($0, isDifference: Temperature.namesDifference(name)) }
+                return (Measured(Quantity(value: root * scale, dimension: dimension)), others.isEmpty ? nil : Self.othersNote(others))
+            }
+        }
+        let found = try roots(of: equation, scale: scale, dimension: dimension, collectsAll: false, sides: sides)
         guard found.valid > 0 else {
             let reason = firstError?.localizedDescription ?? localized(
                 "Aucune valeur n’a pu être calculée.",
@@ -1245,7 +1278,7 @@ final class Resolver {
                 es: "La relación de la línea \(relation.number) no se puede evaluar para «\(name)»: \(reason)"),
                 lines: [relation.id])
         }
-        guard let root = found.positive ?? found.negative else {
+        guard let root = found.positive ?? (found.isZeroRoot ? 0 : found.negative) else {
             let unit = spec.symbol.isEmpty ? "" : " " + spec.symbol
             throw CalculationError.invalid(localized(
                 "Aucune solution trouvée entre 10⁻¹² et 10¹²\(unit).",
@@ -1253,9 +1286,9 @@ final class Resolver {
                 es: "No se ha encontrado ninguna solución entre 10⁻¹² y 10¹²\(unit)."))
         }
         var notes: [String] = []
-        if found.positive != nil, let other = found.negative {
-            let text = spec.formatted(other, isDifference: Temperature.namesDifference(name))
-            notes.append(localized("Autre solution : \(text).", en: "Other solution: \(text).", es: "Otra solución: \(text)."))
+        let rest = [found.negative, found.isZeroRoot ? 0 : nil].compactMap { $0 }.filter { $0 != root }
+        if !rest.isEmpty {
+            notes.append(Self.othersNote(rest.map { spec.formatted($0, isDifference: Temperature.namesDifference(name)) }))
         }
         if found.hasMore { notes.append(localized(
             "D’autres solutions sont possibles ; la plus proche de zéro est affichée.",
@@ -1286,13 +1319,8 @@ final class Resolver {
                 es: "Varias ecuaciones contienen «\(name)» (líneas \(numbers)). Conserva solo una para calcularla."),
                 lines: relations.map(\.id))
         }
-        // The declarations that read the unknown are replaced by their formulas.
-        let replaced = Set(dependents)
-        let lhs = try substituting(replaced, in: left, chain: 0)
-        let rhs = try substituting(replaced, in: right, chain: 0)
-        let residual = Term(.binary(.subtract, lhs, rhs)) { $0 }
-        let found = try residual.flatMap { try solvePolynomial(name, $0.simplified, relation: relation) }
-            ?? solveNumerically(name, lhs, rhs, residual: residual, relation: relation)
+        let equation = equation(name, left, right, of: relation, dependents: dependents)
+        let found = try solveExactly(equation) ?? solveNumerically(equation)
         let values = found.roots
         // The sheet uses the smallest solution that is not negative, else the one closest to zero.
         let principal = values.indices.filter { values[$0] >= 0 }.min { values[$0] < values[$1] }
@@ -1312,6 +1340,94 @@ final class Resolver {
     }
 
     private typealias Roots = (roots: [Double], dimension: Dimension, exact: String?, notes: [String])
+
+    /// An equation in one name.
+    private struct Equation {
+        let name: String
+        let relation: ParsedLine
+        let left: Expression, right: Expression
+        /// The declarations through which it reads the name, each after what it reads.
+        let steps: [String]
+        /// left − right with those declarations replaced by their formulas, and the same multiplied by the
+        /// denominators that contain the name. Nil when they are too long to calculate with.
+        let residual: Term?, whole: Term?
+
+        static let maxSize = 400
+    }
+
+    private func equation(_ name: String, _ left: Expression, _ right: Expression, of relation: ParsedLine, dependents: [String]) -> Equation {
+        let family = Set(dependents)
+        var read = Set<String>()
+        var pending = Self.references(in: left) + Self.references(in: right)
+        while let next = pending.popLast() {
+            guard family.contains(next), read.insert(next).inserted, let expression = definitions[next]?.first?.left else { continue }
+            pending += Self.references(in: expression)
+        }
+        var budget = Equation.maxSize
+        let difference = (try? substituting(read, in: .binary(.subtract, left, right), chain: 0, budget: &budget)) ?? nil
+        let residual = difference.flatMap { Term($0) { $0 }?.simplified }
+        let whole = residual?.withoutDenominators(in: name).flatMap { $0.size <= Equation.maxSize ? $0 : nil }
+        return Equation(name: name, relation: relation, left: left, right: right, steps: dependents.filter(read.contains),
+                        residual: residual, whole: whole)
+    }
+
+    /// Both sides of an equation for a value of its name.
+    private func sides(of equation: Equation, with value: Quantity) throws -> (Measured, Measured) {
+        forget(equation.steps)
+        cache[equation.name] = Measured(value)
+        for step in equation.steps { _ = try resolve(step, depth: 0) }
+        return (try measure(equation.left, depth: 0), try measure(equation.right, depth: 0))
+    }
+
+    /// The solutions of an equation that is a polynomial, or that is one once multiplied by its
+    /// denominators. Those fit the equation itself: with (x² − 1)/(x − 1) = 0, 1 is none.
+    private func solveExactly(_ equation: Equation) throws -> Roots? {
+        if let residual = equation.residual, let found = try solvePolynomial(equation.name, residual, relation: equation.relation) {
+            return found
+        }
+        guard let whole = equation.whole, let found = try solvePolynomial(equation.name, whole, relation: equation.relation) else { return nil }
+        let roots = try found.roots.filter { root in
+            try Self.isSolution(root) { try? sides(of: equation, with: Quantity(value: $0, dimension: found.dimension)) }
+        }
+        guard roots.count < found.roots.count else { return found }
+        guard !roots.isEmpty else { throw Self.noSolution(of: equation.relation) }
+        return (roots, found.dimension, nil, [])
+    }
+
+    /// Whether the sides of an equation come together at a root: nearer to it, their difference is smaller,
+    /// unlike beside a division by zero. A little farther it is more than their rounding errors: with
+    /// exp(x) = 1 + x, 10⁻⁸ is no solution.
+    private static func isSolution(_ root: Double, of sides: (Double) throws -> (Measured, Measured)?) throws -> Bool {
+        guard let (left, right) = try sides(root) else { return false }
+        guard root != 0 else { return difference(left, right) == 0 }
+        // From closer for a wave so short that the first step crosses it, or a root that almost touches a division by zero.
+        return try [1e-4, 1e-7, 1e-10].contains { step in
+            var isApart = false, isCloser = false
+            for direction in [-1.0, 1.0] {
+                guard let far = try sides(root + direction * step * root),
+                      let near = try sides(root + direction * step / 100 * root) else { continue }
+                if let distant = difference(far.0, far.1, tolerance: 100), distant != 0 { isApart = true }
+                if abs(near.0.value - near.1.value) <= abs(far.0.value - far.1.value) / 2 { isCloser = true }
+            }
+            return isApart && isCloser
+        }
+    }
+
+    /// The difference of two sides, zero when it is below their rounding errors.
+    private static func difference(_ left: Measured, _ right: Measured, tolerance: Double = 1) -> Double? {
+        let difference = left.value - right.value
+        guard difference.isFinite else { return nil }
+        let rounding = max(left.scale * unitRoundoff + right.scale * unitRoundoff, 1e-250)
+        return abs(difference) <= 8 * tolerance * rounding ? 0 : difference
+    }
+
+    private static func noSolution(of relation: ParsedLine) -> CalculationError {
+        .invalid(localized(
+            "L’équation de la ligne \(relation.number) n’a pas de solution.",
+            en: "The equation on line \(relation.number) has no solution.",
+            es: "La ecuación de la línea \(relation.number) no tiene solución."),
+            lines: [relation.id])
+    }
 
     /// The real roots of an equation that is a polynomial in `name` once expanded,
     /// in the order shown; nil when it is not one.
@@ -1358,15 +1474,11 @@ final class Resolver {
         }
         // With 5/x = 2, the powers are −1 and 0: multiplied by x, 5 = 2x.
         guard high > 0 || low < high else {
-            throw CalculationError.invalid(high == 0
-                ? localized(
-                    "L’équation de la ligne \(relation.number) n’a pas de solution : « \(name) » disparaît en la simplifiant.",
-                    en: "The equation on line \(relation.number) has no solution: “\(name)” cancels out.",
-                    es: "La ecuación de la línea \(relation.number) no tiene solución: «\(name)» desaparece al simplificarla.")
-                : localized(
-                    "L’équation de la ligne \(relation.number) n’a pas de solution.",
-                    en: "The equation on line \(relation.number) has no solution.",
-                    es: "La ecuación de la línea \(relation.number) no tiene solución."),
+            guard high == 0 else { throw Self.noSolution(of: relation) }
+            throw CalculationError.invalid(localized(
+                "L’équation de la ligne \(relation.number) n’a pas de solution : « \(name) » disparaît en la simplifiant.",
+                en: "The equation on line \(relation.number) has no solution: “\(name)” cancels out.",
+                es: "La ecuación de la línea \(relation.number) no tiene solución: «\(name)» desaparece al simplificarla."),
                 lines: [relation.id])
         }
         guard high > low else {
@@ -1459,16 +1571,39 @@ final class Resolver {
         }
     }
 
-    /// Scans the magnitudes of `name` for every sign change of lhs − rhs.
-    private func solveNumerically(_ name: String, _ lhs: Expression, _ rhs: Expression, residual: Term?,
-                                  relation: ParsedLine) throws -> Roots {
-        let dimension = residual.flatMap { unknownDimension(name, in: $0) } ?? .dimensionless
+    /// Scans the magnitudes of an unknown for the roots of its equation, whose `sides` have a value for
+    /// some of them. The equation multiplied by its denominators has none of the poles that hide a root
+    /// beside them; what it adds is no root.
+    private func roots(of equation: Equation, scale: Double, dimension: Dimension, collectsAll: Bool,
+                       sides: @escaping (Double) throws -> (Measured, Measured)?) throws -> RootSearch.Outcome {
+        let product = equation.whole?.expression
+        var isHomogeneous = false
+        let function: (Double) throws -> Double? = { [self] trial in
+            if product == nil || !isHomogeneous {
+                guard let (left, right) = try sides(trial) else { return nil }
+                guard product != nil else { return Self.difference(left, right) }
+                isHomogeneous = true
+            }
+            cache[equation.name] = Measured(Quantity(value: trial * scale, dimension: dimension))
+            guard let product, let value = try? measure(product, depth: 0) else { return nil }
+            return Self.difference(value, Measured(Quantity(value: 0)))
+        }
+        var search = RootSearch(collectsAll: collectsAll, accepts: { try Self.isSolution($0, of: sides) }, function)
+        let found = try search.run()
+        guard found.valid == 0 else { return found }
+        // √(1 − (x − 5)²) only has a value from 4 to 6.
+        var closer = RootSearch(collectsAll: collectsAll, density: 16, accepts: { try Self.isSolution($0, of: sides) }, function)
+        return try closer.run()
+    }
+
+    private func solveNumerically(_ equation: Equation) throws -> Roots {
+        let (name, relation) = (equation.name, equation.relation)
+        let dimension = unknownDimension(in: equation) ?? .dimensionless
         var firstError: CalculationError?
-        let difference: (Double) throws -> Double? = { [unowned self] trial in
-            cache[name] = Measured(Quantity(value: trial, dimension: dimension))
+        let sides: (Double) throws -> (Measured, Measured)? = { [self] trial in
             let sides: (Measured, Measured)
             do {
-                sides = (try measure(lhs, depth: 0), try measure(rhs, depth: 0))
+                sides = try self.sides(of: equation, with: Quantity(value: trial, dimension: dimension))
             } catch let error as CalculationError {
                 firstError = firstError ?? error
                 return nil
@@ -1479,11 +1614,9 @@ final class Resolver {
                     en: "The two sides have different dimensions: \(sides.0.dimension.formatted) on the left, \(sides.1.dimension.formatted) on the right.",
                     es: "Ecuación no homogénea: el lado izquierdo tiene dimensión \(sides.0.dimension.formatted) y el derecho \(sides.1.dimension.formatted)."))
             }
-            let value = sides.0.value - sides.1.value
-            return value.isFinite ? value : nil
+            return sides
         }
-        var search = RootSearch(collectsAll: true, difference)
-        let found = try search.run()
+        let found = try roots(of: equation, scale: 1, dimension: dimension, collectsAll: true, sides: sides)
         guard found.valid > 0 else {
             let reason = firstError?.localizedDescription ?? localized(
                 "Aucune valeur n’a pu être calculée.",
@@ -1495,11 +1628,8 @@ final class Resolver {
                 es: "La ecuación de la línea \(relation.number) no se puede evaluar para «\(name)»: \(reason)"),
                 lines: [relation.id])
         }
-        var roots = found.roots
-        if try difference(0) == 0 { roots.append(0) }
-        roots.sort()
         var distinct: [Double] = []
-        for root in roots where distinct.last.map({ abs(root - $0) > 1e-9 * max(abs(root), 1e-300) }) ?? true {
+        for root in found.roots where distinct.last.map({ abs(root - $0) > 1e-7 * abs(root) }) ?? true {
             distinct.append(root)
         }
         guard !distinct.isEmpty else {
@@ -1509,8 +1639,9 @@ final class Resolver {
                 es: "No se ha encontrado ninguna solución para «\(name)» entre 10⁻¹² y 10¹²."))
         }
         var notes: [String] = []
-        if distinct.count > 6 {
-            distinct = Array(distinct.sorted { abs($0) < abs($1) }.prefix(6)).sorted()
+        let areClosest = distinct.count > 6 && found.isThorough
+        distinct = distinct.sorted { abs($0) < abs($1) }.prefix(6).sorted()
+        if areClosest {
             notes.append(localized(
                 "D’autres solutions existent ; les six plus proches de zéro sont affichées.",
                 en: "There are other solutions; the six closest to zero are shown.",
@@ -1527,89 +1658,107 @@ final class Resolver {
     /// The dimension that makes the equation homogeneous for the unknown. Each part
     /// has the dimension A + w·D, where D is the unknown's: a sum, the argument of
     /// a function or an exponent then fixes D. Nil when nothing does.
-    private func unknownDimension(_ name: String, in term: Term) -> Dimension? {
+    private func unknownDimension(in equation: Equation) -> Dimension? {
         typealias Affine = (base: Dimension, weight: Double)
+        let none: Affine = (.dimensionless, 0)
         var found: Dimension?
+        var known: [String: Affine] = [equation.name: (.dimensionless, 1)]
         func agree(_ a: Affine, _ b: Affine) {
             guard found == nil, a.weight != b.weight else { return }
             found = (b.base - a.base).scaled(by: 1 / (a.weight - b.weight))
         }
-        let none: Affine = (.dimensionless, 0)
-        func visit(_ term: Term) throws -> Affine {
+        /// What a term is made of: an exponent without the unknown is only a number.
+        func parts(of term: Term) -> [Term] {
+            switch term {
+            case .number, .real, .symbol, .unit: []
+            case .sum, .product: term.flattened
+            case .power(let base, let exponent): exponent.contains(symbol: equation.name) ? [base, exponent] : [base]
+            case .function(_, let arguments): arguments
+            case .factorial(let argument): [argument]
+            }
+        }
+        func dimension(of term: Term, _ parts: [Affine]) throws -> Affine {
+            let first = parts.first ?? none
             switch term {
             case .number, .real:
                 return none
-            case .symbol(name):
-                return (.dimensionless, 1)
-            case .symbol(let other):
-                return (try measure(.identifier(other), depth: 0).dimension, 0)
+            case .symbol(let symbol):
+                return try known[symbol] ?? (measure(.identifier(symbol), depth: 0).dimension, 0)
             case .unit(let symbol):
                 return (try Self.unit(symbol).dimension, 0)
-            case .sum:
-                let parts = try term.flattened.map(visit)
-                parts.dropFirst().forEach { agree(parts[0], $0) }
-                return parts.first ?? none
+            case .sum, .function("min", _), .function("max", _):
+                parts.dropFirst().forEach { agree(first, $0) }
+                return first
             case .product:
-                return try term.flattened.map(visit).reduce(none) { ($0.base + $1.base, $0.weight + $1.weight) }
-            case .power(let base, let exponent):
-                let inner = try visit(base)
-                if exponent.contains(symbol: name) {
-                    agree(inner, none)
-                    agree(try visit(exponent), none)
-                    return none
-                }
+                return parts.reduce(none) { ($0.base + $1.base, $0.weight + $1.weight) }
+            case .power(_, let exponent) where parts.count == 1:
                 let power = try measure(exponent.expression, depth: 0).value
-                return (inner.base.scaled(by: power), inner.weight * power)
-            case .function(let function, let arguments):
-                let parts = try arguments.map(visit)
-                guard let first = parts.first else { return none }
-                switch function {
-                case "abs", "floor", "ceil", "round":
-                    if function != "abs" { agree(first, none) }
-                    return function == "abs" ? first : none
-                case "min", "max":
-                    parts.dropFirst().forEach { agree(first, $0) }
-                    return first
-                case "atan2":
-                    parts.dropFirst().forEach { agree(first, $0) }
-                    return none
-                case "cbrt":
-                    return (first.base.scaled(by: 1.0 / 3), first.weight / 3)
-                case "root":
-                    let index = try measure(arguments[1].expression, depth: 0).value
-                    return (first.base.scaled(by: 1 / index), first.weight / index)
-                default:
-                    parts.forEach { agree($0, none) }
-                    return none
-                }
-            case .factorial(let argument):
-                agree(try visit(argument), none)
+                return (first.base.scaled(by: power), first.weight * power)
+            case .function("abs", _):
+                return first
+            case .function("atan2", _):
+                parts.dropFirst().forEach { agree(first, $0) }
+                return none
+            case .function("cbrt", _):
+                return (first.base.scaled(by: 1.0 / 3), first.weight / 3)
+            case .function("root", let arguments):
+                let index = try measure(arguments[1].expression, depth: 0).value
+                return (first.base.scaled(by: 1 / index), first.weight / index)
+            case .power, .function, .factorial:
+                parts.forEach { agree($0, none) }
                 return none
             }
         }
-        _ = try? visit(term)
+        // Without recursion: the parts of each term before the term itself.
+        func dimension(of term: Term) throws -> Affine {
+            var pending = [(term: term, isReady: false)], values: [Affine] = []
+            while let (next, isReady) = pending.popLast() {
+                let parts = parts(of: next)
+                if isReady || parts.isEmpty {
+                    let value = try dimension(of: next, values.suffix(parts.count))
+                    values.removeLast(parts.count)
+                    values.append(value)
+                } else {
+                    pending.append((next, true))
+                    pending += parts.reversed().map { ($0, false) }
+                }
+            }
+            return values[0]
+        }
+        if let residual = equation.residual {
+            _ = try? dimension(of: residual)
+        } else {
+            for step in equation.steps {
+                known[step] = definitions[step]?.first?.left.flatMap { Term($0) { $0 } }.flatMap { try? dimension(of: $0.simplified) }
+            }
+            _ = Term(.binary(.subtract, equation.left, equation.right)) { $0 }.map { try? dimension(of: $0.simplified) }
+        }
         return found
     }
 
-    /// The expression with each of `names` replaced by its declared formula, in turn.
-    private func substituting(_ names: Set<String>, in expression: Expression, chain: Int) throws -> Expression {
-        guard !names.isEmpty else { return expression }
+    /// The expression with each of `names` replaced by its declared formula, in turn; nil when the
+    /// result, which doubles with each name read twice, would be longer than the budget.
+    private func substituting(_ names: Set<String>, in expression: Expression, chain: Int, budget: inout Int) throws -> Expression? {
+        budget -= 1
+        guard budget >= 0, chain <= 60 else { return nil }
         switch expression {
         case .identifier(let name) where names.contains(name):
-            guard chain <= 60 else { throw CalculationError.circular(localized(
-                "Dépendances trop imbriquées ou circulaires.",
-                en: "The dependencies are circular or nested too deeply.",
-                es: "Dependencias circulares o demasiado anidadas.")) }
-            return try substituting(names, in: try declaredExpression(name, depth: 0), chain: chain + 1)
+            return try substituting(names, in: try declaredExpression(name, depth: 0), chain: chain + 1, budget: &budget)
         case .unary(let operation, let argument):
-            return .unary(operation, try substituting(names, in: argument, chain: chain))
+            return try substituting(names, in: argument, chain: chain, budget: &budget).map { .unary(operation, $0) }
         case .binary(let operation, let left, let right):
-            return .binary(operation, try substituting(names, in: left, chain: chain),
-                           try substituting(names, in: right, chain: chain))
+            guard let left = try substituting(names, in: left, chain: chain, budget: &budget),
+                  let right = try substituting(names, in: right, chain: chain, budget: &budget) else { return nil }
+            return .binary(operation, left, right)
         case .function(let function, let arguments):
-            return .function(function, try arguments.map { try substituting(names, in: $0, chain: chain) })
+            var replaced: [Expression] = []
+            for argument in arguments {
+                guard let argument = try substituting(names, in: argument, chain: chain, budget: &budget) else { return nil }
+                replaced.append(argument)
+            }
+            return .function(function, replaced)
         case .factorial(let argument):
-            return .factorial(try substituting(names, in: argument, chain: chain))
+            return try substituting(names, in: argument, chain: chain, budget: &budget).map { .factorial($0) }
         case .number, .identifier, .unit, .compactUnits:
             return expression
         }

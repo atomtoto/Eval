@@ -315,7 +315,7 @@
     <string name="help_equation_1">Write the equation, then the name to find followed by =: x = shows (−1 ± √10)/3 ≈ 0.720759; −1.38743.</string>
     <string name="help_equation_2">Up to degree 2, the solutions of a polynomial are shown in exact form, then as decimals; other equations (exp, sin, roots…) are solved numerically. Units are respected: with m = 80 kg and 1000 J = 0.5 * m * v^2, v = shows −5 m·s⁻¹; 5 m·s⁻¹. The other lines use the smallest positive solution.</string>
     <string name="help_equation_3">Only one equation can contain the name you solve for, and no line can declare it. If it is the name of a constant, such as g, write g = ?.</string>
-    <string name="help_equation_4">v = ? m/s declares an unknown with its unit: Eval searches for it numerically. Here v is 5 m/s, with the note “Other solution: −5 m/s.”, and the relation is satisfied.</string>
+    <string name="help_equation_4">v = ? m/s declares an unknown with its unit: Eval calculates it. Here v is 5 m/s, with the note “Other solution: −5 m/s.”, and the relation is satisfied.</string>
     <string name="help_dimension">Dimensional homogeneity</string>
     <string name="help_dimension_1">A length and a duration cannot be added: Eval reports incompatible dimensions.</string>
     <string name="help_dimension_2">== compares the dimensions and values of both sides. This relation is homogeneous and its values are equal.</string>

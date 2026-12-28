@@ -319,7 +319,7 @@
     <string name="help_equation_1">Escribe la ecuación y luego el nombre buscado seguido de =: x = muestra (−1 ± √10)/3 ≈ 0,720759; −1,38743.</string>
     <string name="help_equation_2">Hasta el grado 2, las soluciones de un polinomio se muestran en forma exacta y luego en decimales; las demás ecuaciones (exp, sin, raíces…) se resuelven numéricamente. Las unidades se respetan: con m = 80 kg y 1000 J = 0,5 * m * v^2, v = muestra −5 m·s⁻¹; 5 m·s⁻¹. Las demás líneas usan la solución positiva más pequeña.</string>
     <string name="help_equation_3">Una sola ecuación debe contener el nombre buscado, y ninguna línea debe declararlo. Si es el nombre de una constante, como g, escribe g = ?.</string>
-    <string name="help_equation_4">v = ? m/s declara una incógnita con su unidad: Eval la busca numéricamente. Aquí v vale 5 m/s, con la nota «Otra solución: −5 m/s.», y la relación se cumple.</string>
+    <string name="help_equation_4">v = ? m/s declara una incógnita con su unidad: Eval la calcula. Aquí v vale 5 m/s, con la nota «Otra solución: −5 m/s.», y la relación se cumple.</string>
     <string name="help_dimension">Homogeneidad física</string>
     <string name="help_dimension_1">Una longitud y una duración no se pueden sumar: Eval señala dimensiones incompatibles.</string>
     <string name="help_dimension_2">== compara las dimensiones y los valores de ambos lados. Esta relación es homogénea y sus valores son iguales.</string>

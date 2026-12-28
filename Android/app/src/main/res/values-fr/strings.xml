@@ -319,7 +319,7 @@
     <string name="help_equation_1">Écrivez l’équation, puis le nom cherché suivi de = : x = affiche (−1 ± √10)/3 ≈ 0,720759 ; −1,38743.</string>
     <string name="help_equation_2">Jusqu’au degré 2, les solutions d’un polynôme s’affichent sous forme exacte, puis en décimales ; les autres équations (exp, sin, racines…) se résolvent numériquement. Les unités sont respectées : avec m = 80 kg et 1000 J = 0,5 * m * v^2, v = affiche −5 m·s⁻¹ ; 5 m·s⁻¹. Les autres lignes utilisent la plus petite solution positive.</string>
     <string name="help_equation_3">Une seule équation doit contenir le nom cherché, et aucune ligne ne doit le déclarer. S’il porte le nom d’une constante, comme g, écrivez g = ?.</string>
-    <string name="help_equation_4">v = ? m/s déclare une inconnue avec son unité : Eval la cherche numériquement. Ici v vaut 5 m/s, avec la note « Autre solution : −5 m/s. », et la relation est vérifiée.</string>
+    <string name="help_equation_4">v = ? m/s déclare une inconnue avec son unité : Eval la calcule. Ici v vaut 5 m/s, avec la note « Autre solution : −5 m/s. », et la relation est vérifiée.</string>
     <string name="help_dimension">Homogénéité physique</string>
     <string name="help_dimension_1">Une longueur et une durée ne peuvent pas être additionnées : Eval signale des dimensions incompatibles.</string>
     <string name="help_dimension_2">== compare les dimensions et les valeurs des deux membres. Cette relation est homogène et ses valeurs sont égales.</string>

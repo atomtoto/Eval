@@ -235,12 +235,12 @@ La ligne `x =` affiche **(−1 ± √10)/3 ≈ 0,720759 ; −1,38743**. L’équ
 
 - **Polynômes** : l’équation est développée et réduite (les déclarations qui lisent l’inconnue sont remplacées par leur formule). Jusqu’au degré 2, les solutions s’affichent sous forme exacte, puis en décimales : `x^2 - 5x + 6 = 0` donne **2 ; 3**, `3x = 2` donne **2/3 ≈ 0,666667**, `x^3 = 2x` donne **0 ; ±√2 ≈ 0 ; 1,41421 ; −1,41421**. L’inconnue peut être au dénominateur : `d/t = 90 km/h`. Au-delà, les racines rationnelles sont trouvées exactement et le reste numériquement. Une racine double est signalée (« Solution double. ») ; sans solution réelle, les solutions complexes sont données (`3x^2 + 2x + 1 = 0` : « x = (−1 ± i√2)/3 »). La forme exacte suppose des coefficients sans dimension et de petites fractions ; sinon les solutions sont numériques.
 - **Unités** : la dimension de l’inconnue se déduit de l’équation. Avec `m = 80 kg` et `1000 J = 0,5 * m * v^2`, `v =` affiche **−5 m·s⁻¹ ; 5 m·s⁻¹**, et `v → km/h =` les montre en km/h.
-- **Autres équations** : `exp(x) = 2` ou `2 s = 2 * pi * sqrt(d / g)` sont résolues numériquement (balayage de 10⁻¹² à 10¹² aux deux signes, puis méthode de Brent), et toutes les solutions trouvées sont listées, six au plus.
+- **Autres équations** : `exp(x) = 2` ou `2 s = 2 * pi * sqrt(d / g)` sont résolues numériquement (balayage de 10⁻¹² à 10¹² aux deux signes, puis méthode de Brent), et les solutions les plus proches de zéro sont listées, six au plus.
 - Les autres lignes qui utilisent l’inconnue prennent la plus petite solution positive (sinon la plus proche de zéro), ce qu’une note rappelle. Une seule équation doit contenir l’inconnue, et une seule inconnue par équation ; sinon un message l’explique. Une équation vraie pour toute valeur, ou qui ne dépend plus de l’inconnue une fois simplifiée, est signalée.
 
 ### Résoudre une inconnue déclarée
 
-Écrire `v = ? m/s` déclare une inconnue et son unité. Avec **exactement une relation** (`==`, ou `=` qui n’est pas une déclaration) qui contient `v`, directement ou par les déclarations dont elle dépend, Eval cherche **numériquement** la valeur qui vérifie la relation.
+Écrire `v = ? m/s` déclare une inconnue et son unité. Avec **exactement une relation** (`==`, ou `=` qui n’est pas une déclaration) qui contient `v`, directement ou par les déclarations dont elle dépend, Eval calcule la valeur qui vérifie la relation.
 
 ```text
 E = 1000 J
@@ -249,7 +249,7 @@ v = ? m/s
 E == 0,5 * m * v²
 ```
 
-Résultat de `v` : **5 m/s**, avec la note « Autre solution : −5 m/s. ». La relation affiche ensuite « Égalité vérifiée. ». La recherche balaie les valeurs de 10⁻¹² à 10¹², aux deux signes, affiche la plus petite racine positive et signale une autre solution. Ce n’est pas une résolution symbolique : une seule inconnue par relation, aucune manipulation d’expression, et une erreur explicite lorsqu’aucune ou plusieurs relations contiennent l’inconnue.
+Résultat de `v` : **5 m/s**, avec la note « Autre solution : −5 m/s. ». La relation affiche ensuite « Égalité vérifiée. ». La valeur affichée est la plus petite solution positive, entre 10⁻¹² et 10¹² dans l’unité de l’inconnue ; les autres solutions sont signalées. Une seule inconnue par relation ; une erreur explicite lorsqu’aucune ou plusieurs relations contiennent l’inconnue.
 
 Autre exemple : avec `T = 2 s`, `l = ? m` et `T == 2 * pi * sqrt(l / g)`, la longueur du pendule vaut **0,993621 m**.
 

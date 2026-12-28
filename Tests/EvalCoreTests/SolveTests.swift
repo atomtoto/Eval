@@ -90,6 +90,23 @@ final class SolveTests: XCTestCase {
                        "Autre solution : −3,66519. D’autres solutions sont possibles ; la plus proche de zéro est affichée.")
     }
 
+    func testAnUnknownUnderARootOrAFractionIsFound() {
+        // The speed that slows a clock down ten times, close to that of light.
+        let lorentz = evaluate("γ = 10", "γ == 1/sqrt(1 - v²/c²)", "v = ? m/s")
+        XCTAssertEqual(shown(lorentz.lines[2]), "298289729 m/s")
+        XCTAssertEqual(lorentz.lines[2].message, "Autre solution : −298289729 m/s.")
+        let lens = evaluate("f = 5 cm", "L = 25 cm", "p = ? cm", "1/f == 1/p + 1/(L - p)")
+        XCTAssertEqual(shown(lens.lines[2]), "6,90983 cm")
+        XCTAssertEqual(lens.lines[2].message, "Autre solution : 18,0902 cm.")
+    }
+
+    func testZeroIsASolution() {
+        XCTAssertEqual(shown(evaluate("x = ? m", "x² == 0 m²").lines[0]), "0 m")
+        let fall = evaluate("v0 = 10 m/s", "t = ? s", "v0*t - 0,5*g*t² == 0 m")
+        XCTAssertEqual(shown(fall.lines[1]), "2,03943 s")
+        XCTAssertEqual(fall.lines[1].message, "Autre solution : 0 s.")
+    }
+
     func testOnlyANegativeRootIsReturnedWhenNoPositiveOneExists() {
         let result = evaluate("x = ? m", "x == -3 m")
         XCTAssertEqual(result.lines[0].quantity?.value ?? 0, -3, accuracy: 1e-12)
@@ -217,11 +234,14 @@ final class SolveTests: XCTestCase {
         var lines = ["v = ? m", "d0 = v"]
         for index in 1..<90 { lines.append("d\(index) = d\(index - 1) + 1 m") }
         lines.append("d89 == 100 m")
+        lines.append(String(repeating: "sqrt(x + ", count: 40) + "0" + String(repeating: ")", count: 40) + " == 2")
+        lines.append("x =")
         let source = lines.joined(separator: "\n")
         let done = expectation(description: "Feuille évaluée")
         let thread = Thread {
             let evaluation = NotebookEngine.evaluate(source)
             XCTAssertEqual(evaluation.lines[0].quantity?.value ?? 0, 11, accuracy: 1e-10)
+            XCTAssertEqual(evaluation.lines[93].quantity?.value ?? 0, 2, accuracy: 1e-10)
             done.fulfill()
         }
         thread.stackSize = 512 * 1024

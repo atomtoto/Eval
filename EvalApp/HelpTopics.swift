@@ -107,7 +107,7 @@ extension HelpSection {
             .example("3x^2 + 2x - 3 = 0\nx =", "Écrivez l’équation, puis le nom cherché suivi de = : x = affiche (−1 ± √10)/3 ≈ 0,720759 ; −1,38743."),
             .text("Jusqu’au degré 2, les solutions d’un polynôme s’affichent sous forme exacte, puis en décimales ; les autres équations (exp, sin, racines…) se résolvent numériquement. Les unités sont respectées : avec m = 80 kg et 1000 J = 0,5 * m * v^2, v = affiche −5 m·s⁻¹ ; 5 m·s⁻¹. Les autres lignes utilisent la plus petite solution positive."),
             .text("Une seule équation doit contenir le nom cherché, et aucune ligne ne doit le déclarer. S’il porte le nom d’une constante, comme g, écrivez g = ?."),
-            .example("E = 1000 J\nm = 80 kg\nv = ? m/s\nE == 0,5 * m * v²", "v = ? m/s déclare une inconnue avec son unité : Eval la cherche numériquement. Ici v vaut 5 m/s, avec la note « Autre solution : −5 m/s. », et la relation est vérifiée.")
+            .example("E = 1000 J\nm = 80 kg\nv = ? m/s\nE == 0,5 * m * v²", "v = ? m/s déclare une inconnue avec son unité : Eval la calcule. Ici v vaut 5 m/s, avec la note « Autre solution : −5 m/s. », et la relation est vérifiée.")
         ]),
         HelpTopic(title: "Homogénéité physique", symbol: "checkmark.seal", items: [
             .example("2 m + 3 s", "Une longueur et une durée ne peuvent pas être additionnées : Eval signale des dimensions incompatibles."),
