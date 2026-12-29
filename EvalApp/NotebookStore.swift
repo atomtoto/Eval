@@ -99,7 +99,9 @@ final class NotebookStore {
     @ObservationIgnored private var folder: String?
     @ObservationIgnored private var automaticTitleAttempted: Bool
     private var resultsByLineID: [UUID: EvaluatedLine] = [:]
-    @ObservationIgnored private let createdAt: Date
+    @ObservationIgnored private var createdAt: Date
+    /// True while « Modifier en texte » holds a copy of the text.
+    @ObservationIgnored var isEditedAsText = false
     @ObservationIgnored private var lineIndexByID: [UUID: Int] = [:]
     /// The line identities `formulaLines` and `lineIndexByID` describe.
     @ObservationIgnored private var refreshedLineIDs: [UUID] = []
@@ -151,6 +153,33 @@ final class NotebookStore {
     /// The last result of a line, possibly computed for an earlier text of that line.
     func result(for lineID: UUID) -> EvaluatedLine? {
         resultsByLineID[lineID]
+    }
+
+    // MARK: iCloud
+
+    /// While someone is writing in the sheet, what comes from another device waits.
+    var isBeingEdited: Bool {
+        !editingLineIDs.isEmpty || rulerGesture != nil || activeRulerLineID != nil || isEditedAsText
+    }
+
+    /// Shows the sheet as another device left it. An undo step from before it is refused, as after an
+    /// edit in another window.
+    func replace(with record: SheetRecord) {
+        guard !isClosed, record.id == id else { return }
+        createdAt = record.createdAt
+        modifiedAt = record.modifiedAt
+        storedTitle = record.customTitle
+        automaticTitleAttempted = record.automaticTitleAttempted
+        folder = record.folder
+        if displayTitle != record.displayTitle { displayTitle = record.displayTitle }
+        guard record.source != text || record.resultSelection != resultSelection
+                || record.adjustmentRanges != adjustmentRanges || record.manualStepIDs != manualStepIDs else { return }
+        resultSelection = record.resultSelection
+        adjustmentRanges = record.adjustmentRanges
+        manualStepIDs = record.manualStepIDs
+        text = record.source
+        refreshLines()
+        requestEvaluation(debounced: false)
     }
 
     // MARK: Rulers

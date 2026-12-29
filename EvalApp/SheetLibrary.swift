@@ -33,6 +33,10 @@ final class SheetLibrary {
     @ObservationIgnored private let storage: SheetStorage
     /// Sheets whose automatic title is being generated.
     @ObservationIgnored private var titleRequests: Set<UUID> = []
+    /// The sheets removed for good on this device, which iCloud must not bring back.
+    @ObservationIgnored private var removedIDs: Set<UUID> = []
+    /// Called after every change, to send it to iCloud.
+    @ObservationIgnored var didChange: (() -> Void)?
 
     /// With no repository, the library keeps its sheets in memory, does not
     /// touch the migration state, and reports the problem in `storageProblem`.
@@ -70,6 +74,7 @@ final class SheetLibrary {
         replaceSheets(with: contents.sheets)
         unreadableFiles = contents.unreadableFiles
         deletedSheets = repository.loadDeleted(besides: contents.sheets)
+        removedIDs = repository.loadRemoved()
     }
 
     private static let unavailableStorageMessage = String(localized: "Eval ne peut pas enregistrer vos feuilles sur cet appareil. Elles seront perdues à la fermeture de l’app. Libérez de l’espace de stockage, puis relancez Eval.")
@@ -242,7 +247,12 @@ final class SheetLibrary {
         for id in ids {
             pendingWrites.removeDeleted(id: id)
             storage.removeDeleted(id: id)
+            if !contains(id) {
+                removedIDs.insert(id)
+                storage.markRemoved(true, id: id)
+            }
         }
+        didChange?()
     }
 
     /// Keeps what a sheet holds among the recently deleted ones, before it is cleared.
@@ -256,6 +266,7 @@ final class SheetLibrary {
     /// Writes the file of a deleted sheet. Without room for it, it waits for another attempt,
     /// as long as it can be restored.
     private func keep(_ sheet: DeletedSheet) {
+        didChange?()
         storage.keep(sheet, isInLibrary: contains(sheet.id)) { [weak self] succeeded in
             guard let self else { return }
             if succeeded {
@@ -284,6 +295,68 @@ final class SheetLibrary {
         if mostRecentSheetID == id { mostRecentSheetID = sheets.first?.id }
     }
 
+    // MARK: iCloud
+
+    /// Every sheet as this device holds it.
+    var syncedSheets: [UUID: SyncedSheet] {
+        var states = Dictionary(uniqueKeysWithValues: removedIDs.map { ($0, SyncedSheet.removed) })
+        for sheet in deletedSheets.reversed() { states[sheet.id] = .deleted(sheet) }
+        for sheet in sheets { states[sheet.id] = .present(sessions[sheet.id]?.record ?? sheet) }
+        return states
+    }
+
+    /// The sheets whose file this version cannot open.
+    var unreadableSheetIDs: Set<UUID> {
+        Set(unreadableFiles.compactMap { UUID(uuidString: $0.url.deletingPathExtension().lastPathComponent) })
+    }
+
+    /// Makes the changes that come from the other devices, and keeps the texts they set aside among the
+    /// recently deleted sheets. Returns the sheets left as they are for now: those that are being edited,
+    /// or that changed since `known`.
+    func take(_ changes: [UUID: SyncedSheet], copies: [UUID: [DeletedSheet]], known: [UUID: SyncedSheet]) -> Set<UUID> {
+        guard !changes.isEmpty || !copies.isEmpty else { return [] }
+        let current = syncedSheets
+        var postponed: Set<UUID> = []
+        for id in Set(changes.keys).union(copies.keys) {
+            guard current[id] == known[id], sessions[id]?.isBeingEdited != true else {
+                postponed.insert(id)
+                continue
+            }
+            if let state = changes[id] { take(state, id: id) }
+            for copy in copies[id] ?? [] {
+                deletedSheets.insert(copy, at: 0)
+                keep(copy)
+            }
+        }
+        return postponed
+    }
+
+    private func take(_ state: SyncedSheet, id: UUID) {
+        let wasDeleted = deletedSheets.contains { $0.id == id }
+        deletedSheets.removeAll { $0.id == id }
+        pendingWrites.removeDeleted(id: id)
+        switch state {
+        case .present(let record):
+            sessions[id]?.replace(with: record)
+            sheets.removeAll { $0.id == id }
+            insert(record)
+            if mostRecentSheetID == nil { mostRecentSheetID = id }
+            pendingWrites.remove(id: id)
+            write(record, restoring: wasDeleted ? id : nil)
+        case .deleted(let sheet):
+            if contains(id) { forget(id) }
+            if wasDeleted { storage.removeDeleted(id: id) }
+            deletedSheets.insert(sheet, at: deletedSheets.firstIndex { $0.deletedAt <= sheet.deletedAt } ?? deletedSheets.endIndex)
+            keep(sheet)
+        case .removed:
+            if contains(id) {
+                forget(id)
+                storage.delete(id: id)
+            }
+            if wasDeleted { storage.removeDeleted(id: id) }
+        }
+    }
+
     // MARK: Files
 
     /// Adds the sheets read in files. The ones already here are left out, and none is replaced.
@@ -308,6 +381,7 @@ final class SheetLibrary {
     }
 
     private func write(_ record: SheetRecord, restoring deletedID: UUID? = nil) {
+        didChange?()
         storage.save(record, restoring: deletedID) { [weak self] succeeded in
             self?.didWrite(record.id, succeeded: succeeded)
         }
@@ -337,9 +411,12 @@ final class SheetLibrary {
         SheetRecord(customTitle: example.title, source: example.source)
     }
 
-    /// The first sheet of a new installation: the kinetic energy example.
+    /// The first sheet of a new installation: the kinetic energy example. It has the same identity
+    /// on every device, so that iCloud does not add one per device.
     private static func firstLaunchRecord() -> SheetRecord {
-        record(from: ExampleLibrary.example(id: "kinetic-energy") ?? ExampleLibrary.all[0])
+        let example = ExampleLibrary.example(id: "kinetic-energy") ?? ExampleLibrary.all[0]
+        return SheetRecord(id: UUID(uuidString: "E7A10000-0000-4000-8000-000000000001") ?? UUID(),
+                           customTitle: example.title, source: example.source)
     }
 
     private func replaceSheets(with records: [SheetRecord]) {
@@ -360,6 +437,7 @@ final class SheetLibrary {
         updated.insert(record, at: insertionIndex(for: record, in: updated))
         sheets = updated
         sheetIDs.insert(record.id)
+        if removedIDs.remove(record.id) != nil { storage.markRemoved(false, id: record.id) }
     }
 
     private func update(_ record: SheetRecord) {
@@ -427,6 +505,10 @@ final class SheetStorage: Sendable {
 
     func removeDeleted(id: UUID) {
         perform("removal") { try $0.removeDeleted(id: id) }
+    }
+
+    func markRemoved(_ isRemoved: Bool, id: UUID) {
+        perform("removal") { try $0.markRemoved(isRemoved, id: id) }
     }
 
     /// Whether a change could be made.

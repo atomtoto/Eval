@@ -5,12 +5,15 @@ import UIKit
 @main
 struct EvalApp: App {
     @State private var library: SheetLibrary
+    @State private var cloud: SheetCloud
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
         // Before the library, whose first sheet is an example in this language.
         EvalLanguage.use(localization: Bundle.main.preferredLocalizations.first)
-        _library = State(initialValue: SheetLibrary())
+        let library = SheetLibrary()
+        _library = State(initialValue: library)
+        _cloud = State(initialValue: SheetCloud(library: library))
         SignificantDigitsSetting.apply()
         EvalTips.configure()
         // The bars keep the system look, black or white: the accent stays on the content.
@@ -22,10 +25,12 @@ struct EvalApp: App {
         WindowGroup {
             EvalRootView()
                 .environment(library)
+                .environment(cloud)
         }
         .onChange(of: scenePhase) { _, phase in
             // Also on the way back, for the sheets that could not be written.
             library.flush(waitUntilWritten: phase == .background)
+            if phase == .background { cloud.syncBeforeSuspension() } else { cloud.sync(after: .zero) }
         }
         .commands { EvalCommands() }
     }

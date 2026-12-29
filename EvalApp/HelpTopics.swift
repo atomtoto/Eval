@@ -160,7 +160,7 @@ extension HelpSection {
             .text("Chaque feuille est enregistrée sur cet appareil à mesure que vous écrivez. Si l’enregistrement échoue, par manque de place, la liste le signale et Eval réessaie."),
             .text("Une feuille supprimée reste 30 jours dans Supprimées récemment, dans le menu de la liste, d’où vous pouvez la restaurer. Le contenu d’une feuille effacée y est gardé aussi."),
             .text("Exporter toutes les feuilles crée un fichier à garder ou à envoyer. Importer des feuilles… le relit sans jamais remplacer une feuille, et accepte aussi un fichier texte, une formule par ligne."),
-            .text("Les feuilles ne se synchronisent pas entre vos appareils, mais elles font partie de la sauvegarde de l’appareil. Exportez-les pour les passer sur un autre.")
+            .text("Si iCloud est activé pour Eval, vos feuilles sont les mêmes sur votre iPhone et votre iPad. Quand une feuille a été modifiée sur deux appareils à la fois, la version la plus récente reste et l’autre va dans Supprimées récemment. Sans iCloud, les feuilles font partie de la sauvegarde de l’appareil, et l’export les passe sur un autre.")
         ]),
         HelpTopic(title: "Annuler, réorganiser, copier", symbol: "arrow.uturn.backward", items: [
             .text("Annuler et Rétablir, dans le menu Actions de la feuille, défont une suppression, un ajout, une modification, un déplacement ou un réglage de réglette (un geste entier est une seule étape). Si la même feuille a été modifiée dans une autre fenêtre, l’annulation est refusée plutôt que d’effacer cette modification. Toute la saisie d’une ligne, du toucher à la sortie de la ligne, est une seule étape. Pendant la saisie, ⌘Z et le geste d’annulation ne concernent que le texte de la ligne."),

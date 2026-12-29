@@ -88,9 +88,13 @@ public struct SheetRepository: Sendable {
 
     private static func write(_ record: SheetRecord, to file: URL, in directory: URL) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try data(for: record).write(to: file, options: .atomic)
+    }
+
+    static func data(for record: SheetRecord) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(record).write(to: file, options: .atomic)
+        return try encoder.encode(record)
     }
 
     /// Removing a sheet that has no file is not an error.

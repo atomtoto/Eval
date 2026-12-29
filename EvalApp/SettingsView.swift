@@ -150,6 +150,7 @@ struct SettingsView: View {
     @AppStorage(AccentSetting.storageKey) private var accent = AccentSetting.orange
     @AppStorage(WarmBackgroundSetting.storageKey) private var warmBackground = true
     @AppStorage(AutomaticTitleSetting.storageKey) private var automaticTitles = true
+    @Environment(SheetCloud.self) private var cloud
     @State private var titleAvailability = SheetTitleGenerator.availability
     @State private var icon = AppIconChoice.current
     @State private var iconError: String?
@@ -246,6 +247,16 @@ struct SettingsView: View {
                     Toggle("Numéros de ligne", isOn: $lineNumbers)
                 } footer: {
                     Text("Affiche le numéro de chaque ligne à gauche de la feuille.")
+                }
+
+                if let isCloudOn = cloud.isOn {
+                    Section {
+                        LabeledContent("iCloud") { Text(isCloudOn ? "Activé" : "Désactivé") }
+                    } footer: {
+                        Text(isCloudOn
+                             ? "Vos feuilles sont les mêmes sur tous vos appareils, grâce à votre espace iCloud privé. Le développeur d’Eval n’y a pas accès."
+                             : "Vos feuilles restent sur cet appareil. Pour les retrouver sur vos autres appareils, activez iCloud Drive et Eval dans les réglages iCloud de l’appareil.")
+                    }
                 }
 
                 if let titleAvailability {

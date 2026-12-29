@@ -173,7 +173,7 @@ struct NotebookView: View {
         .alert("Annulation impossible", isPresented: $showsUndoRefusal) {
             Button("OK") {}
         } message: {
-            Text("La feuille a été modifiée dans une autre fenêtre depuis cette action : l’annuler effacerait ces modifications.")
+            Text("La feuille a été modifiée dans une autre fenêtre ou sur un autre appareil depuis cette action : l’annuler effacerait ces modifications.")
         }
         .onChange(of: notebook.undoRefusal) { _, refusal in
             // Only the window that asked for it tells it.

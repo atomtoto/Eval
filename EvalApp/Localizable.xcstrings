@@ -3562,18 +3562,18 @@
         }
       }
     },
-    "La feuille a été modifiée dans une autre fenêtre depuis cette action : l’annuler effacerait ces modifications." : {
+    "La feuille a été modifiée dans une autre fenêtre ou sur un autre appareil depuis cette action : l’annuler effacerait ces modifications." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The sheet was changed in another window since this action: undoing it would erase those changes."
+            "value" : "The sheet was changed in another window or on another device since this action: undoing it would erase those changes."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La hoja se ha modificado en otra ventana después de esta acción: deshacerla borraría esas modificaciones."
+            "value" : "La hoja se ha modificado en otra ventana o en otro dispositivo después de esta acción: deshacerla borraría esas modificaciones."
           }
         }
       }
@@ -4074,18 +4074,18 @@
         }
       }
     },
-    "Les feuilles ne se synchronisent pas entre vos appareils, mais elles font partie de la sauvegarde de l’appareil. Exportez-les pour les passer sur un autre." : {
+    "Si iCloud est activé pour Eval, vos feuilles sont les mêmes sur votre iPhone et votre iPad. Quand une feuille a été modifiée sur deux appareils à la fois, la version la plus récente reste et l’autre va dans Supprimées récemment. Sans iCloud, les feuilles font partie de la sauvegarde de l’appareil, et l’export les passe sur un autre." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sheets do not sync between your devices, but they are part of the device backup. Export them to move them to another one."
+            "value" : "If iCloud is on for Eval, your sheets are the same on your iPhone and iPad. When a sheet was changed on two devices at once, the latest version stays and the other one goes to Recently Deleted. Without iCloud, sheets are part of the device backup, and exporting them moves them to another device."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las hojas no se sincronizan entre tus dispositivos, pero forman parte de la copia de seguridad del dispositivo. Expórtalas para pasarlas a otro."
+            "value" : "Si iCloud está activado para Eval, tus hojas son las mismas en tu iPhone y tu iPad. Cuando una hoja se ha modificado en dos dispositivos a la vez, se queda la versión más reciente y la otra va a Eliminadas recientemente. Sin iCloud, las hojas forman parte de la copia de seguridad del dispositivo, y al exportarlas las pasas a otro."
           }
         }
       }
@@ -7544,6 +7544,73 @@
     },
     "π" : {
 
+    },
+    "iCloud" : {
+      "shouldTranslate" : false
+    },
+    "Activé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activado"
+          }
+        }
+      }
+    },
+    "Désactivé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado"
+          }
+        }
+      }
+    },
+    "Vos feuilles sont les mêmes sur tous vos appareils, grâce à votre espace iCloud privé. Le développeur d’Eval n’y a pas accès." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your sheets are the same on all your devices, through your private iCloud storage. The developer of Eval has no access to it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus hojas son las mismas en todos tus dispositivos, gracias a tu espacio privado de iCloud. El desarrollador de Eval no tiene acceso a él."
+          }
+        }
+      }
+    },
+    "Vos feuilles restent sur cet appareil. Pour les retrouver sur vos autres appareils, activez iCloud Drive et Eval dans les réglages iCloud de l’appareil." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your sheets stay on this device. To find them on your other devices, turn on iCloud Drive and Eval in the iCloud settings of the device."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus hojas se quedan en este dispositivo. Para tenerlas en tus otros dispositivos, activa iCloud Drive y Eval en los ajustes de iCloud del dispositivo."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

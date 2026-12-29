@@ -71,6 +71,8 @@ struct TextSheetEditor: View {
             }
         }
         .interactiveDismissDisabled(isModified)
+        .onAppear { notebook.isEditedAsText = true }
+        .onDisappear { notebook.isEditedAsText = false }
     }
 
     private var keyboard: LineKeyboard {
